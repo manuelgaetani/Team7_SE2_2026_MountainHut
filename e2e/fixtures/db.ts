@@ -59,6 +59,22 @@ export function createImminentSlot(seats: number[]): number {
   return insertSlot(`${start}::date`, `${start}::time(0)`, end, seats);
 }
 
+// A slot that started about an hour ago, hut time, and is not over yet (MH-10: from its start
+// on, its menu stays as it is). The end is random to the second, as for createImminentSlot.
+export function createStartedSlot(seats: number[]): number {
+  const start = `date_trunc('minute', now() AT TIME ZONE 'Europe/Rome' - interval '1 hour' - ${randomInt(30)} * interval '1 minute')`;
+  const end = `TIME '23:59' + ${randomInt(60)} * interval '1 second'`;
+  return insertSlot(`${start}::date`, `${start}::time(0)`, end, seats);
+}
+
+// Writes the menu of a slot straight in the database: the API refuses it once the slot has
+// started (MH-10), but such slots can still have the menu written before.
+export function setMenu(slotId: number, text: string): void {
+  const quoted = text.replaceAll("'", "''");
+  sql(`INSERT INTO menus (slot_id, text, updated_at) VALUES (${Number(slotId)}, '${quoted}', now())
+       ON CONFLICT (slot_id) DO UPDATE SET text = EXCLUDED.text, updated_at = now();`);
+}
+
 // A slot that is already over.
 export function createPastSlot(seats: number[]): number {
   const date = `DATE '2001-01-01' + ${randomInt(3_650)}`;
@@ -116,6 +132,43 @@ export function deleteSlot(slotId: number): void {
        DELETE FROM slot_tables WHERE slot_id = ${slotId};
        DELETE FROM slots WHERE id = ${slotId};`);
 }
+const quote = (text: string): string => `'${text.replaceAll("'", "''")}'`;
+const textArray = (items: string[]): string =>
+  items.length === 0 ? `'{}'::text[]` : `ARRAY[${items.map(quote).join(', ')}]::text[]`;
+
+// A predefined hike of the hut (MH-20), normally filled by the seed. The tests add their own,
+// with a unique destination, so they do not depend on the seed.
+export function createPredefinedHike(
+  destination: string,
+  route: string,
+  passagePoints: string[],
+): number {
+  return Number(
+    sql(`INSERT INTO predefined_hikes (destination, route, passage_points)
+         VALUES (${quote(destination)}, ${quote(route)}, ${textArray(passagePoints)}) RETURNING id;`),
+  );
+}
+
+export function deletePredefinedHike(id: number): void {
+  sql(`DELETE FROM predefined_hikes WHERE id = ${Number(id)};`);
+}
+
+// A hike of the user written straight in the database (MH-20): the API registers only hikes
+// that have not departed yet, so a past hike can only be made this way. Times are hut-local
+// timestamps, "YYYY-MM-DD HH:MM".
+export function insertHike(
+  email: string,
+  hike: { destination: string; route: string; departureAt: string; returnAt: string },
+): number {
+  return Number(
+    sql(`INSERT INTO hikes (hiker_id, destination, route, departure_at, return_at)
+         SELECT h.id, ${quote(hike.destination)}, ${quote(hike.route)},
+                TIMESTAMP ${quote(hike.departureAt)}, TIMESTAMP ${quote(hike.returnAt)}
+         FROM hikers h JOIN users u ON u.id = h.user_id WHERE u.email = ${quote(email)}
+         RETURNING id;`),
+  );
+}
+
 // Changes the role of a user in the database so they can act as staff.
 export function setUserRole(email: string, role: 'EMPLOYEE' | 'WARDEN' | 'HIKER'): void {
   const quoted = email.replaceAll("'", "''");
