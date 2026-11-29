@@ -523,6 +523,25 @@ describe('MenuEditor (MH-10)', () => {
       expect(within(dishGroup(dialog)).getByLabelText(TEXT.name)).toHaveValue('Canederli in brodo');
     });
 
+    it('names the dishes of the course in the question', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      const dialog = await openEditor();
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course Antipasti' }));
+      expect(question('Remove this course?')).toHaveAccessibleDescription(
+        'Antipasti and its dish will be removed from the menu.',
+      );
+      answer('Remove this course?', 'Keep course');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course Antipasti' }));
+      expect(question('Remove this course?')).toHaveAccessibleDescription(
+        'Antipasti and its 2 dishes will be removed from the menu.',
+      );
+    });
+
     it('removes a dish without a name', async () => {
       stubMenuApi();
       renderSlotsPage();
