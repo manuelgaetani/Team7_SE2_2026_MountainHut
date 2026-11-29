@@ -1,84 +1,76 @@
 import { describe, expect, it } from 'vitest';
-import { decideHikeCompletion } from './hike-completion-policy.js';
+import { decideHikeRegistration, localMoment } from './hike-registration-policy.js';
 
-// MH-22 R3, R4, R5: a hike is marked as completed once. Before its departure (hut local time)
-// this cancels it; from the departure on, it is a safe arrival. A departure in the current minute
-// has already come (issue #53, as for MH-20).
+// MH-20 R5: a hike is registered only while its departure is still ahead, in the hut's time
+// zone. A departure in the current minute has already come.
 
-const open = (departureAt = '2026-11-28T08:00') => ({
-  departureAt,
-  completedAt: null,
-  cancelled: false,
+describe('localMoment', () => {
+  it('gives the local date and time of Rome in winter (UTC+1)', () => {
+    expect(localMoment(new Date('2026-01-15T07:30:00Z'), 'Europe/Rome')).toBe('2026-01-15T08:30');
+  });
+
+  it('gives the local date and time of Rome in summer (UTC+2)', () => {
+    expect(localMoment(new Date('2026-07-15T06:30:00Z'), 'Europe/Rome')).toBe('2026-07-15T08:30');
+  });
+
+  it('moves to the next local day before UTC does', () => {
+    expect(localMoment(new Date('2026-11-27T23:30:00Z'), 'Europe/Rome')).toBe('2026-11-28T00:30');
+  });
+
+  it('moves to the next local year at local midnight', () => {
+    expect(localMoment(new Date('2026-12-31T23:00:00Z'), 'Europe/Rome')).toBe('2027-01-01T00:00');
+  });
+
+  it('writes midnight as 00, not 24', () => {
+    expect(localMoment(new Date('2026-11-26T23:00:00Z'), 'Europe/Rome')).toBe('2026-11-27T00:00');
+  });
+
+  it('drops the seconds: the moment is to the minute', () => {
+    expect(localMoment(new Date('2026-11-27T10:15:59.999Z'), 'UTC')).toBe('2026-11-27T10:15');
+  });
+
+  it('follows the switch to summer time (02:00 becomes 03:00 in Rome)', () => {
+    expect(localMoment(new Date('2026-03-29T00:59:00Z'), 'Europe/Rome')).toBe('2026-03-29T01:59');
+    expect(localMoment(new Date('2026-03-29T01:00:00Z'), 'Europe/Rome')).toBe('2026-03-29T03:00');
+  });
+
+  it('uses the time zone it is given', () => {
+    const now = new Date('2026-11-27T12:00:00Z');
+    expect(localMoment(now, 'UTC')).toBe('2026-11-27T12:00');
+    expect(localMoment(now, 'America/New_York')).toBe('2026-11-27T07:00');
+  });
+
+  it('throws on an unknown time zone', () => {
+    expect(() => localMoment(new Date(), 'Mars/Olympus')).toThrow(RangeError);
+  });
 });
 
-describe('decideHikeCompletion', () => {
-  describe('an open hike', () => {
-    it('is cancelled one minute before the departure', () => {
-      expect(decideHikeCompletion(open(), '2026-11-28T07:59')).toEqual({
-        ok: true,
-        cancelled: true,
-      });
-    });
+describe('decideHikeRegistration', () => {
+  const now = '2026-11-27T15:45';
 
-    it('is cancelled days before the departure', () => {
-      expect(decideHikeCompletion(open(), '2026-11-20T12:00')).toEqual({
-        ok: true,
-        cancelled: true,
-      });
-    });
+  it('allows a departure one minute after now', () => {
+    expect(decideHikeRegistration('2026-11-27T15:46', now)).toEqual({ ok: true });
+  });
 
-    it('is completed, not cancelled, in the minute of the departure', () => {
-      expect(decideHikeCompletion(open(), '2026-11-28T08:00')).toEqual({
-        ok: true,
-        cancelled: false,
-      });
-    });
+  it('allows a departure on a later day', () => {
+    expect(decideHikeRegistration('2026-11-28T06:00', now)).toEqual({ ok: true });
+  });
 
-    it('is completed while it is under way', () => {
-      expect(decideHikeCompletion(open(), '2026-11-28T13:00')).toEqual({
-        ok: true,
-        cancelled: false,
-      });
-    });
-
-    it('is completed after the expected return: a late hiker confirms the safe arrival', () => {
-      expect(decideHikeCompletion(open(), '2026-11-29T09:00')).toEqual({
-        ok: true,
-        cancelled: false,
-      });
-    });
-
-    it('compares the moments across a change of year', () => {
-      expect(decideHikeCompletion(open('2027-01-01T00:30'), '2026-12-31T23:59')).toEqual({
-        ok: true,
-        cancelled: true,
-      });
+  it('refuses a departure in the current minute', () => {
+    expect(decideHikeRegistration('2026-11-27T15:45', now)).toEqual({
+      ok: false,
+      reason: 'DEPARTURE_PASSED',
     });
   });
 
-  describe('a hike already closed', () => {
-    it('cannot be completed again', () => {
-      const hike = {
-        departureAt: '2026-11-28T08:00',
-        completedAt: '2026-11-28T15:00:00.000Z',
-        cancelled: false,
-      };
-      expect(decideHikeCompletion(hike, '2026-11-28T16:00')).toEqual({
-        ok: false,
-        reason: 'ALREADY_COMPLETED',
-      });
+  it('refuses a departure one minute before now', () => {
+    expect(decideHikeRegistration('2026-11-27T15:44', now)).toEqual({
+      ok: false,
+      reason: 'DEPARTURE_PASSED',
     });
+  });
 
-    it('cannot be completed once cancelled, even after the departure', () => {
-      const hike = {
-        departureAt: '2026-11-28T08:00',
-        completedAt: '2026-11-27T18:00:00.000Z',
-        cancelled: true,
-      };
-      expect(decideHikeCompletion(hike, '2026-11-28T09:00')).toEqual({
-        ok: false,
-        reason: 'ALREADY_CANCELLED',
-      });
-    });
+  it('refuses a departure on an earlier day, even at a later hour', () => {
+    expect(decideHikeRegistration('2026-11-26T23:59', now).ok).toBe(false);
   });
 });

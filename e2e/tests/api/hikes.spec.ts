@@ -21,6 +21,8 @@ interface RegisteredHike {
   returnDate: string;
   returnTime: string;
   predefinedHikeId: number | null;
+  completedAt: string | null;
+  cancelled: boolean;
 }
 
 interface StaffHike extends RegisteredHike {
@@ -127,7 +129,13 @@ test.describe('MH-20: Register a hike', () => {
 
       expect(res.status()).toBe(201);
       const hike = (await res.json()) as RegisteredHike;
-      expect(hike).toEqual({ id: expect.any(Number), predefinedHikeId: null, ...body });
+      expect(hike).toEqual({
+        id: expect.any(Number),
+        predefinedHikeId: null,
+        completedAt: null,
+        cancelled: false,
+        ...body,
+      });
     });
 
     test('stores the text trimmed and the passage points in their order', async ({
