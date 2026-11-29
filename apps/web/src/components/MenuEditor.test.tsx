@@ -455,7 +455,7 @@ describe('MenuEditor (MH-10)', () => {
     it.each([
       [404, MENU_ERRORS.slotNotFound, MENU_ERRORS.slotNotFound],
       [409, 'Conflict', TEXT.saveFailed],
-      [422, MENU_ERRORS.startedChange, TEXT.saveFailed],
+      [422, MENU_ERRORS.startedChange, MENU_ERRORS.startedChange],
     ])(
       'shows the error of a %i answer and keeps the editor open',
       async (status, message, shown) => {
@@ -480,6 +480,29 @@ describe('MenuEditor (MH-10)', () => {
   });
 
   describe('removing and undoing', () => {
+    // Removing asks first: "Remove dish" / "Remove course" in the question confirms it.
+    function confirmRemoval(what: 'dish' | 'course') {
+      const question = screen.getByRole('alertdialog');
+      fireEvent.click(within(question).getByRole('button', { name: `Remove ${what}` }));
+    }
+
+    it('asks before removing, and "Keep dish" keeps it', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      const dialog = await openEditor();
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fillDish(dishGroup(dialog), { name: 'Canederli in brodo' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove Canederli in brodo' }));
+
+      const question = screen.getByRole('alertdialog', { name: 'Remove this dish?' });
+      expect(question).toHaveTextContent('Canederli in brodo will be removed from Antipasti.');
+      fireEvent.click(within(question).getByRole('button', { name: 'Keep dish' }));
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(within(dishGroup(dialog)).getByLabelText(TEXT.name)).toHaveValue('Canederli in brodo');
+    });
+
     it('removes a dish and puts it back with Undo', async () => {
       stubMenuApi();
       renderSlotsPage();
@@ -488,6 +511,7 @@ describe('MenuEditor (MH-10)', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
       fillDish(dishGroup(dialog), { name: 'Canederli in brodo' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Remove Canederli in brodo' }));
+      confirmRemoval('dish');
 
       expect(within(dialog).queryByRole('group', { name: 'Antipasti · dish 1' })).toBeNull();
       expect(await screen.findByText('Dish removed: Canederli in brodo.')).toBeInTheDocument();
@@ -503,6 +527,7 @@ describe('MenuEditor (MH-10)', () => {
       const dialog = await openEditor();
       fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
       fireEvent.click(within(dialog).getByRole('button', { name: 'Remove dish 1' }));
+      confirmRemoval('dish');
 
       expect(await screen.findByText('Dish removed.')).toBeInTheDocument();
     });
@@ -513,6 +538,7 @@ describe('MenuEditor (MH-10)', () => {
 
       const dialog = await openEditor();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course Antipasti' }));
+      confirmRemoval('course');
 
       expect(within(dialog).getByLabelText('Course 1')).toHaveValue('Primi');
       expect(await screen.findByText('Course removed: Antipasti.')).toBeInTheDocument();
@@ -522,6 +548,7 @@ describe('MenuEditor (MH-10)', () => {
       // A course without a name: removed, then a new empty one is added in its place.
       fireEvent.change(within(dialog).getByLabelText('Course 4'), { target: { value: '' } });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course 4' }));
+      confirmRemoval('course');
       expect(await screen.findByText('Course removed.')).toBeInTheDocument();
       fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addCourse }));
       expect(within(dialog).getByLabelText('Course 4')).toHaveValue('');
@@ -534,6 +561,7 @@ describe('MenuEditor (MH-10)', () => {
 
       const dialog = await openEditor();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course Dolci' }));
+      confirmRemoval('course');
       await screen.findByText('Course removed: Dolci.');
       fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addCourse }));
       fireEvent.click(screen.getByRole('button', { name: TEXT.undo }));
