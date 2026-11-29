@@ -56,6 +56,7 @@ describe('ListHikesForStaff', () => {
       returnDate: '2026-11-27',
       returnTime: '17:00',
       predefinedHikeId: null,
+      checkedInAt: null,
       hiker: anna,
     });
     expect(hikes[0].hiker.email).toBeNull();

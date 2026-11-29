@@ -38,6 +38,7 @@ describe('ListMyHikes', () => {
         returnDate: '2026-11-28',
         returnTime: '17:30',
         predefinedHikeId: 2,
+        checkedInAt: null,
       },
     ]);
     expect(repo.findHikerIdByUserId).toHaveBeenCalledWith(1);

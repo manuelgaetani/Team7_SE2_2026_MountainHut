@@ -60,6 +60,7 @@ describe('toRegisteredHike', () => {
       returnDate: '2027-01-01',
       returnTime: '00:15',
       predefinedHikeId: 2,
+      checkedInAt: null,
     });
   });
 });
