@@ -1,8 +1,7 @@
 import type { LocalMoment } from './hike.js';
 
 export type HikeCheckInDecision =
-  | { ok: true }
-  | { ok: false; reason: 'NOT_STARTED' | 'ALREADY_ENDED' };
+  { ok: true } | { ok: false; reason: 'NOT_STARTED' | 'ALREADY_ENDED' };
 
 // MH-21: a hike can be checked in from its planned departure (its own minute included, as in
 // course issue #53) until its expected return, excluded: from then on the hike is past.

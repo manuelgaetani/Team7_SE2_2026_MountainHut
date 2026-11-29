@@ -9,6 +9,7 @@ import { AuthGuard } from '../../auth/presentation/auth.guard.js';
 import { RolesGuard } from '../../auth/presentation/roles.guard.js';
 import { DomainExceptionFilter } from '../../presentation/domain-exception.filter.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
+import { CheckInHike } from '../application/check-in-hike.js';
 import { ListMyHikes } from '../application/list-my-hikes.js';
 import { ListPredefinedHikes } from '../application/list-predefined-hikes.js';
 import { RegisterHike } from '../application/register-hike.js';
@@ -55,6 +56,7 @@ describe('HikesController', () => {
   const registerHike = { execute: vi.fn() };
   const listPredefined = { execute: vi.fn() };
   const listMine = { execute: vi.fn() };
+  const checkIn = { execute: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -65,6 +67,7 @@ describe('HikesController', () => {
         { provide: RegisterHike, useValue: registerHike },
         { provide: ListPredefinedHikes, useValue: listPredefined },
         { provide: ListMyHikes, useValue: listMine },
+        { provide: CheckInHike, useValue: checkIn },
       ],
     })
       .overrideGuard(AuthGuard)

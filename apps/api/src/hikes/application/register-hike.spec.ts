@@ -109,6 +109,7 @@ describe('RegisterHike', () => {
         returnDate: '2026-11-28',
         returnTime: '17:00',
         predefinedHikeId: null,
+        checkedInAt: null,
       });
     });
 
