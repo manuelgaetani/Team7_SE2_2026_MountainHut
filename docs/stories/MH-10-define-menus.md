@@ -239,7 +239,7 @@ The editor shows the API message for `404` and `422` (for example when the slot 
 | `apps/web/src/lib/menuText.ts`                                 | Parser of the description formatting                                                          |
 | `apps/web/src/api/client.ts`                                   | `apiDelete`; a `204` answer is read as nothing                                                |
 | `apps/web/src/api/menus.ts`                                    | Requests to the API, 404 "no menu" read as `null`, delete                                     |
-| `apps/web/src/lib/menuFormat.ts`                               | Courses written into the menu text and read back                                              |
+| `apps/web/src/lib/menuFormat.ts`                               | Courses written into the menu text and read back (from `@mountain-hut/shared` since MH-11)    |
 | `apps/web/src/lib/slotStart.ts`                                | `isMenuEditable`: the start rule in the time of the browser                                   |
 | `apps/web/src/api/useMenus.ts`                                 | `useSlotMenu`, `usePastMenus`, `useSaveSlotMenu`, `useDeleteSlotMenu`                         |
 | `apps/web/src/components/MenuIcons.tsx`                        | Mark icons, `MenuMarks`, `MenuLegend`                                                         |
