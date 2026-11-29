@@ -34,6 +34,8 @@ const stored = (patch: Partial<Hike> = {}): Hike => ({
   passagePoints: ['Forca di Presta', 'Rifugio Tito Zilioli'],
   departureAt: '2026-11-28T08:00',
   returnAt: '2026-11-28T17:00',
+  completedAt: null,
+  cancelled: false,
   ...patch,
 });
 

@@ -18,12 +18,13 @@ import { ApiZodBody } from '../../presentation/api-zod-body.decorator.js';
 import { CurrentUser } from '../../presentation/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../presentation/current-user.decorator.js';
 import { ZodValidationPipe } from '../../presentation/zod-validation.pipe.js';
+import { CompleteHike } from '../application/complete-hike.js';
 import { ListMyHikes } from '../application/list-my-hikes.js';
 import { CheckInHike } from '../application/check-in-hike.js';
 import { ListPredefinedHikes } from '../application/list-predefined-hikes.js';
 import { RegisterHike } from '../application/register-hike.js';
 
-// MH-20: hikers register their planned hikes.
+// MH-20: hikers register their planned hikes. MH-22: they mark them as safely completed.
 @ApiTags('hikes')
 @ApiCookieAuth()
 @Controller('hikes')
@@ -35,6 +36,7 @@ export class HikesController {
     private readonly predefinedHikes: ListPredefinedHikes,
     private readonly myHikes: ListMyHikes,
     private readonly checkIn: CheckInHike,
+    private readonly completeHike: CompleteHike,
   ) {}
 
   // The hut's list of hikes, to fill the registration from one of them.
@@ -68,5 +70,15 @@ export class HikesController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<RegisteredHike> {
     return this.checkIn.execute(user.id, user.role, id, new Date());
+  }
+
+  // MH-22: the hiker is back safely, or (before the departure) will not leave: the hike is closed.
+  @Post(':id/complete')
+  @HttpCode(200)
+  complete(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<RegisteredHike> {
+    return this.completeHike.execute(user.id, id, new Date());
   }
 }
