@@ -103,12 +103,15 @@ interface MockOptions {
   menu?: () => Response | Promise<Response>;
   past?: () => Response;
   put?: (body: { text: string }) => Response | Promise<Response>;
+  // DELETE of the slot menu; by default 204 No Content.
+  del?: () => Response | Promise<Response>;
 }
 
 function stubMenuApi({
   menu = () => json({ message: MENU_ERRORS.noMenu }, 404),
   past = () => json([]),
   put = (body) => savedMenu(body.text),
+  del = () => new Response(null, { status: 204 }),
 }: MockOptions = {}) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (url === '/api/auth/me') return Promise.resolve(json(employeeUser));
@@ -118,6 +121,7 @@ function stubMenuApi({
     if (url === MENU_URL && init?.method === 'PUT') {
       return Promise.resolve(put(JSON.parse(init.body as string) as { text: string }));
     }
+    if (url === MENU_URL && init?.method === 'DELETE') return Promise.resolve(del());
     if (url === MENU_URL) return Promise.resolve(menu());
     return Promise.reject(new Error(`Unexpected request: ${url}`));
   });
@@ -125,8 +129,9 @@ function stubMenuApi({
   return fetchMock;
 }
 
-const putCalls = (fetchMock: ReturnType<typeof stubMenuApi>) =>
-  fetchMock.mock.calls.filter(([url, init]) => url === MENU_URL && init?.method === 'PUT');
+const callsOf = (fetchMock: ReturnType<typeof stubMenuApi>, method: string) =>
+  fetchMock.mock.calls.filter(([url, init]) => url === MENU_URL && init?.method === method);
+const putCalls = (fetchMock: ReturnType<typeof stubMenuApi>) => callsOf(fetchMock, 'PUT');
 
 function renderSlotsPage() {
   const router = createMemoryRouter(routes, { initialEntries: ['/staff/slots'] });
@@ -520,6 +525,39 @@ describe('MenuEditor (MH-10)', () => {
       expect(within(dishGroup(dialog)).getByLabelText(TEXT.name)).toHaveValue('Canederli in brodo');
     });
 
+    it('names the course and its dishes in the question', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      const dialog = await openEditor();
+      const question = () => screen.getByRole('alertdialog', { name: 'Remove this course?' });
+      const keepCourse = () =>
+        fireEvent.click(within(question()).getByRole('button', { name: 'Keep course' }));
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course Antipasti' }));
+      expect(question()).toHaveTextContent('Antipasti will be removed from the menu.');
+      keepCourse();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course Antipasti' }));
+      expect(question()).toHaveTextContent('Antipasti and its dish will be removed from the menu.');
+      keepCourse();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fireEvent.change(within(dialog).getByLabelText('Course 1'), { target: { value: '' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course 1' }));
+      expect(question()).toHaveTextContent(
+        'This course and its 2 dishes will be removed from the menu.',
+      );
+      keepCourse();
+
+      // A dish without a name in a course without a name.
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove dish 1' }));
+      expect(screen.getByRole('alertdialog', { name: 'Remove this dish?' })).toHaveTextContent(
+        'This dish will be removed from the course.',
+      );
+    });
+
     it('removes a dish without a name', async () => {
       stubMenuApi();
       renderSlotsPage();
@@ -676,6 +714,105 @@ describe('MenuEditor (MH-10)', () => {
       expect(within(dialog).getByText(TEXT.discardTitle)).toBeInTheDocument();
       fireEvent.click(within(dialog).getByRole('button', { name: TEXT.discard }));
       expect(within(dialog).getByLabelText('Course 1')).toHaveValue('Dolci');
+    });
+  });
+
+  describe('deleting the menu', () => {
+    it('has no Delete menu button for a slot without a menu', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      const dialog = await openEditor();
+      expect(within(dialog).queryByRole('button', { name: 'Delete menu' })).toBeNull();
+    });
+
+    it('asks first: "Keep menu" sends nothing', async () => {
+      const fetchMock = stubMenuApi({ menu: () => savedMenu(polentaText) });
+      renderSlotsPage();
+
+      const dialog = await openEditor(TEXT.edit);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete menu' }));
+      expect(within(dialog).getByText('Delete this menu?')).toBeInTheDocument();
+      expect(
+        within(dialog).getByText('Hikers will no longer see a menu for 19:00–21:00.'),
+      ).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Keep menu' }));
+
+      expect(within(dialog).queryByText('Delete this menu?')).toBeNull();
+      expect(callsOf(fetchMock, 'DELETE')).toHaveLength(0);
+    });
+
+    it('deletes the menu, closes and confirms with a toast', async () => {
+      let resolve!: (r: Response) => void;
+      const fetchMock = stubMenuApi({
+        menu: () => savedMenu(polentaText),
+        del: () => new Promise<Response>((r) => (resolve = r)),
+      });
+      renderSlotsPage();
+
+      const dialog = await openEditor(TEXT.edit);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete menu' }));
+      fireEvent.click(within(dialog).getAllByRole('button', { name: 'Delete menu' }).at(-1)!);
+
+      // While the request is on its way the question stays, with no way to answer it again.
+      const deleting = await within(dialog).findByRole('button', { name: 'Deleting menu…' });
+      expect(deleting).toBeDisabled();
+      expect(within(dialog).getByRole('button', { name: 'Keep menu' })).toBeDisabled();
+      expect(callsOf(fetchMock, 'DELETE')).toHaveLength(1);
+
+      resolve(new Response(null, { status: 204 }));
+      expect(await screen.findByText('Menu deleted for 19:00–21:00.')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [404, MENU_ERRORS.noMenu, MENU_ERRORS.noMenu],
+      [422, MENU_ERRORS.startedChange, MENU_ERRORS.startedChange],
+      [500, 'Boom', 'The menu could not be deleted. Please try again.'],
+    ])(
+      'shows the error of a %i answer and keeps the editor open',
+      async (status, message, shown) => {
+        stubMenuApi({
+          menu: () => savedMenu(polentaText),
+          del: () => json({ message }, status),
+        });
+        renderSlotsPage();
+
+        const dialog = await openEditor(TEXT.edit);
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Delete menu' }));
+        fireEvent.click(within(dialog).getAllByRole('button', { name: 'Delete menu' }).at(-1)!);
+
+        expect(await within(dialog).findByText(shown)).toBeInTheDocument();
+        expect(within(dialog).queryByText('Delete this menu?')).toBeNull();
+        expect(screen.getByRole('dialog', { name: TEXT.title })).toBeInTheDocument();
+      },
+    );
+  });
+
+  describe('a slot that has started', () => {
+    beforeEach(() => {
+      vi.setSystemTime(new Date(2026, 10, 4, 19, 30, 0));
+    });
+
+    it('lets the staff only see its menu', async () => {
+      stubMenuApi({ menu: () => savedMenu(polentaText) });
+      renderSlotsPage();
+
+      const button = await screen.findByRole('button', { name: 'See the menu of 19:00–21:00' });
+      expect(screen.queryByRole('button', { name: TEXT.edit })).toBeNull();
+      fireEvent.click(button);
+
+      const dialog = await screen.findByRole('dialog', { name: '19:00–21:00, Wed 4 Nov' });
+      expect(await within(dialog).findByText('Polenta concia')).toBeInTheDocument();
+    });
+
+    it('shows no menu button when the slot has no menu', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      expect(await screen.findByRole('button', { name: '19:00–21:00' })).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('button', { name: TEXT.define })).toBeNull());
+      expect(screen.queryByRole('button', { name: 'See the menu of 19:00–21:00' })).toBeNull();
     });
   });
 
