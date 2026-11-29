@@ -1,28 +1,19 @@
-import type { LocalMoment } from './hike.js';
+import type { Hike, LocalMoment } from './hike.js';
 
-// The local date and time of the hut at the given instant, to the minute: 'YYYY-MM-DDTHH:MM'.
-export function localMoment(now: Date, timeZone: string): LocalMoment {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const part = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.find((p) => p.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`;
-}
+export type HikeCompletionDecision =
+  | { ok: true; cancelled: boolean }
+  | { ok: false; reason: 'ALREADY_COMPLETED' | 'ALREADY_CANCELLED' };
 
-export type HikeRegistrationDecision = { ok: true } | { ok: false; reason: 'DEPARTURE_PASSED' };
-
-// The story says "before departure": a hike can be registered only while its departure is still
-// ahead. A departure in the current minute has already come.
-export function decideHikeRegistration(
-  departureAt: LocalMoment,
+// MH-22: the hiker marks the hike as safely completed, once. Before the departure the hike has not
+// started, so marking it completed cancels it (story clarification). A hike starts at its planned
+// departure (issue #53): a departure in the current minute has already come, as for MH-20. After
+// the expected return the hike can still be completed: a late hiker confirms the safe arrival.
+export function decideHikeCompletion(
+  hike: Pick<Hike, 'departureAt' | 'completedAt' | 'cancelled'>,
   now: LocalMoment,
-): HikeRegistrationDecision {
-  return departureAt > now ? { ok: true } : { ok: false, reason: 'DEPARTURE_PASSED' };
+): HikeCompletionDecision {
+  if (hike.completedAt !== null) {
+    return { ok: false, reason: hike.cancelled ? 'ALREADY_CANCELLED' : 'ALREADY_COMPLETED' };
+  }
+  return { ok: true, cancelled: hike.departureAt > now };
 }

@@ -14,6 +14,8 @@ interface HikeRow {
   passagePoints: string[];
   departureAt: Date;
   returnAt: Date;
+  completedAt: Date | null;
+  cancelled: boolean;
 }
 
 // The columns are TIMESTAMP without time zone holding the hut's local time: Prisma maps them to
@@ -30,6 +32,9 @@ const toHike = (row: HikeRow): Hike => ({
   passagePoints: row.passagePoints,
   departureAt: fromDbMoment(row.departureAt),
   returnAt: fromDbMoment(row.returnAt),
+  // TIMESTAMPTZ: a real instant, sent as an ISO timestamp.
+  completedAt: row.completedAt?.toISOString() ?? null,
+  cancelled: row.cancelled,
 });
 
 // Range of a Postgres INTEGER key: an id outside it cannot exist, and Prisma would fail on it.
@@ -64,6 +69,7 @@ export class PrismaHikesRepository extends HikesRepository {
     const row = await this.db().hike.findFirst({
       where: {
         hikerId,
+        completedAt: null,
         departureAt: { lt: toDbMoment(returnAt) },
         returnAt: { gt: toDbMoment(departureAt) },
       },
@@ -89,6 +95,18 @@ export class PrismaHikesRepository extends HikesRepository {
         returnAt: toDbMoment(hike.returnAt),
       },
     });
+    return toHike(row);
+  }
+
+  async lockHike(id: number): Promise<Hike | null> {
+    if (!isDbId(id)) return null;
+    await this.db().$queryRaw`SELECT id FROM hikes WHERE id = ${id} FOR UPDATE`;
+    const row = await this.db().hike.findUnique({ where: { id } });
+    return row ? toHike(row) : null;
+  }
+
+  async complete(id: number, completedAt: Date, cancelled: boolean): Promise<Hike> {
+    const row = await this.db().hike.update({ where: { id }, data: { completedAt, cancelled } });
     return toHike(row);
   }
 

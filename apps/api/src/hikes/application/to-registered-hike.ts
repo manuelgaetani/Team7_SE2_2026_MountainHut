@@ -12,4 +12,6 @@ export const toRegisteredHike = (hike: Hike): RegisteredHike => ({
   returnDate: hike.returnAt.slice(0, 10),
   returnTime: hike.returnAt.slice(11, 16),
   predefinedHikeId: hike.predefinedHikeId,
+  completedAt: hike.completedAt,
+  cancelled: hike.cancelled,
 });

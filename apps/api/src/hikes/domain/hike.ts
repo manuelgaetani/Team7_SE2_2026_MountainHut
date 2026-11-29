@@ -14,6 +14,10 @@ export interface NewHike {
 
 export interface Hike extends NewHike {
   id: number;
+  // MH-22: when the hiker marked the hike as safely completed (ISO timestamp), null while open.
+  completedAt: string | null;
+  // MH-22: completed before its departure, so it never started.
+  cancelled: boolean;
 }
 
 export interface HikeHikerContact {

@@ -12,6 +12,8 @@ const hike = (patch: Partial<Hike> = {}): Hike => ({
   passagePoints: ['Forca di Presta', 'Rifugio Tito Zilioli'],
   departureAt: '2026-11-27T08:00',
   returnAt: '2026-11-28T17:30',
+  completedAt: null,
+  cancelled: false,
   ...patch,
 });
 
@@ -38,6 +40,8 @@ describe('ListMyHikes', () => {
         returnDate: '2026-11-28',
         returnTime: '17:30',
         predefinedHikeId: 2,
+        completedAt: null,
+        cancelled: false,
       },
     ]);
     expect(repo.findHikerIdByUserId).toHaveBeenCalledWith(1);

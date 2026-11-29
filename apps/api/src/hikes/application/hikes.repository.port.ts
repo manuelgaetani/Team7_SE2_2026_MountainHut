@@ -11,7 +11,8 @@ export abstract class HikesRepository {
   // run one after the other and cannot both pass the overlap check.
   abstract lockHiker(hikerId: number): Promise<void>;
 
-  // A hike of the hiker that overlaps the given period, if any (touching periods do not).
+  // A hike of the hiker that overlaps the given period, if any (touching periods do not). A
+  // completed or cancelled hike (MH-22) is over and overlaps nothing.
   abstract findOverlapping(
     hikerId: number,
     departureAt: LocalMoment,
@@ -22,6 +23,13 @@ export abstract class HikesRepository {
   abstract predefinedHikeExists(id: number): Promise<boolean>;
 
   abstract create(hike: NewHike): Promise<Hike>;
+
+  // MH-22: the hike, locked until the end of the transaction so two completions of the same hike
+  // run one after the other. null if it does not exist.
+  abstract lockHike(id: number): Promise<Hike | null>;
+
+  // MH-22: marks the hike as completed at the given instant, or as cancelled.
+  abstract complete(id: number, completedAt: Date, cancelled: boolean): Promise<Hike>;
 
   // Every hike of the hiker, the latest departure first.
   abstract findByHiker(hikerId: number): Promise<Hike[]>;
