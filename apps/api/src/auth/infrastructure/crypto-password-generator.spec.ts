@@ -48,10 +48,17 @@ describe('CryptoPasswordGenerator', () => {
 
   describe('white-box', () => {
     it('draws every character from the 31 symbols with node:crypto', () => {
-      vi.mocked(randomInt).mockClear();
+      // A first password with a letter and a digit ('a' and '2' alternated), so it is kept and
+      // exactly 12 symbols are drawn. With the real randomInt about 1 run in 36 draws no digit
+      // and asks 12 more symbols, which made this test fail at random.
+      let calls = 0;
+      vi.mocked(randomInt).mockImplementation((() => {
+        calls += 1;
+        return calls % 2 === 0 ? 23 : 0;
+      }) as never);
       generator.generate();
       expect(randomInt).toHaveBeenCalledTimes(12);
-      expect(randomInt).toHaveBeenCalledWith(31);
+      for (const args of vi.mocked(randomInt).mock.calls) expect(args).toEqual([31]);
       expect(ALPHABET).toHaveLength(31);
     });
 
