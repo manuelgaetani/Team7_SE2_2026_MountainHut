@@ -347,6 +347,8 @@ describe('StaffBookingPage (MH-07)', () => {
     expect(bookCalls(fetchMock)).toHaveLength(0);
   });
 
+  // The longest flow of the page (hiker, guests, four requirements, booking): with coverage on
+  // a slower machine it can pass the default 5 s, so it gets more time.
   it('books for an existing hiker', async () => {
     const fetchMock = stubApi();
     renderPage();
@@ -379,7 +381,7 @@ describe('StaffBookingPage (MH-07)', () => {
       ],
       hiker: { kind: 'EXISTING', hikerId: 7 },
     });
-  });
+  }, 15_000);
 
   it('asks to describe each requirement before sending', async () => {
     const fetchMock = stubApi();
