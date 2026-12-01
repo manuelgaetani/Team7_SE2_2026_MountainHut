@@ -296,6 +296,17 @@ describe('HikesController', () => {
       },
     );
 
+    // An integer outside the range of the ids is the use case's: the hike is not found (404).
+    it.each([
+      ['0', 0],
+      ['-1', -1],
+      ['3000000000', 3_000_000_000],
+    ])('passes the integer id %s to the use case', async (id, parsed) => {
+      completeHike.execute.mockRejectedValue(new DomainError('NOT_FOUND', 'Hike not found'));
+      await complete(id).expect(404);
+      expect(completeHike.execute).toHaveBeenCalledWith(5, parsed, expect.any(Date));
+    });
+
     it.each(['abc', '1.5'])('refuses the id %s (400) without completing', async (id) => {
       await complete(id).expect(400);
       expect(completeHike.execute).not.toHaveBeenCalled();
@@ -305,6 +316,7 @@ describe('HikesController', () => {
       ['FORBIDDEN', 403, 'A hiker profile is required to complete a hike'],
       ['NOT_FOUND', 404, 'Hike not found'],
       ['CONFLICT', 409, 'This hike is already marked as completed'],
+      ['CONFLICT', 409, 'This hike is already cancelled'],
     ] as const)('maps a %s of the use case to %i', async (code, status, message) => {
       completeHike.execute.mockRejectedValue(new DomainError(code, message));
       const res = await complete('1');

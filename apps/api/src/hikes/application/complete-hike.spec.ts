@@ -137,6 +137,19 @@ describe('CompleteHike', () => {
         expect(error.message).toBe('Hike not found');
         expect(repo.complete).not.toHaveBeenCalled();
       });
+
+      it.each([
+        ['completed', { completedAt: '2026-11-28T11:00:00.000Z', cancelled: false }],
+        ['cancelled', { completedAt: '2026-11-27T10:00:00.000Z', cancelled: true }],
+      ])(
+        "is not found, not a conflict, for another hiker's %s hike: its state stays hidden",
+        async (_state, closed) => {
+          repo.lockHike.mockResolvedValue(stored({ hikerId: 8, ...closed }));
+          const error = await rejection(useCase.execute(1, 12, DURING));
+          expect(error.code).toBe('NOT_FOUND');
+          expect(repo.complete).not.toHaveBeenCalled();
+        },
+      );
     });
 
     describe('once only (R5)', () => {
@@ -197,6 +210,37 @@ describe('CompleteHike', () => {
       const now = new Date('2026-11-28T07:00:30.000Z'); // 08:00:30 in Rome
       await useCase.execute(1, 12, now);
       expect(repo.complete).toHaveBeenCalledWith(12, now, false);
+    });
+
+    it('follows the summer time of the hut (UTC+2) at the departure minute', async () => {
+      // A hike leaving on 15 July 2026 at 08:00 in Rome, that is 06:00 UTC.
+      repo.lockHike.mockResolvedValue(
+        stored({ departureAt: '2026-07-15T08:00', returnAt: '2026-07-15T17:00' }),
+      );
+      const lastMinute = new Date('2026-07-15T05:59:59.000Z'); // 07:59:59 in Rome
+      const departure = new Date('2026-07-15T06:00:00.000Z'); // 08:00 in Rome
+      await useCase.execute(1, 12, lastMinute);
+      await useCase.execute(1, 12, departure);
+      expect(repo.complete).toHaveBeenNthCalledWith(1, 12, lastMinute, true);
+      expect(repo.complete).toHaveBeenNthCalledWith(2, 12, departure, false);
+    });
+
+    it('completes, not cancels, in the minute of the expected return', async () => {
+      const now = new Date('2026-11-28T16:00:00.000Z'); // 17:00 in Rome
+      await useCase.execute(1, 12, now);
+      expect(repo.complete).toHaveBeenCalledWith(12, now, false);
+    });
+
+    it('checks the hiker profile before locking the hike', async () => {
+      await useCase.execute(1, 12, DURING);
+      expect(order(repo.findHikerIdByUserId)).toBeLessThan(order(repo.lockHike));
+    });
+
+    it('does not update the hike when the lock fails', async () => {
+      const failure = new Error('lock timeout');
+      repo.lockHike.mockRejectedValue(failure);
+      await expect(useCase.execute(1, 12, DURING)).rejects.toBe(failure);
+      expect(repo.complete).not.toHaveBeenCalled();
     });
 
     it('propagates an error of the repository', async () => {

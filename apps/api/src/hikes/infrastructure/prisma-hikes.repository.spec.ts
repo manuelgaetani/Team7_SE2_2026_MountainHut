@@ -298,6 +298,12 @@ describe('PrismaHikesRepository', () => {
         data: { completedAt: at, cancelled: true },
       });
     });
+
+    it('propagates a database error', async () => {
+      const failure = new Error('record to update not found');
+      client.hike.update.mockRejectedValue(failure);
+      await expect(repository.complete(12, at, false)).rejects.toBe(failure);
+    });
   });
 
   describe('findByHiker', () => {
