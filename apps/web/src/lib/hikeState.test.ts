@@ -18,6 +18,10 @@ const hike = (patch: Partial<RegisteredHike> = {}): RegisteredHike => ({
   ...patch,
 });
 
+// MH-21: the same hike once the hiker or the staff checked in, so a started hike reads Under way.
+const checkedIn = (patch: Partial<RegisteredHike> = {}): RegisteredHike =>
+  hike({ checkedInAt: '2026-11-27T07:02:00.000Z', ...patch });
+
 describe('nowMoment', () => {
   it('writes the local date and time of a Date as a hike moment', () => {
     expect(nowMoment(new Date(2026, 10, 27, 14, 30))).toBe('2026-11-27T14:30');
@@ -47,11 +51,11 @@ describe('hikeState', () => {
 
   // Issue #53: a hike has started at its planned departure.
   it('is Under way exactly at the departure', () => {
-    expect(hikeState(hike(), '2026-11-27T08:00')).toBe('UNDER_WAY');
+    expect(hikeState(checkedIn(), '2026-11-27T08:00')).toBe('UNDER_WAY');
   });
 
   it('is Under way one minute before the expected return', () => {
-    expect(hikeState(hike(), '2026-11-27T16:59')).toBe('UNDER_WAY');
+    expect(hikeState(checkedIn(), '2026-11-27T16:59')).toBe('UNDER_WAY');
   });
 
   it('is Past exactly at the expected return', () => {
@@ -63,13 +67,13 @@ describe('hikeState', () => {
   });
 
   it('stays Under way overnight on a hike that returns on a later day', () => {
-    const twoDays = hike({ returnDate: '2026-11-28', returnTime: '12:00' });
+    const twoDays = checkedIn({ returnDate: '2026-11-28', returnTime: '12:00' });
     expect(hikeState(twoDays, '2026-11-27T23:30')).toBe('UNDER_WAY');
     expect(hikeState(twoDays, '2026-11-28T12:00')).toBe('PAST');
   });
 
   it('compares the moments, not the times alone, across the end of the year', () => {
-    const newYear = hike({
+    const newYear = checkedIn({
       departureDate: '2026-12-31',
       departureTime: '22:00',
       returnDate: '2027-01-01',
@@ -86,6 +90,7 @@ describe('HIKE_STATE_LABEL', () => {
     expect(HIKE_STATE_LABEL).toEqual({
       PLANNED: 'Planned',
       UNDER_WAY: 'Under way',
+      NO_CHECK_IN: 'No check-in',
       PAST: 'Past',
     });
   });
