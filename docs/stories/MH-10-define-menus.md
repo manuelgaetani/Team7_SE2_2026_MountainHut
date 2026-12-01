@@ -229,7 +229,7 @@ The editor shows the API message for `404`, _"The menu could not be saved. Pleas
 | `apps/web/src/lib/menu.ts`                                     | Types, marks, limits, price format, validation                                                |
 | `apps/web/src/lib/menuText.ts`                                 | Parser of the description formatting                                                          |
 | `apps/web/src/api/menus.ts`                                    | Requests to the API, 404 "no menu" read as `null`                                             |
-| `apps/web/src/lib/menuFormat.ts`                               | Courses written into the menu text and read back                                              |
+| `apps/web/src/lib/menuFormat.ts`                               | Courses written into the menu text and read back (from `@mountain-hut/shared` since MH-11)    |
 | `apps/web/src/api/useMenus.ts`                                 | `useSlotMenu`, `usePastMenus`, `useSaveSlotMenu`                                              |
 | `apps/web/src/components/MenuIcons.tsx`                        | Mark icons, `MenuMarks`, `MenuLegend`                                                         |
 | `apps/web/src/components/MenuText.tsx`                         | Formatted description                                                                         |

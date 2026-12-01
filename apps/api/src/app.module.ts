@@ -12,6 +12,7 @@ import { SlotsModule } from './slots/slots.module.js';
 import { HikersModule } from './hikers/hikers.module.js';
 import { HikesModule } from './hikes/hikes.module.js';
 import { MenusModule } from './menus/menus.module.js';
+import { MealsModule } from './meals/meals.module.js';
 import { DomainExceptionFilter } from './presentation/domain-exception.filter.js';
 
 // In production the API also serves the built SPA (same origin, no CORS).
@@ -33,6 +34,7 @@ const staticModules = existsSync(webDistPath)
     HikersModule,
     HikesModule,
     MenusModule,
+    MealsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: DomainExceptionFilter }],
 })
