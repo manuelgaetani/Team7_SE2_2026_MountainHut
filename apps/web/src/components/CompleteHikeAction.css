@@ -1,0 +1,15 @@
+/* MH-22: closing a hike, at the bottom of its card. Builds on .booking-card__actions and the
+   .pill--danger of MyBookingsPage.css (Cancel hike looks like Cancel booking). */
+.hike-card__complete {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+/* The error of the last attempt, above the button, as wide as the card. */
+.hike-card__complete .notice {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.hike-card__complete .pill--outline {
+  color: var(--green-dark);
+}
