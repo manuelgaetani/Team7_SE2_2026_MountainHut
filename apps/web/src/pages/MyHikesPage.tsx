@@ -20,7 +20,8 @@ const TABS: { id: Tab; label: string; empty: string }[] = [
 
 function MyHikesList() {
   const hikesQuery = useMyHikes();
-  const now = nowMoment(useNow());
+  const nowDate = useNow();
+  const now = nowMoment(nowDate);
   const [tab, setTab] = useState<Tab>('upcoming');
 
   if (hikesQuery.isPending) return <p role="status">Loading your hikes…</p>;
@@ -71,7 +72,7 @@ function MyHikesList() {
         ) : (
           <div className="my-bookings__list">
             {shown.map(({ hike, state }) => (
-              <HikeCard key={hike.id} hike={hike} state={state} canCheckIn />
+              <HikeCard key={hike.id} hike={hike} state={state} canCheckIn now={nowDate} />
             ))}
           </div>
         )}

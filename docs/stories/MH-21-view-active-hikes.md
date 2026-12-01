@@ -1,9 +1,9 @@
 # MH-21 — View active hikes
 
-|                |                                                                                        |
-| -------------- | -------------------------------------------------------------------------------------- |
-| **Status**     | Web complete against the check-in contract; check-in API, data model and tests pending |
-| **Depends on** | MH-20 (registered hikes, `GET /api/staff/hikes`, `StaffHikesPage`)                     |
+|                |                                                                    |
+| -------------- | ------------------------------------------------------------------ |
+| **Status**     | API, data model and web complete; unit and web tests pending       |
+| **Depends on** | MH-20 (registered hikes, `GET /api/staff/hikes`, `StaffHikesPage`) |
 
 ## User story
 
@@ -34,23 +34,24 @@ Team decisions:
 
 ## Requirements
 
-| #   | Requirement                                                                       | Status                | Implemented in                                                |
-| --- | --------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------- |
-| R1  | Employee and warden see the active hikes                                          | Done (web)            | `StaffHikesPage` (`/staff/hikes`), tab **Active**             |
-| R2  | Each hike shows destination, route, passage points, departure and expected return | Done                  | `HikeCard`                                                    |
-| R3  | The hiker or the staff check in a started hike                                    | Web done, API pending | `CheckInButton`, `useCheckInHike`, `checkInHike`              |
-| R4  | A started hike without check-in is flagged, so the staff can call the hiker       | Done (web)            | `hikeState` (`NO_CHECK_IN`), `HikeCard` badge **No check-in** |
+| #   | Requirement                                                                       | Status     | Implemented in                                                    |
+| --- | --------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------- |
+| R1  | Employee and warden see the active hikes                                          | Done (web) | `StaffHikesPage` (`/staff/hikes`), tab **Active**                 |
+| R2  | Each hike shows destination, route, passage points, departure and expected return | Done       | `HikeCard` (with the time left until the return on active hikes)  |
+| R3  | The hiker or the staff check in a started hike                                    | Done       | `POST /api/hikes/:id/check-in`, `CheckInButton`, `useCheckInHike` |
+| R4  | A started hike without check-in is flagged, so the staff can call the hiker       | Done (web) | `hikeState` (`NO_CHECK_IN`), `HikeCard` badge **No check-in**     |
 
 ## How it works
 
 - **State on the web.** `hikeState` computes, from hut-local moments: _Planned_ before the departure; _No check-in_ from the departure while `checkedInAt` is empty; _Under way_ from the departure once checked in; _Past_ from the expected return.
-- **Contract first.** `RegisteredHike.checkedInAt` is optional: the current API does not send it, so every started hike reads _No check-in_ until the backend lands.
+- **Time left.** `returnCountdown` turns the expected return into "Due back in 7h 20m" ("Due back now" at the return), shown beside the state badge of the active hikes and refreshed with `useNow`, so the staff monitor who is due back without reading the dates.
+- **Check-in time.** `RegisteredHike.checkedInAt` comes from the list endpoints (`checked_in_at`): a hike started and checked in reads _Under way_ and shows the time of the check-in.
 
-## API (expected, not implemented yet)
+## API
 
 ### `POST /api/hikes/:id/check-in`
 
-- Roles: `HIKER` (own hike only), `EMPLOYEE`, `WARDEN`.
+- Roles: `HIKER` (own hike only), `EMPLOYEE`, `WARDEN` (`HikesController.checkInHike`, `CheckInHike`, `decideHikeCheckIn`).
 - Allowed from the planned departure until the expected return; a second check-in keeps the first time.
 - `200` with the `RegisteredHike`, `checkedInAt` set (ISO timestamp).
 - Errors: `401`, `403` (another hiker's hike), `404` (unknown hike), `409` (hike not started or already past).
@@ -60,7 +61,7 @@ Team decisions:
 
 ### Hikes for the staff (`/staff/hikes`)
 
-Tabs **Active** (default), **Planned**, **Past**, each with its count. **Active** holds the hikes under way and the ones started without a check-in: those without a check-in first, then the soonest expected return. Each card shows destination, state badge, route, passage points, departure, expected return, the check-in time when there is one, and the hiker's contacts. A **Check in** button sits on the cards flagged **No check-in** ("Checking in…" while sending). Success: toast "Check-in recorded: <destination>."; failure: error toast with the API message on `403`, `409`, the session text on `401`, "The check-in could not be recorded. Please try again." otherwise. The list refreshes every minute, and the states are recomputed every 30 seconds (`useNow`), so a hike leaves **Active** at its expected return even without new data. Each card sends its own check-in, so clicks on different cards do not interfere.
+Tabs **Active** (default), **Planned**, **Past**, each with its count. **Active** holds the hikes under way and the ones started without a check-in: those without a check-in first, then the soonest expected return. Each card shows destination, state badge, the time left until the expected return while the hike is active ("Due back in 7h 20m"), route, passage points, departure, expected return, the check-in time when there is one, and the hiker's contacts. A **Check in** button sits on the cards flagged **No check-in** ("Checking in…" while sending). Success: toast "Check-in recorded: <destination>."; failure: error toast with the API message on `403`, `404`, `409`, the session text on `401`, "The check-in could not be recorded. Please try again." otherwise. The list refreshes every minute, and the states are recomputed every 30 seconds (`useNow`), so a hike leaves **Active** at its expected return even without new data. Each card sends its own check-in, so clicks on different cards do not interfere.
 
 ### My hikes (`/hikes`)
 
@@ -68,15 +69,19 @@ The hiker's own hike flagged **No check-in** has the same **Check in** button an
 
 ## Code map
 
-| File                                                        | What                                                           |
-| ----------------------------------------------------------- | -------------------------------------------------------------- |
-| `packages/shared/src/hikes.ts`                              | `RegisteredHike.checkedInAt`                                   |
-| `apps/web/src/api/hikes.ts`, `apps/web/src/api/useHikes.ts` | `checkInHike`, `useCheckInHike` (refreshes my and staff hikes) |
-| `apps/web/src/lib/hikeState.ts`                             | `NO_CHECK_IN` state and label                                  |
-| `apps/web/src/lib/useNow.ts`                                | Current time refreshed every 30 seconds                        |
-| `apps/web/src/components/HikeCard.tsx` (+ `.css`)           | `CheckInButton` (own request, toasts), check-in time, badge    |
-| `apps/web/src/pages/StaffHikesPage.tsx`                     | Tab **Active**, ordering, staff check-in                       |
-| `apps/web/src/pages/MyHikesPage.tsx`                        | Hiker check-in                                                 |
+| File                                                        | What                                                                   |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `packages/shared/src/hikes.ts`                              | `RegisteredHike.checkedInAt`                                           |
+| `apps/api/prisma/migrations/20261129154329_hike_check_in/`  | `checked_in_at` column                                                 |
+| `apps/api/src/hikes/domain/hike-check-in-policy.ts`         | `decideHikeCheckIn` (from the departure, until the return)             |
+| `apps/api/src/hikes/application/check-in-hike.ts`           | `CheckInHike` (404, 403, 409; first check-in kept)                     |
+| `apps/api/src/hikes/presentation/hikes.controller.ts`       | `POST /api/hikes/:id/check-in`                                         |
+| `apps/web/src/api/hikes.ts`, `apps/web/src/api/useHikes.ts` | `checkInHike`, `useCheckInHike` (refreshes my and staff hikes)         |
+| `apps/web/src/lib/hikeState.ts`                             | `NO_CHECK_IN` state and label, `returnCountdown`                       |
+| `apps/web/src/lib/useNow.ts`                                | Current time refreshed every 30 seconds                                |
+| `apps/web/src/components/HikeCard.tsx` (+ `.css`)           | `CheckInButton` (own request, toasts), check-in time, badge, time left |
+| `apps/web/src/pages/StaffHikesPage.tsx`                     | Tab **Active**, ordering, staff check-in                               |
+| `apps/web/src/pages/MyHikesPage.tsx`                        | Hiker check-in                                                         |
 
 ## Testing
 
@@ -90,11 +95,11 @@ No MH-21 specific tests yet.
 ### Try it manually
 
 1. `docker compose up --build -d`, sign in as an employee, open **Hikes**.
-2. A hike whose departure has passed shows in **Active** with **No check-in**.
-3. **Check in** shows an error toast until `POST /api/hikes/:id/check-in` exists.
+2. A hike whose departure has passed shows in **Active** with **No check-in** and the time left until the expected return.
+3. **Check in** records the check-in: the toast reads "Check-in recorded: <destination>.", the badge turns **Under way** and the card shows the check-in time.
+4. The same hike on the hiker's **My hikes** reads **Under way** too.
 
 ## Open points
 
-- **Backend:** `checked_in_at` column (migration), `CheckInHike` use case, `POST /api/hikes/:id/check-in`, `checkedInAt` in the list endpoints.
-- **Tests:** web tests for the check-in and the ordering, API unit, integration and E2E tests.
+- **Tests:** `apps/web/src/lib/hikeState.test.ts` still expects the labels without `NO_CHECK_IN` and fails; web tests for the check-in, the ordering and the time left, plus API unit and E2E tests, are missing (`apps/api/test/hikes-check-in.int-spec.ts` covers the endpoint).
 - **Report to the staff:** the check-in rule and #53 are not in the story's Clarifications.

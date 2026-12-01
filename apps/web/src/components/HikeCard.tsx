@@ -2,7 +2,7 @@ import type { HikeHiker, RegisteredHike } from '@mountain-hut/shared';
 import { useCheckInHike } from '../api/useHikes.ts';
 import { dateFull, fromIsoDate, monthShort } from '../lib/dates.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
-import { HIKE_STATE_LABEL, type HikeState } from '../lib/hikeState.ts';
+import { HIKE_STATE_LABEL, returnCountdown, type HikeState } from '../lib/hikeState.ts';
 import '../pages/MyBookingsPage.css';
 import { useToast } from './Toast.tsx';
 import './HikeCard.css';
@@ -14,6 +14,8 @@ interface HikeCardProps {
   hiker?: HikeHiker;
   /** MH-21: offer the check-in while the hike has started without one. */
   canCheckIn?: boolean;
+  /** MH-21: the current time, to say how long is left until the expected return. */
+  now?: Date;
 }
 
 // MH-21: the check-in of one hike, with its own request: clicks on different cards do not share
@@ -27,11 +29,10 @@ function CheckInButton({ hike }: { hike: RegisteredHike }) {
       onError: (e) =>
         toast.show({
           kind: 'error',
-          // No 404 passthrough: until the endpoint exists, the framework's text would show.
           message: apiErrorMessage(
             e,
             'The check-in could not be recorded. Please try again.',
-            [403, 409],
+            [403, 404, 409],
           ),
         }),
     });
@@ -54,8 +55,11 @@ const clockTime = (iso: string): string =>
 
 const moment = (date: string, time: string): string => `${dateFull(fromIsoDate(date))}, ${time}`;
 
+// MH-21: the states of a hike the hut is watching, the ones that show the time left.
+const ACTIVE_STATES: HikeState[] = ['NO_CHECK_IN', 'UNDER_WAY'];
+
 // MH-20: one registered hike, as a card like the bookings of the personal area.
-export function HikeCard({ hike, state, hiker, canCheckIn = false }: HikeCardProps) {
+export function HikeCard({ hike, state, hiker, canCheckIn = false, now }: HikeCardProps) {
   const day = fromIsoDate(hike.departureDate);
   const titleId = `hike-${hike.id}-title`;
 
@@ -74,6 +78,9 @@ export function HikeCard({ hike, state, hiker, canCheckIn = false }: HikeCardPro
             <span className={`badge hike-badge--${state.toLowerCase()}`}>
               {HIKE_STATE_LABEL[state]}
             </span>
+            {now && ACTIVE_STATES.includes(state) && (
+              <span className="hike-card__due">{returnCountdown(hike, now)}</span>
+            )}
           </div>
           <p className="booking-card__meta">{hike.route}</p>
           {hike.passagePoints.length > 0 && (

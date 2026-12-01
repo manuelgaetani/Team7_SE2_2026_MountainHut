@@ -53,7 +53,8 @@ function matches(hike: StaffHike, query: string): boolean {
 
 function StaffHikesList() {
   const hikesQuery = useStaffHikes();
-  const now = nowMoment(useNow());
+  const nowDate = useNow();
+  const now = nowMoment(nowDate);
   const [tab, setTab] = useState<StaffTab>('ACTIVE');
   const [query, setQuery] = useState('');
 
@@ -115,7 +116,14 @@ function StaffHikesList() {
         ) : (
           <div className="my-bookings__list">
             {shown.map(({ hike, state }) => (
-              <HikeCard key={hike.id} hike={hike} state={state} hiker={hike.hiker} canCheckIn />
+              <HikeCard
+                key={hike.id}
+                hike={hike}
+                state={state}
+                hiker={hike.hiker}
+                canCheckIn
+                now={nowDate}
+              />
             ))}
           </div>
         )}
