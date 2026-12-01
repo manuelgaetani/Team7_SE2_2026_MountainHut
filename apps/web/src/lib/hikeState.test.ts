@@ -13,6 +13,8 @@ const hike = (patch: Partial<RegisteredHike> = {}): RegisteredHike => ({
   returnDate: '2026-11-27',
   returnTime: '17:00',
   predefinedHikeId: null,
+  completedAt: null,
+  cancelled: false,
   ...patch,
 });
 

@@ -68,6 +68,10 @@ export interface RegisteredHike {
   returnDate: string;
   returnTime: string;
   predefinedHikeId: number | null;
+  // MH-22: when the hiker marked the hike as safely completed (ISO timestamp), null while the hike
+  // is still open. A hike completed before its departure has been cancelled (cancelled is true).
+  completedAt: string | null;
+  cancelled: boolean;
 }
 
 // Who registered a hike, as the staff need it to reach them or their contact person.
