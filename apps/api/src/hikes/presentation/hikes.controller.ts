@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import type { PredefinedHike, RegisterHikeData, RegisteredHike } from '@mountain-hut/shared';
 import { registerHikeSchema } from '@mountain-hut/shared';
@@ -10,6 +19,7 @@ import { CurrentUser } from '../../presentation/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../presentation/current-user.decorator.js';
 import { ZodValidationPipe } from '../../presentation/zod-validation.pipe.js';
 import { ListMyHikes } from '../application/list-my-hikes.js';
+import { CheckInHike } from '../application/check-in-hike.js';
 import { ListPredefinedHikes } from '../application/list-predefined-hikes.js';
 import { RegisterHike } from '../application/register-hike.js';
 
@@ -24,6 +34,7 @@ export class HikesController {
     private readonly registerHike: RegisterHike,
     private readonly predefinedHikes: ListPredefinedHikes,
     private readonly myHikes: ListMyHikes,
+    private readonly checkIn: CheckInHike,
   ) {}
 
   // The hut's list of hikes, to fill the registration from one of them.
@@ -46,5 +57,16 @@ export class HikesController {
     @Body(new ZodValidationPipe(registerHikeSchema)) body: RegisterHikeData,
   ): Promise<RegisteredHike> {
     return this.registerHike.execute(user.id, body, new Date());
+  }
+
+  // MH-21: a hiker checks in their own hike, the staff any hike (overrides the class roles).
+  @Post(':id/check-in')
+  @HttpCode(200)
+  @Roles('HIKER', 'EMPLOYEE', 'WARDEN')
+  checkInHike(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<RegisteredHike> {
+    return this.checkIn.execute(user.id, user.role, id, new Date());
   }
 }

@@ -102,9 +102,23 @@ model Slot {
 
   tables   SlotTable[]
   bookings Booking[]
+  menu     Menu?
 
   @@unique([date, startTime, endTime])
   @@map("slots")
+}
+
+// MH-10: the menu of a slot, at most one. Free text with a small Markdown subset (bold, italic,
+// item lists with sub items), stored as written. Deleted with its slot.
+model Menu {
+  slotId    Int      @id @map("slot_id")
+  text      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  slot Slot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+
+  @@map("menus")
 }
 
 model SlotTable {
@@ -233,6 +247,8 @@ model Hike {
   passagePoints    String[] @default([]) @map("passage_points")
   departureAt      DateTime @map("departure_at") @db.Timestamp(0)
   returnAt         DateTime @map("return_at") @db.Timestamp(0)
+  // MH-21: when the hiker or the staff confirmed the departure; null while nobody checked in.
+  checkedInAt      DateTime? @map("checked_in_at") @db.Timestamptz(3)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   hiker          Hiker           @relation(fields: [hikerId], references: [id], onDelete: Cascade)

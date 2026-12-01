@@ -1,6 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PredefinedHike, RegisteredHike } from '@mountain-hut/shared';
+import {
+  MAX_HIKE_DESTINATION_LENGTH,
+  MAX_HIKE_PASSAGE_POINT_LENGTH,
+  MAX_HIKE_ROUTE_LENGTH,
+  type PredefinedHike,
+  type RegisteredHike,
+} from '@mountain-hut/shared';
 import { json, renderAt, sentBody, stubApi, user } from '../test/app.tsx';
 
 const TEXT = {
@@ -28,12 +34,20 @@ const TEXT = {
   departurePast: 'The planned departure must be in the future.',
   pointEmpty: 'Enter the name of the place, or remove this passage point.',
   pointRemoved: 'Passage point removed.',
+  destinationTooLong: `Use at most ${MAX_HIKE_DESTINATION_LENGTH} characters.`,
+  routeTooLong: `Use at most ${MAX_HIKE_ROUTE_LENGTH} characters.`,
+  pointTooLong: `Use at most ${MAX_HIKE_PASSAGE_POINT_LENGTH} characters.`,
+  awayFor: 'Away for',
   undo: 'Undo',
   registered: 'Hike registered: Monte Vettore, Friday 27 November 2026 at 08:00.',
   viewMine: 'View my hikes',
   sessionExpired: /The session has expired/,
   overlap: 'This hike overlaps your hike to Monte Vettore (2026-11-27 08:00 – 2026-11-27 17:00)',
   failed: 'The hike could not be registered. Please try again.',
+  removeTitle: 'Remove this passage point?',
+  keepPoint: 'Keep passage point',
+  remove: 'Remove',
+  fixFields: 'Some fields need a fix: see the messages in the form.',
 } as const;
 
 const HIKES_URL = '/api/hikes';
@@ -109,7 +123,22 @@ function fillWhen({
   type(TEXT.returnTime, returnTime);
 }
 
+// The "Away for" row of the recap, or null when the recap leaves it out.
+const awayFor = (): HTMLElement | null => screen.queryByText(TEXT.awayFor)?.closest('div') ?? null;
+
+function fillWhere(destination = 'Monte Vettore', route = 'From Forca di Presta') {
+  type(TEXT.destination, destination);
+  type(TEXT.route, route);
+}
+
 const submit = () => fireEvent.click(screen.getByRole('button', { name: TEXT.submit }));
+
+// Removing a passage point asks first, in a popup above the page.
+const removeQuestion = () => screen.getByRole('alertdialog', { name: TEXT.removeTitle });
+function removePoint(n: number) {
+  fireEvent.click(screen.getByRole('button', { name: `Remove passage point ${n}` }));
+  fireEvent.click(within(removeQuestion()).getByRole('button', { name: TEXT.remove }));
+}
 const posts = (fetchMock: ReturnType<typeof stub>) =>
   fetchMock.mock.calls.filter(([url, init]) => url === HIKES_URL && init?.method === 'POST');
 
@@ -283,7 +312,7 @@ describe('RegisterHikePage (MH-20)', () => {
       stub();
       await openPage();
       fireEvent.click(await screen.findByRole('button', { name: /Monte Vettore/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Remove passage point 1' }));
+      removePoint(1);
       expect(screen.getByLabelText('Passage point 1')).toHaveValue('Rifugio Tito Zilioli');
       expect(screen.queryByLabelText('Passage point 2')).not.toBeInTheDocument();
     });
@@ -291,7 +320,7 @@ describe('RegisterHikePage (MH-20)', () => {
       stub();
       await openPage();
       fireEvent.click(await screen.findByRole('button', { name: /Monte Vettore/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Remove passage point 1' }));
+      removePoint(1);
       expect(screen.getByRole('status')).toHaveTextContent(TEXT.pointRemoved);
 
       fireEvent.click(screen.getByRole('button', { name: TEXT.undo }));
@@ -305,13 +334,186 @@ describe('RegisterHikePage (MH-20)', () => {
       stub();
       await openPage();
       fireEvent.click(await screen.findByRole('button', { name: /Monte Vettore/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Remove passage point 2' }));
+      removePoint(2);
+      expect(screen.getByRole('button', { name: TEXT.undo })).toBeInTheDocument();
       fillWhen();
       submit();
       expect(await screen.findByText(TEXT.registered)).toBeVisible();
       await waitFor(() =>
         expect(screen.queryByRole('button', { name: TEXT.undo })).not.toBeInTheDocument(),
       );
+    });
+
+    it('refuses a destination one character over the limit and sends nothing', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere('a'.repeat(MAX_HIKE_DESTINATION_LENGTH + 1));
+      fillWhen();
+      submit();
+      expect(screen.getByText(TEXT.destinationTooLong)).toBeInTheDocument();
+      expect(screen.getByLabelText(TEXT.destination)).toHaveAttribute('aria-invalid', 'true');
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('refuses a route one character over the limit and sends nothing', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere('Monte Vettore', 'r'.repeat(MAX_HIKE_ROUTE_LENGTH + 1));
+      fillWhen();
+      submit();
+      expect(screen.getByText(TEXT.routeTooLong)).toBeInTheDocument();
+      expect(screen.getByLabelText(TEXT.route)).toHaveAttribute('aria-invalid', 'true');
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('refuses a passage point one character over the limit and sends nothing', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere();
+      fireEvent.click(screen.getByRole('button', { name: TEXT.addPoint }));
+      type('Passage point 1', 'p'.repeat(MAX_HIKE_PASSAGE_POINT_LENGTH + 1));
+      fillWhen();
+      submit();
+      expect(screen.getByText(TEXT.pointTooLong)).toBeInTheDocument();
+      expect(screen.getByLabelText('Passage point 1')).toHaveAttribute('aria-invalid', 'true');
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('accepts destination, route and passage point exactly at their limits', async () => {
+      const fetchMock = stub();
+      await openPage();
+      const destination = 'a'.repeat(MAX_HIKE_DESTINATION_LENGTH);
+      const route = 'r'.repeat(MAX_HIKE_ROUTE_LENGTH);
+      const point = 'p'.repeat(MAX_HIKE_PASSAGE_POINT_LENGTH);
+      fillWhere(destination, route);
+      fireEvent.click(screen.getByRole('button', { name: TEXT.addPoint }));
+      type('Passage point 1', point);
+      fillWhen();
+      submit();
+      await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+      expect(sentBody(fetchMock, HIKES_URL)).toMatchObject({
+        destination,
+        route,
+        passagePoints: [point],
+      });
+    });
+
+    it('moves the return date forward when the departure is moved after it', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere();
+      pickDate(TEXT.departureDate, 'Fri 27 Nov');
+      pickDate(TEXT.returnDate, 'Sat 28 Nov');
+      pickDate(TEXT.departureDate, 'Sun 29 Nov');
+      type(TEXT.departureTime, '08:00');
+      type(TEXT.returnTime, '17:00');
+      submit();
+      await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+      expect(sentBody(fetchMock, HIKES_URL)).toMatchObject({
+        departureDate: '2026-11-29',
+        returnDate: '2026-11-29',
+      });
+    });
+
+    it('keeps a later return date when the departure is moved before it', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere();
+      pickDate(TEXT.departureDate, 'Fri 27 Nov');
+      pickDate(TEXT.returnDate, 'Sun 29 Nov');
+      pickDate(TEXT.departureDate, 'Sat 28 Nov');
+      type(TEXT.departureTime, '08:00');
+      type(TEXT.returnTime, '17:00');
+      submit();
+      await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+      expect(sentBody(fetchMock, HIKES_URL)).toMatchObject({
+        departureDate: '2026-11-28',
+        returnDate: '2026-11-29',
+      });
+    });
+  });
+
+  describe('passage points', () => {
+    it('sends the passage points typed by hand, trimmed, in their order', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere();
+      fireEvent.click(screen.getByRole('button', { name: TEXT.addPoint }));
+      type('Passage point 1', ' Viso Mozzo ');
+      fireEvent.click(screen.getByRole('button', { name: TEXT.addAnotherPoint }));
+      type('Passage point 2', 'Lago Chiaretto');
+      fillWhen();
+      submit();
+      await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+      expect(sentBody(fetchMock, HIKES_URL)).toMatchObject({
+        passagePoints: ['Viso Mozzo', 'Lago Chiaretto'],
+      });
+    });
+
+    it('changes only the edited passage point of a predefined hike', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fireEvent.click(await screen.findByRole('button', { name: /Monte Vettore/ }));
+      type('Passage point 2', 'Rifugio Zilioli');
+      expect(screen.getByLabelText('Passage point 1')).toHaveValue('Forca di Presta');
+      fillWhen();
+      submit();
+      await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+      expect(sentBody(fetchMock, HIKES_URL)).toMatchObject({
+        passagePoints: ['Forca di Presta', 'Rifugio Zilioli'],
+        predefinedHikeId: vettore.id,
+      });
+    });
+
+    it('puts the focus on the passage point just added', async () => {
+      stub();
+      await openPage();
+      fireEvent.click(screen.getByRole('button', { name: TEXT.addPoint }));
+      expect(screen.getByLabelText('Passage point 1')).toHaveFocus();
+    });
+  });
+
+  describe('recap', () => {
+    it('shows how long a day hike keeps the hiker away, in hours and minutes', async () => {
+      stub();
+      await openPage();
+      fillWhen({ departureTime: '08:00', returnTime: '10:30' });
+      expect(awayFor()).toHaveTextContent('2 h 30 min');
+    });
+
+    it('leaves out the minutes of a hike that lasts whole hours', async () => {
+      stub();
+      await openPage();
+      fillWhen({ departureTime: '08:00', returnTime: '17:00' });
+      expect(awayFor()).toHaveTextContent(/^Away for9 h$/);
+    });
+
+    it('counts the days of a hike that ends on a later day', async () => {
+      stub();
+      await openPage();
+      fillWhen({ departureTime: '08:00', returnDay: 'Sat 28 Nov', returnTime: '12:00' });
+      expect(awayFor()).toHaveTextContent('1 day 4 h');
+    });
+
+    it('uses the plural for two days or more', async () => {
+      stub();
+      await openPage();
+      fillWhen({ departureTime: '08:00', returnDay: 'Sun 29 Nov', returnTime: '08:15' });
+      expect(awayFor()).toHaveTextContent('2 days 15 min');
+    });
+
+    it('leaves out the duration while the return is not after the departure', async () => {
+      stub();
+      await openPage();
+      fillWhen({ departureTime: '08:00', returnTime: '08:00' });
+      expect(awayFor()).toBeNull();
+    });
+
+    it('leaves out the duration until both times are complete', async () => {
+      stub();
+      await openPage();
+      fillWhen({ departureTime: '08:00', returnTime: '' });
+      expect(awayFor()).toBeNull();
     });
   });
 
@@ -431,6 +633,118 @@ describe('RegisterHikePage (MH-20)', () => {
       fillWhen();
       submit();
       expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.failed);
+    });
+  });
+
+  describe('removing a passage point asks first', () => {
+    it('names the place in the question and keeps it with Keep, Escape or the backdrop', async () => {
+      stub();
+      await openPage();
+      fireEvent.click(await screen.findByRole('button', { name: /Monte Vettore/ }));
+      const remove = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Remove passage point 1' }));
+
+      remove();
+      expect(removeQuestion()).toHaveAccessibleDescription(
+        'Forca di Presta will be removed from the hike.',
+      );
+      expect(within(removeQuestion()).getByRole('button', { name: TEXT.keepPoint })).toHaveFocus();
+      fireEvent.click(within(removeQuestion()).getByRole('button', { name: TEXT.keepPoint }));
+      remove();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      remove();
+      fireEvent.click(removeQuestion().parentElement!);
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Passage point 1')).toHaveValue('Forca di Presta');
+      expect(screen.getByLabelText('Passage point 2')).toHaveValue('Rifugio Tito Zilioli');
+      expect(screen.queryByText(TEXT.pointRemoved)).not.toBeInTheDocument();
+    });
+
+    it('names an empty row by its number', async () => {
+      stub();
+      await openPage();
+      fireEvent.click(screen.getByRole('button', { name: TEXT.addPoint }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove passage point 1' }));
+
+      expect(removeQuestion()).toHaveAccessibleDescription(
+        'Passage point 1 will be removed from the hike.',
+      );
+      fireEvent.click(within(removeQuestion()).getByRole('button', { name: TEXT.remove }));
+      expect(screen.queryByLabelText('Passage point 1')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('fields to fix, under the button', () => {
+    it('says so only after Register the hike, and brings the first field into focus', async () => {
+      const fetchMock = stub();
+      await openPage();
+      expect(screen.queryByText(TEXT.fixFields)).not.toBeInTheDocument();
+
+      submit();
+
+      const line = screen.getByText(TEXT.fixFields);
+      expect(line).toHaveAttribute('role', 'alert');
+      // Under the button, not above it.
+      expect(
+        screen.getByRole('button', { name: TEXT.submit }).compareDocumentPosition(line) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      await waitFor(() => expect(screen.getByLabelText(TEXT.destination)).toHaveFocus());
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('does not appear when a popular hike is chosen on a fresh form', async () => {
+      stub();
+      await openPage();
+      fireEvent.click(await screen.findByRole('button', { name: /Monte Vettore/ }));
+      expect(screen.queryByText(TEXT.fixFields)).not.toBeInTheDocument();
+    });
+
+    it('stays while other fields still need a fix after a popular hike is chosen', async () => {
+      stub();
+      await openPage();
+      submit();
+      fireEvent.click(await screen.findByRole('button', { name: /Monte Vettore/ }));
+
+      expect(screen.queryByText(TEXT.destinationRequired)).not.toBeInTheDocument();
+      expect(screen.getByText(TEXT.departureDateRequired)).toBeInTheDocument();
+      expect(screen.getByText(TEXT.fixFields)).toBeInTheDocument();
+    });
+
+    it('focuses the return time when the return is not after the departure', async () => {
+      stub();
+      await openPage();
+      fillWhere();
+      fillWhen({ departureTime: '17:00', returnTime: '08:00' });
+      submit();
+
+      expect(screen.getByText(TEXT.returnBeforeDeparture)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByLabelText(TEXT.returnTime)).toHaveFocus());
+    });
+
+    it('focuses an empty passage point before the dates', async () => {
+      stub();
+      await openPage();
+      fillWhere();
+      fireEvent.click(screen.getByRole('button', { name: TEXT.addPoint }));
+      submit();
+
+      await waitFor(() => expect(screen.getByLabelText('Passage point 1')).toHaveFocus());
+    });
+
+    it('goes away once the form is right', async () => {
+      stub();
+      await openPage();
+      submit();
+      expect(screen.getByText(TEXT.fixFields)).toBeInTheDocument();
+
+      fireEvent.click(await screen.findByRole('button', { name: /Monte Vettore/ }));
+      fillWhen();
+      submit();
+
+      expect(await screen.findByText(TEXT.registered)).toBeVisible();
+      expect(screen.queryByText(TEXT.fixFields)).not.toBeInTheDocument();
     });
   });
 });

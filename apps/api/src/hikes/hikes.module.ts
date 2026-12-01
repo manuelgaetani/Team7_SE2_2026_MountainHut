@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
+import { CheckInHike } from './application/check-in-hike.js';
 import { HikesRepository } from './application/hikes.repository.port.js';
 import { ListHikesForStaff } from './application/list-hikes-for-staff.js';
 import { ListMyHikes } from './application/list-my-hikes.js';
@@ -19,6 +20,7 @@ import { StaffHikesController } from './presentation/staff-hikes.controller.js';
     ListPredefinedHikes,
     ListMyHikes,
     ListHikesForStaff,
+    CheckInHike,
     { provide: HikesRepository, useClass: PrismaHikesRepository },
   ],
 })
