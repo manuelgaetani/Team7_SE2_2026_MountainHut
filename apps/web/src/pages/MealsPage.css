@@ -1,0 +1,293 @@
+/* MH-11: the meal times of a day and their menus, open to anyone. */
+
+.meals-page__inner {
+  width: min(100% - 40px, 1160px);
+  margin-inline: auto;
+}
+
+.meals-hero {
+  padding: 48px 0 40px;
+  color: #fff;
+  background: linear-gradient(100deg, #173d33 0%, #1f4a3c 55%, #8a9a72 100%);
+}
+.meals-hero .eyebrow {
+  color: rgb(255 255 255 / 78%);
+}
+.meals-hero__title {
+  margin: 0;
+  font: 400 clamp(34px, 4.5vw, 52px) / 1.1 var(--font-serif);
+}
+.meals-hero .page__subtitle {
+  margin: 14px 0 0;
+  font-size: 16px;
+  color: rgb(255 255 255 / 82%);
+}
+
+.meals-page__body {
+  display: grid;
+  gap: 40px;
+  padding: 32px 0 64px;
+}
+
+.meals-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-bottom: 20px;
+}
+.meals-section__title {
+  margin: 0;
+  font: 400 clamp(26px, 3vw, 32px) / 1.2 var(--font-serif);
+}
+.meals-section__intro {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.meals-date {
+  width: 220px;
+}
+/* The field sits at the right edge of the page: its calendar opens towards the left. On phones
+   the field takes the whole row and the calendar its width, as everywhere else. */
+@media (min-width: 601px) {
+  .meals-date .date-field .calendar {
+    right: 0;
+    left: auto;
+  }
+}
+@media (max-width: 600px) {
+  .meals-date {
+    width: 100%;
+  }
+}
+/* The label is read by screen readers but not shown: the sentence under the title already says
+   what the field is for. */
+.meals-date .field label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The meals of the day: one card each, the chosen one filled. */
+.meal-times {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Three cards per row, however many meals the day has: a fourth one starts a new row instead of
+   squeezing the others. */
+@media (min-width: 700px) {
+  .meal-times {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.meal-time {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.meal-time:hover {
+  border-color: var(--green);
+}
+.meal-time:focus-visible {
+  outline: 2px solid var(--green-dark);
+  outline-offset: 2px;
+}
+.meal-time[aria-pressed='true'] {
+  border-color: var(--green-dark);
+  background: var(--green-dark);
+  color: #fff;
+}
+.meal-time__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.meal-time__name {
+  font-weight: 600;
+}
+.meal-time__selected {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.meal-time__hours {
+  font: 400 28px/1.1 var(--font-serif);
+}
+.meal-time__status {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+/* The menu on the left, the filter and the booking card on the right. */
+.meals-menu__layout {
+  display: grid;
+  gap: 24px;
+}
+/* The menu card of Book a table (MH-10), with the meal as its title. */
+.meals-menu__courses.menu-card {
+  margin-top: 0;
+}
+/* The serving time under the title, not beside it. */
+.meals-menu__courses .menu-card__head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+/* Here the menu shares the row with the filter: one column reads better than two narrow ones. The
+   card of Book a table keeps its two columns. */
+.meals-menu__courses .menu-card__courses {
+  columns: 1;
+}
+.meals-menu__courses[aria-busy='true'] {
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+.meals-menu__aside {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+@media (min-width: 900px) {
+  .meals-menu__layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-areas: 'courses aside';
+    align-items: start;
+  }
+  .meals-menu__courses {
+    grid-area: courses;
+  }
+  /* The filter stays in view under the header while the dishes scroll; if it is taller than the
+     window it scrolls on its own. */
+  .meals-menu__aside {
+    grid-area: aside;
+    position: sticky;
+    top: 88px;
+    max-height: calc(100vh - 104px);
+    overflow-y: auto;
+  }
+}
+
+.meals-card {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+/* The filter: chips that are radio buttons and checkboxes, kept for keyboard and screen readers. */
+.meals-filter {
+  display: grid;
+  gap: 14px;
+}
+.meals-filter__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.meals-filter__group legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.meals-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.meals-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  cursor: pointer;
+}
+.meals-chip:hover {
+  border-color: var(--green);
+}
+.meals-chip__input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.meals-chip__icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.meals-chip:has(.meals-chip__input:checked) {
+  border-color: var(--green);
+  background: #d7ecd0;
+  font-weight: 600;
+}
+.meals-chip:has(.meals-chip__input:focus-visible) {
+  outline: 2px solid var(--green-dark);
+  outline-offset: 2px;
+}
+.meals-filter__count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* The booking card under the filter. */
+.meals-table {
+  display: grid;
+  gap: 14px;
+  background: var(--tint);
+}
+.meals-table__title {
+  margin: 0;
+  font: 400 24px/1.2 var(--font-serif);
+}
+.meals-table__note {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.meals-table__note p {
+  margin: 0 0 8px;
+}
+.meals-table__note p:last-child {
+  margin-bottom: 0;
+}
+.meals-table__note-title,
+.meals-table__note-strong {
+  font-weight: 600;
+}
+.meals-table__small {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.meals-table__book {
+  justify-content: center;
+  text-decoration: none;
+  text-align: center;
+}

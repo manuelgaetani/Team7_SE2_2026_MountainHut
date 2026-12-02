@@ -144,6 +144,9 @@ export function NavBar() {
           <NavLink to="/availability" className={navClass}>
             Availability
           </NavLink>
+          <NavLink to="/meals" className={navClass}>
+            Meal times &amp; menu
+          </NavLink>
           <NavLink to="/hikes/new" className={navClass}>
             Register a hike
           </NavLink>
@@ -152,9 +155,14 @@ export function NavBar() {
       account = <ProfileMenu user={user} />;
     } else {
       links = (
-        <NavLink to="/availability" className={navClass}>
-          Availability
-        </NavLink>
+        <>
+          <NavLink to="/availability" className={navClass}>
+            Availability
+          </NavLink>
+          <NavLink to="/meals" className={navClass}>
+            Meal times &amp; menu
+          </NavLink>
+        </>
       );
       if (!onAuthPage) {
         account = (
