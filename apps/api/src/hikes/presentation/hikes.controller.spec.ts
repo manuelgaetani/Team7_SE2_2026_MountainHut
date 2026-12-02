@@ -244,6 +244,4 @@ describe('HikesController', () => {
       expect(listMine.execute).not.toHaveBeenCalled();
     });
   });
-
-  // TODO(MH-20-e2e): add Playwright E2E tests of the registration
 });
