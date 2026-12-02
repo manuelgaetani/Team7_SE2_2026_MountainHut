@@ -127,7 +127,13 @@ test.describe('MH-20: Register a hike', () => {
 
       expect(res.status()).toBe(201);
       const hike = (await res.json()) as RegisteredHike;
-      expect(hike).toEqual({ id: expect.any(Number), predefinedHikeId: null, ...body });
+      // MH-21: a new hike has no check-in yet.
+      expect(hike).toEqual({
+        id: expect.any(Number),
+        predefinedHikeId: null,
+        checkedInAt: null,
+        ...body,
+      });
     });
 
     test('stores the text trimmed and the passage points in their order', async ({
