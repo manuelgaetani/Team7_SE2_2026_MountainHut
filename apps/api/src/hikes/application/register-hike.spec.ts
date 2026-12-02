@@ -313,6 +313,4 @@ describe('RegisterHike', () => {
       expect(res).toMatchObject({ id: 40, destination: 'Stored destination' });
     });
   });
-
-  // TODO(MH-20-e2e): add Playwright E2E tests of the registration
 });

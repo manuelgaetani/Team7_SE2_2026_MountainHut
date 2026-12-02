@@ -36,3 +36,6 @@ guides/
 # curl cookie jars of the manual tests: they hold session tokens
 cookies.txt
 *.cookies
+
+# Plans and notes written by coding assistants: never part of the repository.
+docs/superpowers/
