@@ -291,3 +291,16 @@
   text-decoration: none;
   text-align: center;
 }
+
+/* In place of the booking button when the meal can no longer be booked online (MH-01): as
+   visible as the button it replaces, but not a button. */
+.meals-table__closed {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--green);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
