@@ -1,6 +1,7 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AvailabilityResult } from '@mountain-hut/shared';
+import { mealsPagePath, type Meal } from '../lib/meals.ts';
 import { authPath, bookingPath } from '../lib/bookingRedirect.ts';
 import { json, renderAt, stubApi, user } from '../test/app.tsx';
 import { chooseDate, shownDate } from '../test/dates.ts';
@@ -22,7 +23,37 @@ const TEXT = {
   signIn: 'Sign in',
   badQuery: 'Check the date, the time and the party size.',
   checkFailed: 'The check failed. Please try again.',
+  seeMenu: 'See the menu',
 } as const;
+
+// GET /api/meals of the day checked, for the meals page: the slot of 12:00 has a menu.
+const mealsOfTheDay: Meal[] = [
+  { slotId: 7, date: '2026-11-14', startTime: '08:00', endTime: '09:30', menu: null },
+  {
+    slotId: 8,
+    date: '2026-11-14',
+    startTime: '12:00',
+    endTime: '13:30',
+    menu: {
+      text: '## Primi',
+      updatedAt: '2026-11-10T09:00:00.000Z',
+      courses: [
+        {
+          name: 'Primi',
+          dishes: [
+            {
+              name: 'Pizzoccheri',
+              translation: 'Buckwheat pasta',
+              price: 16,
+              description: '',
+              marks: ['GLUTEN', 'VEGETARIAN'],
+            },
+          ],
+        },
+      ],
+    },
+  },
+];
 
 const availableResult: AvailabilityResult = {
   available: true,
@@ -47,6 +78,7 @@ function stubAvailability({
     if (url === '/api/auth/me') return Promise.resolve(session ? json(session) : json({}, 401));
     if (url === '/api/auth/refresh') return Promise.resolve(json({}, 401));
     if (url.startsWith('/api/availability?')) return Promise.resolve(handler(url));
+    if (url === '/api/meals?date=2026-11-14') return Promise.resolve(json(mealsOfTheDay));
     return Promise.reject(new Error(`Unexpected request ${url}`));
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -184,6 +216,25 @@ describe('AvailabilityPage', () => {
     );
   });
 
+  it('links the slot found to its menu on the meals page, also without an account', async () => {
+    stubAvailability();
+    const router = renderAt('/availability');
+    fillAndSubmit({ time: '12:30', partySize: 5 });
+
+    // The link sits on the row of the slot it is about, and carries its day and start.
+    const slotRow = (await screen.findByText('Sat 14 Nov, slot 12:00–13:30, for 5 people'))
+      .parentElement!;
+    const menuLink = within(slotRow).getByRole('link', { name: TEXT.seeMenu });
+    expect(menuLink).toHaveAttribute('href', mealsPagePath({ date: '2026-11-14', time: '12:00' }));
+
+    fireEvent.click(menuLink);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/meals'));
+    // The meals page opens on that day with the meal of the slot chosen.
+    expect(await screen.findByRole('heading', { name: 'On the lunch menu' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Lunch/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Pizzoccheri')).toBeVisible();
+  });
+
   it('shows direct Book a table link for signed-in users and handles minimal available payload', async () => {
     const minimalResult: AvailabilityResult = {
       available: true,
@@ -200,6 +251,8 @@ describe('AvailabilityPage', () => {
     expect(screen.getByText('Sat 14 Nov at 12:30 for 2 people')).toBeVisible();
     expect(screen.queryByText(/Table layout:/)).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Tables for the party' })).not.toBeInTheDocument();
+    // Without the slot in the answer there is no menu to show.
+    expect(screen.queryByRole('link', { name: TEXT.seeMenu })).not.toBeInTheDocument();
     expect(
       within(screen.getByRole('main')).getByRole('link', { name: TEXT.bookTable }),
     ).toHaveAttribute('href', bookingPath({ date: '2026-11-14', time: '12:30', partySize: 2 }));

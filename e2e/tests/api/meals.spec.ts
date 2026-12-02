@@ -337,4 +337,32 @@ test.describe('MH-11 Invalid queries', () => {
     const meals = await mealsOf(request, { date, partySize: '4' });
     expect(meals.map((m) => m.slotId)).toEqual([slotId]);
   });
+
+  test('answers 400 for allergens separated by a comma and a space', async ({ request }) => {
+    const response = await getMeals(request, { exclude: 'GLUTEN, DAIRY' });
+    expect(response.status()).toBe(400);
+    expect(JSON.stringify(await response.json())).toContain(EXCLUDE_ERROR);
+  });
+});
+
+test.describe('MH-11 How the allergens are read', () => {
+  test('counts an allergen written twice once, in any order', async ({ request }) => {
+    const date = uniqueDate();
+    setMenu(track(createSlotOn(date, '12:00', '14:00')), EDITOR_MENU);
+
+    const once = await mealsOf(request, { date, exclude: 'DAIRY,NUTS' });
+    expect(await mealsOf(request, { date, exclude: 'NUTS,DAIRY' })).toEqual(once);
+    expect(await mealsOf(request, { date, exclude: 'NUTS,DAIRY,NUTS' })).toEqual(once);
+    expect(dishNames(once[0])).toEqual(['Zuppa di legumi', 'Frutta']);
+  });
+
+  test('a dish without marks suits every allergen but no diet', async ({ request }) => {
+    const date = uniqueDate();
+    setMenu(track(createSlotOn(date, '12:00', '14:00')), EDITOR_MENU);
+
+    const [allAllergens] = await mealsOf(request, { date, exclude: 'GLUTEN,DAIRY,EGG,NUTS,SOY' });
+    expect(dishNames(allAllergens)).toEqual(['Zuppa di legumi', 'Frutta']);
+    const [vegetarian] = await mealsOf(request, { date, diet: 'VEGETARIAN' });
+    expect(dishNames(vegetarian)).not.toContain('Frutta');
+  });
 });

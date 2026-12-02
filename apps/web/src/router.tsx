@@ -7,6 +7,7 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
+import { MealsPage } from './pages/MealsPage.tsx';
 import { MyBookingsPage } from './pages/MyBookingsPage.tsx';
 import { MyHikesPage } from './pages/MyHikesPage.tsx';
 import { RegisterPage } from './pages/RegisterPage.tsx';
@@ -28,6 +29,7 @@ export const routes = [
       { index: true, element: <HomePage /> },
       { path: 'book', element: <BookingPage /> },
       { path: 'availability', element: <AvailabilityPage /> },
+      { path: 'meals', element: <MealsPage /> },
       { path: 'hikes/new', element: <RegisterHikePage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },

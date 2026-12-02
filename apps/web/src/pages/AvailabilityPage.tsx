@@ -6,12 +6,14 @@ import type { AvailabilityResult, CheckAvailabilityQuery } from '@mountain-hut/s
 import { useCurrentUser } from '../api/useAuth.ts';
 import { useAvailability } from '../api/useAvailability.ts';
 import { DateField } from '../components/DateField.tsx';
+import { UtensilsIcon } from '../components/MenuIcons.tsx';
 import { GuestStepper } from '../components/GuestStepper.tsx';
 import { TimeField } from '../components/TimeField.tsx';
 import { toIsoDate } from '../lib/dates.ts';
 import { normalizeTime } from '../lib/time.ts';
 import { askedLabel, availabilityError, unavailableReason } from '../lib/availability.ts';
 import { authPath, bookingPath } from '../lib/bookingRedirect.ts';
+import { mealsPagePath } from '../lib/meals.ts';
 import './BookingPage.css';
 import './AvailabilityPage.css';
 
@@ -44,7 +46,19 @@ function Result({ result }: { result: AvailabilityResult }) {
   return (
     <div className="summary availability-result availability-result--ok" aria-live="polite">
       <p className="availability-result__status">Available</p>
-      <p className="availability-result__asked">{askedLabel(result)}</p>
+      {/* The slot and, next to it, a link to its menu on the meals page (MH-11). */}
+      <div className="availability-result__slot">
+        <p className="availability-result__asked">{askedLabel(result)}</p>
+        {result.slot && (
+          <Link
+            to={mealsPagePath({ date: result.date, time: result.slot.startTime })}
+            className="pill pill--outline availability-result__menu"
+          >
+            <UtensilsIcon className="availability-result__menu-icon" />
+            See the menu
+          </Link>
+        )}
+      </div>
       {result.breakdownText && <p>Table layout: {result.breakdownText}</p>}
       {result.tables && (
         <ul className="availability-result__tables" aria-label="Tables for the party">
