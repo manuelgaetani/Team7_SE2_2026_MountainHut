@@ -273,6 +273,40 @@ describe('MealsPage', () => {
     expect(await screen.findByRole('heading', { name: TEXT.lunchMenu })).toBeVisible();
   });
 
+  it('opens on the day and the meal of its address', async () => {
+    const fetchMock = stubMeals();
+    renderAt('/meals?date=2026-11-30&time=18:00');
+
+    // Dinner has no menu, so without the address the lunch would be chosen.
+    expect(await screen.findByRole('heading', { name: TEXT.dinnerMenu })).toBeVisible();
+    expect(mealButton('Dinner')).toHaveAttribute('aria-pressed', 'true');
+    expect(mealCalls(fetchMock)).toEqual(['/api/meals?date=2026-11-30']);
+    expect(screen.getByLabelText(TEXT.date)).toHaveTextContent(shownDate('2026-11-30'));
+
+    // Another day forgets the meal of the address.
+    chooseDate(TEXT.date, '2026-12-01');
+    expect(await screen.findByRole('heading', { name: TEXT.lunchMenu })).toBeVisible();
+  });
+
+  it.each([
+    ['a past day', '/meals?date=2026-11-27&time=18:00'],
+    ['an impossible day', '/meals?date=2026-02-30&time=18:00'],
+    ['no day', '/meals?time=18:00'],
+  ])('opens on today with the first menu out for %s', async (_case, path) => {
+    const fetchMock = stubMeals();
+    renderAt(path);
+
+    expect(await screen.findByRole('heading', { name: TEXT.lunchMenu })).toBeVisible();
+    expect(mealCalls(fetchMock)).toEqual([`/api/meals?date=${TODAY}`]);
+  });
+
+  it('chooses the first menu out when the time of the address matches no meal', async () => {
+    stubMeals();
+    renderAt(`/meals?date=${TODAY}&time=16:00`);
+
+    expect(await screen.findByRole('heading', { name: TEXT.lunchMenu })).toBeVisible();
+  });
+
   it('shows an error when the meals cannot be loaded', async () => {
     stubMeals({ meals: () => json({ message: 'Internal server error' }, 500) });
     renderAt('/meals');

@@ -7,6 +7,8 @@ import {
   dishCount,
   dishesLabel,
   mealName,
+  mealsPageChoice,
+  mealsPagePath,
   type Meal,
 } from './meals.ts';
 import type { MenuDish } from './menu.ts';
@@ -123,5 +125,38 @@ describe('mealsPath', () => {
     expect(mealsPath({ date: '2026-11-28', exclude: ['GLUTEN', 'NUTS'], diet: 'VEGAN' })).toBe(
       '/meals?date=2026-11-28&exclude=GLUTEN%2CNUTS&diet=VEGAN',
     );
+  });
+});
+
+describe('mealsPagePath', () => {
+  it('opens the meals page on a day and a meal', () => {
+    expect(mealsPagePath({ date: '2026-12-02', time: '12:00' })).toBe(
+      '/meals?date=2026-12-02&time=12%3A00',
+    );
+  });
+});
+
+describe('mealsPageChoice', () => {
+  const TODAY = '2026-12-02';
+  const choice = (query: string) => mealsPageChoice(new URLSearchParams(query), TODAY);
+
+  it('takes a valid day from today on, with its time', () => {
+    expect(choice('date=2026-12-02&time=12:00')).toEqual({ date: '2026-12-02', time: '12:00' });
+    expect(choice('date=2026-12-10&time=19:30')).toEqual({ date: '2026-12-10', time: '19:30' });
+  });
+
+  it('keeps the day without a valid time', () => {
+    expect(choice('date=2026-12-10')).toEqual({ date: '2026-12-10', time: null });
+    expect(choice('date=2026-12-10&time=25:00')).toEqual({ date: '2026-12-10', time: null });
+    expect(choice('date=2026-12-10&time=12')).toEqual({ date: '2026-12-10', time: null });
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['a past day', 'date=2026-12-01&time=12:00'],
+    ['an impossible day', 'date=2026-02-30&time=12:00'],
+    ['a malformed day', 'date=2/12/2026&time=12:00'],
+  ])('falls back to today and the first menu out for %s', (_case, query) => {
+    expect(choice(query)).toEqual({ date: TODAY, time: null });
   });
 });

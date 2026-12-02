@@ -1,5 +1,5 @@
 import { useId, useState, type ComponentType } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { isStaff } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
 import { useMeals } from '../api/useMeals.ts';
@@ -13,12 +13,13 @@ import { bookingPath } from '../lib/bookingRedirect.ts';
 import { toIsoDate } from '../lib/dates.ts';
 import type { IconProps } from '../lib/iconBase.ts';
 import {
+  courseLabel,
   defaultMeal,
   dishCount,
-  courseLabel,
   dishCountLine,
   MENU_ALLERGENS,
   mealName,
+  mealsPageChoice,
   type Meal,
   type MenuAllergen,
   type MenuDiet,
@@ -96,7 +97,7 @@ function MealFilter({ diet, exclude, onDiet, onToggle, count }: FilterProps) {
 
 // The menu of the chosen meal, with only the dishes that suit the filter, drawn as the menu card of
 // Book a table. The Italian course names of the editor read in English.
-function MenuBody({ meal, filtered }: { meal: Meal; filtered: boolean }) {
+function MealMenuBody({ meal, filtered }: { meal: Meal; filtered: boolean }) {
   if (meal.menu === null) {
     return (
       <p className="notice notice--ok menu-card__state">The menu of this meal is not out yet.</p>
@@ -133,15 +134,19 @@ function MenuBody({ meal, filtered }: { meal: Meal; filtered: boolean }) {
 // their party.
 export function MealsPage() {
   const today = toIsoDate(new Date());
-  const [date, setDate] = useState(today);
+  // A day and a meal can arrive in the address, e.g. from the availability check (MH-04).
+  const [searchParams] = useSearchParams();
+  const [choice] = useState(() => mealsPageChoice(searchParams, today));
+  const [date, setDate] = useState(choice.date);
   const [diet, setDiet] = useState<MenuDiet | null>(null);
   const [exclude, setExclude] = useState<MenuAllergen[]>([]);
-  const [pickedId, setPickedId] = useState<number | null>(null);
+  // The start of the meal picked; null: the first meal with a menu out.
+  const [pickedStart, setPickedStart] = useState<string | null>(choice.time);
   const meals = useMeals({ date, exclude, diet });
   const { data: user } = useCurrentUser();
 
   const list = meals.data ?? [];
-  const selected = list.find((m) => m.slotId === pickedId) ?? defaultMeal(list);
+  const selected = list.find((m) => m.startTime === pickedStart) ?? defaultMeal(list);
   const filtered = diet !== null || exclude.length > 0;
 
   const courses = selected?.menu?.courses;
@@ -188,7 +193,7 @@ export function MealsPage() {
                 value={date}
                 onChange={(iso) => {
                   setDate(iso);
-                  setPickedId(null);
+                  setPickedStart(null);
                 }}
               />
             </div>
@@ -211,7 +216,7 @@ export function MealsPage() {
                       type="button"
                       className="meal-time"
                       aria-pressed={isSelected}
-                      onClick={() => setPickedId(meal.slotId)}
+                      onClick={() => setPickedStart(meal.startTime)}
                     >
                       <span className="meal-time__head">
                         <span className="meal-time__name">{mealName(meal.startTime)}</span>
@@ -284,7 +289,7 @@ export function MealsPage() {
                     Served {selected.startTime}–{selected.endTime}
                   </span>
                 </header>
-                <MenuBody meal={selected} filtered={filtered} />
+                <MealMenuBody meal={selected} filtered={filtered} />
               </div>
             </div>
           </section>

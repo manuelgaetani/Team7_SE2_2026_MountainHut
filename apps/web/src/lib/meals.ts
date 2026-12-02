@@ -1,5 +1,6 @@
 // MH-11: what the meals page says about the meal times and their menus.
 
+import { localDateSchema, localTimeSchema } from '@mountain-hut/shared';
 import type { MenuCourse } from './menu.ts';
 
 // The values the API takes as filter: the allergen marks to leave out (`exclude`, in legend
@@ -64,3 +65,20 @@ const COURSE_NAMES: Record<string, string> = {
 
 export const courseLabel = (name: string): string =>
   COURSE_NAMES[name.trim().toLowerCase()] ?? name;
+
+// The address of the meals page on a day, with the meal that starts at `time` chosen.
+export function mealsPagePath(choice: { date: string; time: string }): string {
+  return `/meals?${new URLSearchParams(choice).toString()}`;
+}
+
+// What the meals page opens on: the day and the start of a meal from its address, when they are
+// valid and the day is not past; otherwise today, and the first meal with a menu out (time null).
+export function mealsPageChoice(
+  params: URLSearchParams,
+  today: string,
+): { date: string; time: string | null } {
+  const date = localDateSchema.safeParse(params.get('date'));
+  if (!date.success || date.data < today) return { date: today, time: null };
+  const time = localTimeSchema.safeParse(params.get('time'));
+  return { date: date.data, time: time.success ? time.data : null };
+}
