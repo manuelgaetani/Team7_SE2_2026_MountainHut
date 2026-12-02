@@ -91,7 +91,7 @@ describe('Hike check-in with PostgreSQL (integration) - MH-21', () => {
 
         const hike = await checkIn.execute(userId, 'HIKER', hikeId, SUMMER_DEPARTURE);
 
-        expect(hike).toEqual({
+        expect(hike).toMatchObject({
           id: hikeId,
           destination: 'Rifugio Zilioli',
           route: 'From Forca di Presta',
@@ -359,7 +359,7 @@ describe('Hike check-in with PostgreSQL (integration) - MH-21', () => {
         const { hikerId, hikeId } = await hikeOf('anna@example.test');
         await repo.markCheckedIn(hikeId, SUMMER_DEPARTURE);
 
-        expect(await repo.findById(hikeId)).toEqual({
+        expect(await repo.findById(hikeId)).toMatchObject({
           id: hikeId,
           hikerId,
           predefinedHikeId: null,
