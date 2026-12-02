@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hikeDuration } from './hikeDuration.ts';
 
 // MH-20: the recap of the registration says how long the hiker expects to be away. The two
@@ -22,12 +22,27 @@ describe('hikeDuration', () => {
     expect(hikeDuration('2027-06-01T08:00', '2027-06-03T08:00')).toBe('2 days');
   });
 
+  // The runner's time zone is whatever the machine has (UTC on CI), so each daylight saving case
+  // is asked in several zones: the answer must be the same in all of them, including the one
+  // where the switch happens.
+  const inZone = (zone: string, read: () => string | null): string | null => {
+    vi.stubEnv('TZ', zone);
+    try {
+      return read();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  };
+  const ZONES = ['Europe/Rome', 'UTC', 'America/New_York'];
+
   it('counts the wall clock when the hut turns its clocks back', () => {
-    expect(hikeDuration('2027-10-30T12:00', '2027-10-31T12:00')).toBe('1 day');
+    const read = () => hikeDuration('2027-10-30T12:00', '2027-10-31T12:00');
+    expect(ZONES.map((zone) => inZone(zone, read))).toEqual(['1 day', '1 day', '1 day']);
   });
 
   it('counts the wall clock when the hut turns its clocks forward', () => {
-    expect(hikeDuration('2027-03-27T12:00', '2027-03-28T12:00')).toBe('1 day');
+    const read = () => hikeDuration('2027-03-27T12:00', '2027-03-28T12:00');
+    expect(ZONES.map((zone) => inZone(zone, read))).toEqual(['1 day', '1 day', '1 day']);
   });
 
   it('is null when the return is not after the departure', () => {

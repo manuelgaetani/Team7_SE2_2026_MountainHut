@@ -142,10 +142,12 @@ describe('MyHikesPage (MH-20)', () => {
       '/hikes/new',
     );
     fireEvent.click(screen.getByRole('tab', { name: TEXT.past }));
-    const pastNotice = screen.getByText(TEXT.noPast);
-    expect(pastNotice).toBeInTheDocument();
-    // Registering a hike is no answer to an empty history, so the Past tab does not invite to it.
-    expect(within(pastNotice).queryByRole('link', { name: TEXT.register })).not.toBeInTheDocument();
+    expect(screen.getByText(TEXT.noPast)).toBeInTheDocument();
+    // Registering a hike is no answer to an empty history, so the Past tab does not invite to it,
+    // wherever in the panel the invitation might sit. The link next to the title is outside it.
+    expect(
+      within(screen.getByRole('tabpanel')).queryByRole('link', { name: TEXT.register }),
+    ).not.toBeInTheDocument();
   });
 
   it('has a link to register a new hike next to the title', async () => {

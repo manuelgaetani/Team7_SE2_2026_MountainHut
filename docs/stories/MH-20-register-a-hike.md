@@ -48,7 +48,7 @@ Team assumptions:
 | R6  | A hike cannot overlap another hike of the same hiker (`409`)                                    | Done   | `HikesRepository.lockHiker`, `findOverlapping`, `RegisterHike`                 |
 | R7  | The hiker can list the hut's predefined hikes to start from one                                 | Done   | `GET /api/hikes/predefined`, `ListPredefinedHikes`, `seed.ts`                  |
 | R8  | A registration may name the predefined hike it started from (`404` if it does not exist)        | Done   | `registerHikeSchema.predefinedHikeId`, `RegisterHike.execute`                  |
-| R9  | Web app: the hiker registers a hike from a form, optionally starting from a predefined hike     | Done   | `RegisterHikePage` (`/hikes/new`), `useRegisterHike`                           |
+| R9  | Web app: the hiker registers a hike from a form, optionally starting from a predefined hike     | Done   | `RegisterHikePage` (`/hikes/new`), `useRegisterHike`, `hikeDuration`           |
 | R10 | The hiker sees their registered hikes in the personal area (team addition)                      | Done   | `GET /api/hikes/mine`, `ListMyHikes`, `MyHikesPage` (`/hikes`)                 |
 | R11 | The staff see every registered hike with the hiker's contacts (team addition, ahead of MH-21)   | Done   | `GET /api/staff/hikes`, `ListHikesForStaff`, `StaffHikesPage` (`/staff/hikes`) |
 
@@ -62,6 +62,7 @@ Team assumptions:
 - **Concurrency.** The registration runs in one transaction and locks the hiker's row (`SELECT ... FOR UPDATE`) before the overlap check, so two registrations of the same hiker run one after the other: of two identical requests sent together, one gets `201` and the other `409`.
 - **Predefined hikes are reference data.** They live in their own table (`predefined_hikes`, unique by destination and route), filled by the seed. Deleting one leaves the hikes that started from it, with the link set to `null`.
 - **Text.** Destination, route and passage points are trimmed; empty strings are refused. Limits: destination 100, route 500, passage point 100 characters, 10 passage points.
+- **Time away on the wall clock.** The recap counts the time between the departure and the expected return on the hut's wall clock (`hikeDuration`): a hiker who leaves at 12:00 and is back at 12:00 the next day is away "1 day", also over a daylight saving switch, where the hours really spent out are 23 or 25. It matches how the hut stores its moments, and it is the same answer in every browser time zone.
 - **Language.** All API messages are in English.
 
 ## How it works
@@ -339,9 +340,9 @@ docker compose up --build -d --wait && npm run test:e2e -- tests/api/hikes.spec.
 
 Checked by hand on 2026-11-25 against a throwaway database: the migration matches `schema.prisma` (`prisma migrate diff`: no difference), the seed is idempotent, every status in the error table, the time zone boundary (a departure one minute ago in Rome, still future in UTC, gets `422`) and two identical concurrent registrations (`201` and `409`).
 
-The whole `hikes.int-spec.ts` suite was run against PostgreSQL on 2026-12-02: 269 integration tests pass, the cases of my hikes and of the staff list included. The generated Prisma client must be rebuilt first (`npm run prisma:generate -w @mountain-hut/api`): a client left over from another branch makes every hike query fail on a column the migrations of this branch do not have.
+The whole `hikes.int-spec.ts` suite was run against PostgreSQL on 2026-12-02: its 35 cases pass, the ones of my hikes and of the staff list included, inside a full `npm run test:int` of 269 integration tests. The generated Prisma client must be rebuilt first (`npm run prisma:generate -w @mountain-hut/api`): a client left over from another branch makes every hike query fail on a column the migrations of this branch do not have.
 
-The E2E suites of the hikes were run against the Docker stack on 2026-12-02: `e2e/tests/api/hikes.spec.ts` and `e2e/tests/web/hikes.spec.ts` pass, 48 tests over the `api` and `web` projects.
+The E2E suites of the hikes were run against the Docker stack on 2026-12-02: `e2e/tests/api/hikes.spec.ts` and `e2e/tests/web/hikes.spec.ts` pass, 48 tests over the `api` and `web` projects. The repository-wide `npm run test:e2e` of that day has 20 failures, every one an email assertion of MH-05, MH-06 and MH-07 waiting for a message that never reaches Mailpit on the machine used; no hike test is among them. `npm run lint` reports 2 warnings, both `react-refresh/only-export-components` in files this story does not touch (`TimeSlotPicker.tsx`, `Toast.tsx`). The two Definition-of-Done lines they belong to are therefore not met on this branch, and were not met before it either.
 
 ## Open points
 
