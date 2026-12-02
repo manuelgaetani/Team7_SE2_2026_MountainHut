@@ -3,7 +3,7 @@ import type { APIRequestContext, APIResponse } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.js';
 import type { TestUser } from '../../fixtures/auth.js';
 import { insertHike, removeHikerProfile } from '../../fixtures/db.js';
-import { over, started } from '../../fixtures/hikes.js';
+import { over, planned, started } from '../../fixtures/hikes.js';
 
 // MH-22 — Confirm safe arrival: the hiker marks their hike as safely completed, so the hut knows no
 // follow-up is needed; before the departure the same action cancels the hike (clarification).
@@ -176,6 +176,15 @@ test.describe('MH-22: Confirm safe arrival', () => {
       const hike = (await res.json()) as Hike;
       expect(hike.cancelled).toBe(true);
       expect(isRecent(hike.completedAt, before)).toBe(true);
+    });
+
+    test('a hike that leaves tomorrow is cancelled too', async ({
+      loggedInRequest,
+      registeredUser,
+    }) => {
+      const res = await complete(loggedInRequest, hikeOf(registeredUser.email, planned()));
+      expect(res.status()).toBe(200);
+      expect(((await res.json()) as Hike).cancelled).toBe(true);
     });
 
     test('the staff list shows when a hike was closed and whether it was cancelled', async ({
