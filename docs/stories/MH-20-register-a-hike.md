@@ -339,6 +339,8 @@ Checked by hand on 2026-11-25 against a throwaway database: the migration matche
 
 The whole `hikes.int-spec.ts` suite was run against PostgreSQL on 2026-12-02: 269 integration tests pass, the cases of my hikes and of the staff list included. The generated Prisma client must be rebuilt first (`npm run prisma:generate -w @mountain-hut/api`): a client left over from another branch makes every hike query fail on a column the migrations of this branch do not have.
 
+The E2E suites of the hikes were run against the Docker stack on 2026-12-02: `e2e/tests/api/hikes.spec.ts` and `e2e/tests/web/hikes.spec.ts` pass, 48 tests over the `api` and `web` projects.
+
 ## Open points
 
 - **Report to the staff:** the decision of [#51](https://github.com/SE2-Polito/AY26-27-Mountain-Hut/issues/51) that the return must be after the departure is not in the Clarifications of MH-20.
