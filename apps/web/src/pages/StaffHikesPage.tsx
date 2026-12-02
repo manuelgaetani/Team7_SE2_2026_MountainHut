@@ -7,7 +7,7 @@ import { useStaffHikes } from '../api/useHikes.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { HikeCard } from '../components/HikeCard.tsx';
 import { apiErrorMessage } from '../lib/errors.ts';
-import { hikeState, nowMoment, type HikeState } from '../lib/hikeState.ts';
+import { hikeState, isPast, nowMoment, type HikeState } from '../lib/hikeState.ts';
 import './MyBookingsPage.css';
 import './StaffBookingPage.css';
 import './StaffHikesPage.css';
@@ -17,6 +17,9 @@ const TABS: { id: HikeState; label: string; empty: string }[] = [
   { id: 'PLANNED', label: 'Planned', empty: 'No hike is planned.' },
   { id: 'PAST', label: 'Past', empty: 'No past hikes.' },
 ];
+
+// MH-22: the hikes closed by the hikers (completed or cancelled) are in Past, with their state.
+const tabOf = (state: HikeState): HikeState => (isPast(state) ? 'PAST' : state);
 
 // The search matches the hiker, the destination, the route and the passage points.
 function matches(hike: StaffHike, query: string): boolean {
@@ -49,9 +52,9 @@ function StaffHikesList() {
   const all = hikesQuery.data
     .filter((hike) => matches(hike, query))
     .map((hike) => ({ hike, state: hikeState(hike, now) }));
-  const count = (state: HikeState) => all.filter((h) => h.state === state).length;
+  const count = (state: HikeState) => all.filter((h) => tabOf(h.state) === state).length;
   // The API gives the latest departure first: hikes still to come read better the soonest first.
-  const inTab = all.filter((h) => h.state === tab);
+  const inTab = all.filter((h) => tabOf(h.state) === tab);
   const shown = tab === 'PAST' ? inTab : [...inTab].reverse();
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
 
