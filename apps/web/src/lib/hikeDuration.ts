@@ -9,8 +9,7 @@ const minutesOf = (moment: string): number | null => {
   const parts = MOMENT.exec(moment);
   if (!parts) return null;
   const [, year, month, day, hour, minute] = parts.map(Number);
-  const at = Date.UTC(year, month - 1, day, hour, minute);
-  return Number.isFinite(at) ? at / 60_000 : null;
+  return Date.UTC(year, month - 1, day, hour, minute) / 60_000;
 };
 
 export function hikeDuration(from: string, to: string): string | null {
