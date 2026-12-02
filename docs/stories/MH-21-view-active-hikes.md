@@ -1,9 +1,9 @@
 # MH-21 — View active hikes
 
-|                |                                                                    |
-| -------------- | ------------------------------------------------------------------ |
-| **Status**     | API, data model and web complete; unit and web tests pending       |
-| **Depends on** | MH-20 (registered hikes, `GET /api/staff/hikes`, `StaffHikesPage`) |
+|                |                                                                      |
+| -------------- | -------------------------------------------------------------------- |
+| **Status**     | API, data model and web complete; E2E tests done; unit tests pending |
+| **Depends on** | MH-20 (registered hikes, `GET /api/staff/hikes`, `StaffHikesPage`)   |
 
 ## User story
 
@@ -85,12 +85,19 @@ The hiker's own hike flagged **No check-in** has the same **Check in** button an
 
 ## Testing
 
-| Spec                                         | Covers                                                            |
-| -------------------------------------------- | ----------------------------------------------------------------- |
-| `apps/web/src/pages/StaffHikesPage.test.tsx` | MH-20 cases, tab renamed **Active**, under-way fixture checked in |
-| `apps/web/src/pages/MyHikesPage.test.tsx`    | MH-20 cases, under-way fixture checked in                         |
+| Spec                                         | Covers                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/pages/StaffHikesPage.test.tsx` | MH-20 cases, tab renamed **Active**, under-way fixture checked in                                                                                                                                                                                                                                                                                                                                                            |
+| `apps/web/src/pages/MyHikesPage.test.tsx`    | MH-20 cases, under-way fixture checked in                                                                                                                                                                                                                                                                                                                                                                                    |
+| `apps/api/test/hikes-check-in.int-spec.ts`   | The check-in against PostgreSQL                                                                                                                                                                                                                                                                                                                                                                                              |
+| `e2e/tests/api/hike-check-in.spec.ts`        | R3 over HTTP: `401`; the hiker on their own hike (`200`, time in `GET /api/hikes/mine`); `403` on another hiker's hike (the owner still can) and without a hiker profile; employee and warden on any hike (time in `GET /api/staff/hikes`); `409` before the departure and from the expected return; a second check-in keeps the first time; two check-ins together keep one time; `404` unknown hike; `400` id not a number |
+| `e2e/tests/web/active-hikes.spec.ts`         | R1–R4 in the browser (time zone of the hut): **Active** by default, a started hike flagged **No check-in** with "Due back in …" and the hiker; **Check in** (toast, **Under way**, check-in time, stored); order (no check-in first, then the soonest return); planned and past hikes outside **Active** without **Check in**; a hike gone meanwhile (error toast); the hiker checking in on **My hikes**                    |
 
-No MH-21 specific tests yet.
+The E2E tests write the started, planned and past hikes straight in the database (`insertHike`, with the hut-local moments of `e2e/fixtures/hikes.ts`): the API registers only hikes that have not departed yet.
+
+```bash
+docker compose up --build -d --wait && npm run test:e2e -- tests/api/hike-check-in.spec.ts tests/web/active-hikes.spec.ts
+```
 
 ### Try it manually
 
@@ -101,5 +108,5 @@ No MH-21 specific tests yet.
 
 ## Open points
 
-- **Tests:** `apps/web/src/lib/hikeState.test.ts` still expects the labels without `NO_CHECK_IN` and fails; web tests for the check-in, the ordering and the time left, plus API unit and E2E tests, are missing (`apps/api/test/hikes-check-in.int-spec.ts` covers the endpoint).
+- **Tests:** web unit tests for the check-in, the ordering and the time left, and API unit tests of the check-in, are with the unit test branch (`test/MH-21-unit-testing`, not merged yet). E2E tests are done (see Testing).
 - **Report to the staff:** the check-in rule and #53 are not in the story's Clarifications.
