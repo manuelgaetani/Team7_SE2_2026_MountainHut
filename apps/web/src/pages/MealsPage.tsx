@@ -25,6 +25,7 @@ import {
   type MenuDiet,
 } from '../lib/meals.ts';
 import { markLabel } from '../lib/menu.ts';
+import { isBookableOnline } from '../lib/slotStart.ts';
 import '../components/Menu.css';
 import './BookingPage.css';
 import './MealsPage.css';
@@ -265,18 +266,26 @@ export function MealsPage() {
                   <p className="meals-table__small">
                     Menu and availability may change. Confirm ingredients with the hut.
                   </p>
-                  {!(user && isStaff(user)) && (
-                    <Link
-                      to={bookingPath({
-                        date: selected.date,
-                        time: selected.startTime,
-                        partySize: DEFAULT_PARTY,
-                      })}
-                      className="cta meals-table__book"
-                    >
-                      Book a table
-                    </Link>
-                  )}
+                  {/* No link for a meal under way or starting in less than 2 hours: the booking
+                      page would not offer its slot (MH-01). The other meals stay one click away. */}
+                  {!(user && isStaff(user)) &&
+                    (isBookableOnline(selected.date, selected.startTime) ? (
+                      <Link
+                        to={bookingPath({
+                          date: selected.date,
+                          time: selected.startTime,
+                          partySize: DEFAULT_PARTY,
+                        })}
+                        className="cta meals-table__book"
+                      >
+                        Book a table
+                      </Link>
+                    ) : (
+                      <p className="meals-table__closed" role="note">
+                        <strong>Online booking for this meal is closed.</strong> Choose another meal
+                        or ask the team at the hut.
+                      </p>
+                    ))}
                 </div>
               </aside>
               <div className="menu-card meals-menu__courses" aria-busy={meals.isFetching}>
