@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StaffHike } from '@mountain-hut/shared';
 import { json, renderAt, stubApi, user } from '../test/app.tsx';
@@ -197,5 +197,178 @@ describe('StaffHikesPage (MH-20)', () => {
     asStaff(() => json({}, 500));
     renderAt('/staff/hikes');
     expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.loadFailed);
+  });
+});
+
+// MH-21: the active hikes (R1), their details and time left (R2), the staff check-in (R3) and
+// the hikes started without one (R4). "Now" is Thursday 26 November 2026, 10:00.
+describe('StaffHikesPage (MH-21)', () => {
+  const MH21 = {
+    noCheckIn: 'No check-in',
+    underWay: 'Under way',
+    checkIn: 'Check in',
+    failed: 'The check-in could not be recorded. Please try again.',
+  } as const;
+
+  // Started without a check-in: back at 18:00 and 15:00.
+  const bove = hike({
+    id: 5,
+    destination: 'Monte Bove',
+    departureTime: '08:00',
+    returnTime: '18:00',
+    hiker: luca,
+  });
+  const porche = hike({
+    id: 6,
+    destination: 'Monte Porche',
+    departureTime: '09:00',
+    returnTime: '15:00',
+  });
+  // Checked in: back at 12:00 (and `out`, Monte Vettore, at 17:00).
+  const priora = hike({
+    id: 7,
+    destination: 'Monte Priora',
+    departureTime: '06:00',
+    returnTime: '12:00',
+    checkedInAt: '2026-11-26T05:10:00.000Z',
+  });
+  const CHECK_IN_URL = '/api/hikes/5/check-in';
+
+  const checkInOf = (name: string) =>
+    within(screen.getByRole('article', { name })).queryByRole('button', { name: MH21.checkIn });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 26, 10, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('lists in Active the hikes out now, with and without a check-in, and counts them', async () => {
+    asStaff(() => json([later, soon, bove, porche, priora, out, past]));
+    renderAt('/staff/hikes');
+    await screen.findByRole('article', { name: 'Monte Bove' });
+    expect(tab(TEXT.active)).toHaveTextContent('4');
+    expect(tab(TEXT.planned)).toHaveTextContent('2');
+    expect(tab(TEXT.past)).toHaveTextContent('1');
+  });
+
+  it('puts the hikes without a check-in first, then the soonest expected return', async () => {
+    asStaff(() => json([bove, out, porche, priora]));
+    renderAt('/staff/hikes');
+    await screen.findByRole('article', { name: 'Monte Bove' });
+    expect(titles()).toEqual(['Monte Porche', 'Monte Bove', 'Monte Priora', 'Monte Vettore']);
+  });
+
+  it('flags a started hike without a check-in, with the time left and the Check in button', async () => {
+    asStaff(() => json([bove]));
+    renderAt('/staff/hikes');
+    const card = within(await screen.findByRole('article', { name: 'Monte Bove' }));
+    expect(card.getByText(MH21.noCheckIn)).toBeVisible();
+    expect(card.getByText('Due back in 8h')).toBeVisible();
+    expect(card.getByText('Luca Verdi')).toBeVisible();
+    expect(card.getByRole('button', { name: MH21.checkIn })).toBeEnabled();
+  });
+
+  it('shows a checked-in hike as Under way, with the check-in time and no button', async () => {
+    asStaff(() => json([out]));
+    renderAt('/staff/hikes');
+    const card = within(await screen.findByRole('article', { name: 'Monte Vettore' }));
+    expect(card.getByText(MH21.underWay)).toBeVisible();
+    expect(card.getByText('Due back in 7h')).toBeVisible();
+    expect(card.getByText('Checked in')).toBeVisible();
+    expect(checkInOf('Monte Vettore')).not.toBeInTheDocument();
+  });
+
+  it('offers no check-in on the planned and the past hikes', async () => {
+    asStaff(() => json([soon, past]));
+    renderAt('/staff/hikes');
+    await screen.findByText(TEXT.noneOut);
+    fireEvent.click(tab(TEXT.planned));
+    expect(checkInOf('Lago di Pilato')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Due back/)).not.toBeInTheDocument();
+    fireEvent.click(tab(TEXT.past));
+    expect(checkInOf('Pizzo del Diavolo')).not.toBeInTheDocument();
+  });
+
+  it('checks in a hike and shows it Under way once the list is read again', async () => {
+    let reads = 0;
+    const fetchMock = stubApi({
+      '/api/auth/me': () => json(employee),
+      [URL]: () => {
+        reads += 1;
+        return json([reads === 1 ? bove : { ...bove, checkedInAt: '2026-11-26T09:00:00.000Z' }]);
+      },
+      [CHECK_IN_URL]: () => json({ ...bove, checkedInAt: '2026-11-26T09:00:00.000Z' }),
+    });
+    renderAt('/staff/hikes');
+    fireEvent.click(
+      within(await screen.findByRole('article', { name: 'Monte Bove' })).getByRole('button', {
+        name: MH21.checkIn,
+      }),
+    );
+
+    expect(await screen.findByText('Check-in recorded: Monte Bove.')).toBeVisible();
+    const card = within(screen.getByRole('article', { name: 'Monte Bove' }));
+    expect(await card.findByText(MH21.underWay)).toBeVisible();
+    expect(checkInOf('Monte Bove')).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => url === CHECK_IN_URL)).toHaveLength(1);
+    expect(fetchMock.mock.calls.find(([url]) => url === CHECK_IN_URL)?.[1]?.method).toBe('POST');
+    expect(tab(TEXT.active)).toHaveTextContent('1');
+  });
+
+  it.each([
+    [409, 'The hike is already over'],
+    [404, 'Hike not found'],
+  ])('keeps the hike flagged and shows the API message on %i', async (status, message) => {
+    stubApi({
+      '/api/auth/me': () => json(employee),
+      [URL]: () => json([bove]),
+      [CHECK_IN_URL]: () => json({ message }, status),
+    });
+    renderAt('/staff/hikes');
+    fireEvent.click(
+      within(await screen.findByRole('article', { name: 'Monte Bove' })).getByRole('button', {
+        name: MH21.checkIn,
+      }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(checkInOf('Monte Bove')).toBeEnabled();
+  });
+
+  describe('as time passes, without new data', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    });
+
+    it('moves a planned hike to Active, flagged, at its departure', async () => {
+      vi.setSystemTime(new Date(2026, 10, 26, 7, 59, 40));
+      asStaff(() => json([bove]));
+      renderAt('/staff/hikes');
+      expect(await screen.findByText(TEXT.noneOut)).toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(30_000));
+      const card = within(await screen.findByRole('article', { name: 'Monte Bove' }));
+      expect(card.getByText(MH21.noCheckIn)).toBeVisible();
+      expect(tab(TEXT.planned)).toHaveTextContent('0');
+    });
+
+    it('moves an active hike to Past at its expected return', async () => {
+      vi.setSystemTime(new Date(2026, 10, 26, 16, 59, 40));
+      asStaff(() => json([out]));
+      renderAt('/staff/hikes');
+      expect(
+        within(await screen.findByRole('article', { name: 'Monte Vettore' })).getByText(
+          'Due back now',
+        ),
+      ).toBeVisible();
+
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(await screen.findByText(TEXT.noneOut)).toBeInTheDocument();
+      expect(tab(TEXT.past)).toHaveTextContent('1');
+    });
   });
 });
