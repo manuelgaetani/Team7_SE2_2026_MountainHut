@@ -14,3 +14,11 @@ function slotStart(date: string, startTime: string): Date {
 export function isMenuEditable(date: string, startTime: string, now: Date = new Date()): boolean {
   return now.getTime() < slotStart(date, startTime).getTime();
 }
+
+// MH-01: a hiker can book a slot online up to 2 hours before it starts. The API checks the same
+// rule (TOO_LATE); here it spares the visitor a link to a meal that cannot be booked (MH-11).
+const BOOKING_LEAD_MS = 2 * 60 * 60 * 1000;
+
+export function isBookableOnline(date: string, startTime: string, now: Date = new Date()): boolean {
+  return slotStart(date, startTime).getTime() - now.getTime() >= BOOKING_LEAD_MS;
+}

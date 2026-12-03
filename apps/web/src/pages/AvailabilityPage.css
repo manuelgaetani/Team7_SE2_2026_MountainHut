@@ -104,6 +104,28 @@
   color: var(--muted);
   font-size: 0.85rem;
 }
+/* The slot found, with the button that shows its menu at the other end of the row. */
+.availability-result__slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  justify-self: stretch;
+}
+/* Filled in light green with a green border: seen at once, but quieter than the booking action. */
+.availability-result .pill.availability-result__menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #d7ecd0;
+  color: var(--green-dark);
+  font-weight: 700;
+}
+.availability-result__menu-icon {
+  width: 16px;
+  height: 16px;
+}
 .availability-result__actions {
   display: flex;
   flex-wrap: wrap;

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { createBookingSchema } from '@mountain-hut/shared';
 import { isStaff } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
@@ -17,7 +17,7 @@ import {
   toRequirement,
   type RequirementDraft,
 } from '../lib/requirements.ts';
-import { draftFromSearch } from '../lib/bookingRedirect.ts';
+import { authPath, draftFromSearch } from '../lib/bookingRedirect.ts';
 import { dateShort, fromIsoDate } from '../lib/dates.ts';
 import { BookingSentDialog } from '../components/BookingSentDialog.tsx';
 import './BookingPage.css';
@@ -182,13 +182,15 @@ function BookingFlow() {
 
 export function BookingPage() {
   const { data: user, isPending } = useCurrentUser();
+  const { pathname, search } = useLocation();
 
   let content = null;
   if (!isPending) {
     if (!user) {
       content = (
         <p className="notice notice--ok">
-          <Link to="/login">Sign in</Link> to book a table.
+          {/* Back here after signing in, with the date and time chosen elsewhere (MH-04, MH-11). */}
+          <Link to={authPath('/login', pathname + search)}>Sign in</Link> to book a table.
         </p>
       );
     } else if (isStaff(user)) {

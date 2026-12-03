@@ -352,9 +352,12 @@ describe('ModifyBookingDialog', () => {
     it('stops adding requirements at 20', async () => {
       setup();
       await openDialog();
-      for (let i = 0; i < 18; i++) fireEvent.click(screen.getByRole('button', { name: TEXT.add }));
+      // One query for the button: getByRole on a dialog that grows to 20 rows is slow, and 18 of
+      // them made the test pass the 5 s timeout on slower machines, with coverage on.
+      const add = screen.getByRole('button', { name: TEXT.add });
+      for (let i = 0; i < 18; i++) fireEvent.click(add);
       expect(screen.getAllByTestId('requirement-row')).toHaveLength(20);
-      expect(screen.getByRole('button', { name: TEXT.add })).toBeDisabled();
+      expect(add).toBeDisabled();
     });
 
     it.each([

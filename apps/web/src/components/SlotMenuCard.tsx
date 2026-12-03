@@ -1,8 +1,7 @@
 import { useId } from 'react';
 import { useSlotMenu } from '../api/useMenus.ts';
-import { formatPrice } from '../lib/menu.ts';
 import { ErrorNotice } from './ErrorNotice.tsx';
-import { MenuLegend, MenuMarks } from './MenuIcons.tsx';
+import { MenuCourses } from './MenuCourses.tsx';
 import { MenuText } from './MenuText.tsx';
 import './Menu.css';
 
@@ -43,32 +42,7 @@ export function SlotMenuCard({ slotId, time }: SlotMenuCardProps) {
         // A menu sent straight to the API, not written with the editor: formatted free text.
         <MenuText text={menu.data.text} className="menu-text menu-card__free" />
       )}
-      {menu.isSuccess && menu.data?.courses && (
-        <>
-          <div className="menu-card__courses">
-            {menu.data.courses.map((course, c) => (
-              <section key={c} className="menu-card__course">
-                <h3 className="menu-card__course-name">{course.name}</h3>
-                <ul className="menu-card__dishes">
-                  {course.dishes.map((dish, d) => (
-                    <li key={d} className="menu-dish">
-                      <div className="menu-dish__head">
-                        <span className="menu-dish__name" lang="it">
-                          {dish.name} <MenuMarks marks={dish.marks} />
-                        </span>
-                        <span className="menu-dish__price">{formatPrice(dish.price)}</span>
-                      </div>
-                      <p className="menu-dish__translation">{dish.translation}</p>
-                      <MenuText text={dish.description} className="menu-text" />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-          <MenuLegend />
-        </>
-      )}
+      {menu.isSuccess && menu.data?.courses && <MenuCourses courses={menu.data.courses} />}
     </section>
   );
 }

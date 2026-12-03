@@ -1,39 +1,23 @@
 // MH-10: the menu of a time slot. A few courses, a few dishes of quality: a mountain hut.
 // The API stores a menu as one text (`@mountain-hut/shared`, `defineMenuSchema`); the web app
-// writes the courses into that text and reads them back (`lib/menuFormat.ts`).
+// writes the courses into that text and reads them back (`menuToText`, `textToCourses`).
 
-export type MenuMark = 'GLUTEN' | 'DAIRY' | 'EGG' | 'NUTS' | 'SOY' | 'VEGETARIAN' | 'VEGAN';
+import { MENU_MARKS, type MenuCourse, type MenuMark } from '@mountain-hut/shared';
 
-// What a mark says on the menu: the five allergens the dish contains, or what the dish is.
-export const MENU_MARKS: readonly { mark: MenuMark; label: string }[] = [
-  { mark: 'GLUTEN', label: 'Gluten' },
-  { mark: 'DAIRY', label: 'Dairy' },
-  { mark: 'EGG', label: 'Egg' },
-  { mark: 'NUTS', label: 'Nuts' },
-  { mark: 'SOY', label: 'Soy' },
-  { mark: 'VEGETARIAN', label: 'Vegetarian' },
-  { mark: 'VEGAN', label: 'Vegan' },
-];
+// The marks, the courses and their text layout are shared with the API, which filters the dishes
+// for MH-11.
+export {
+  cleanCourses,
+  formatPrice,
+  MENU_MARKS,
+  sortMarks,
+  type MenuCourse,
+  type MenuDish,
+  type MenuMark,
+} from '@mountain-hut/shared';
 
 export const markLabel = (mark: MenuMark): string =>
   MENU_MARKS.find((m) => m.mark === mark)?.label ?? mark;
-
-export interface MenuDish {
-  // Italian name, as printed on the menu.
-  name: string;
-  // English name, printed small below.
-  translation: string;
-  // Euros.
-  price: number;
-  // Short text with **bold**, *italic*, "- " items and "  - " sub-items.
-  description: string;
-  marks: MenuMark[];
-}
-
-export interface MenuCourse {
-  name: string;
-  dishes: MenuDish[];
-}
 
 export interface SlotMenu {
   slotId: number;
@@ -59,20 +43,12 @@ export const MAX_PRICE = 999;
 
 export const DEFAULT_COURSES = ['Antipasti', 'Primi', 'Secondi', 'Dolci'] as const;
 
-// "€ 9" or "€ 9.50".
-export const formatPrice = (price: number): string =>
-  `€ ${Number.isInteger(price) ? price : price.toFixed(2)}`;
-
 // A price as typed: "9", "9.5", "9,50". NaN for anything else ("", "1e2", "0x10", "9.505").
 const PRICE = /^\d+(?:[.,]\d{1,2})?$/;
 export const parsePrice = (text: string): number => {
   const value = text.trim();
   return PRICE.test(value) ? Number(value.replace(',', '.')) : Number.NaN;
 };
-
-// The marks in the order of the legend.
-export const sortMarks = (marks: MenuMark[]): MenuMark[] =>
-  MENU_MARKS.map((m) => m.mark).filter((m) => marks.includes(m));
 
 export const courseKey = (c: number): string => `course-${c}`;
 export const dishKey = (
@@ -108,20 +84,5 @@ export function menuErrors(courses: MenuCourse[]): Partial<Record<string, string
   if (!courses.some((c) => c.dishes.length > 0)) found.form = 'Add at least one dish.';
   return found;
 }
-
-// What is stored: trimmed text, marks in legend order, courses without dishes left out.
-export const cleanCourses = (courses: MenuCourse[]): MenuCourse[] =>
-  courses
-    .filter((c) => c.dishes.length > 0)
-    .map((c) => ({
-      name: c.name.trim(),
-      dishes: c.dishes.map((d) => ({
-        name: d.name.trim(),
-        translation: d.translation.trim(),
-        price: Math.round(d.price * 100) / 100,
-        description: d.description.trim(),
-        marks: sortMarks(d.marks),
-      })),
-    }));
 
 export const coursesLabel = (n: number): string => (n === 1 ? '1 course' : `${n} courses`);
