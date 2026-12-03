@@ -200,4 +200,39 @@ describe('StaffHikesPage (MH-20)', () => {
     renderAt('/staff/hikes');
     expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.loadFailed);
   });
+
+  // MH-22: the hikes closed by the hikers are over, whatever their dates: the staff find them in
+  // Past with their state, and cannot close a hike for a hiker.
+  it('lists the completed and cancelled hikes in Past, with their state and time', async () => {
+    const closedAt = new Date(2026, 10, 26, 9, 15).toISOString();
+    asStaff(() =>
+      json([
+        { ...soon, completedAt: closedAt, cancelled: true },
+        { ...out, completedAt: closedAt },
+        past,
+      ]),
+    );
+    renderAt('/staff/hikes');
+
+    await screen.findByText('No hiker is out right now.');
+    expect(tab(TEXT.underWay)).toHaveTextContent('0');
+    expect(tab(TEXT.planned)).toHaveTextContent('0');
+    expect(tab(TEXT.past)).toHaveTextContent('3');
+
+    fireEvent.click(tab(TEXT.past));
+    expect(titles()).toEqual(['Lago di Pilato', 'Monte Vettore', 'Pizzo del Diavolo']);
+    const lago = within(screen.getByRole('article', { name: 'Lago di Pilato' }));
+    expect(lago.getAllByText('Cancelled')).toHaveLength(2);
+    expect(lago.getByText('Thursday 26 November 2026, 09:15')).toBeVisible();
+    const vettore = within(screen.getByRole('article', { name: 'Monte Vettore' }));
+    expect(vettore.getAllByText('Completed')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Confirm safe arrival|Cancel hike/ })).toBeNull();
+  });
+
+  it('offers the staff no action on an open hike', async () => {
+    asStaff(() => json([out]));
+    renderAt('/staff/hikes');
+    const card = within(await screen.findByRole('article', { name: 'Monte Vettore' }));
+    expect(card.queryByRole('button', { name: /Confirm safe arrival|Cancel hike/ })).toBeNull();
+  });
 });
