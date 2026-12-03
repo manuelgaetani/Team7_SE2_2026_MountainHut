@@ -28,13 +28,13 @@ const split = group({
 
 describe('FloorGroups', () => {
   it('says nobody has booked the slot when there are no groups', () => {
-    render(<FloorGroups groups={[]} selected={null} onSelect={() => {}} />);
+    render(<FloorGroups groups={[]} selected={[]} marks={{}} onToggle={() => {}} />);
     expect(screen.getByText('Nobody has booked this slot yet.')).toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
   it('lists the letter, the name, the people and the tables of each group', () => {
-    render(<FloorGroups groups={[group(), split]} selected={null} onSelect={() => {}} />);
+    render(<FloorGroups groups={[group(), split]} selected={[]} marks={{}} onToggle={() => {}} />);
     const rossi = screen.getByRole('button', { name: 'Group A, Rossi' });
     expect(rossi).toHaveTextContent('Rossi · 4 people');
     expect(rossi).toHaveTextContent('T1 · 4');
@@ -46,7 +46,14 @@ describe('FloorGroups', () => {
   });
 
   it('uses the singular for a party of one', () => {
-    render(<FloorGroups groups={[group({ partySize: 1 })]} selected={null} onSelect={() => {}} />);
+    render(
+      <FloorGroups
+        groups={[group({ partySize: 1 })]}
+        selected={[]}
+        marks={{}}
+        onToggle={() => {}}
+      />,
+    );
     expect(screen.getByRole('button', { name: 'Group A, Rossi' })).toHaveTextContent('1 person');
   });
 
@@ -57,8 +64,9 @@ describe('FloorGroups', () => {
           group(),
           group({ label: 'B', bookingId: 2, fullName: 'Bianchi', status: 'PENDING' }),
         ]}
-        selected={null}
-        onSelect={() => {}}
+        selected={[]}
+        marks={{}}
+        onToggle={() => {}}
       />,
     );
     expect(screen.getByRole('button', { name: 'Group B, Bianchi' })).toHaveTextContent('pending');
@@ -66,7 +74,9 @@ describe('FloorGroups', () => {
   });
 
   it('marks the selected row as pressed and shows where its people sit', () => {
-    render(<FloorGroups groups={[group(), split]} selected="B" onSelect={() => {}} />);
+    render(
+      <FloorGroups groups={[group(), split]} selected={['B']} marks={{}} onToggle={() => {}} />,
+    );
     expect(screen.getByRole('button', { name: 'Group B, Ferrari' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -80,30 +90,52 @@ describe('FloorGroups', () => {
     expect(screen.getByText('6 people')).toBeInTheDocument();
     expect(screen.getByText('Table 5')).toBeInTheDocument();
     expect(screen.getByText('2 people')).toBeInTheDocument();
-    expect(screen.getByText(/one group seated on different tables/)).toBeInTheDocument();
-  });
-
-  it('does not explain the split for a group on one table', () => {
-    render(<FloorGroups groups={[group()]} selected="A" onSelect={() => {}} />);
-    expect(screen.getByText('Group assignment')).toBeInTheDocument();
-    expect(screen.queryByText(/one group seated on different tables/)).not.toBeInTheDocument();
   });
 
   it('shows the assignment of the selected group only', () => {
-    render(<FloorGroups groups={[group(), split]} selected={null} onSelect={() => {}} />);
+    render(<FloorGroups groups={[group(), split]} selected={[]} marks={{}} onToggle={() => {}} />);
     expect(screen.queryByText('Group assignment')).not.toBeInTheDocument();
   });
 
-  it('selects a group when its row is clicked, and clears it when clicked again', () => {
-    const onSelect = vi.fn();
+  it('shows the assignment of every selected group', () => {
+    render(
+      <FloorGroups
+        groups={[group(), split]}
+        selected={['A', 'B']}
+        marks={{}}
+        onToggle={() => {}}
+      />,
+    );
+    expect(screen.getAllByText('Group assignment')).toHaveLength(2);
+    for (const name of ['Group A, Rossi', 'Group B, Ferrari']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+    }
+  });
+
+  it('shows the mark of each group, the initial of who booked', () => {
+    render(
+      <FloorGroups
+        groups={[group(), split]}
+        selected={[]}
+        marks={{ A: 'R', B: 'F' }}
+        onToggle={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Group R, Rossi' })).toHaveTextContent('R');
+    expect(screen.getByRole('button', { name: 'Group F, Ferrari' })).toHaveTextContent('F');
+  });
+
+  it('toggles a group when its row is clicked', () => {
+    const onToggle = vi.fn();
     const { rerender } = render(
-      <FloorGroups groups={[group()]} selected={null} onSelect={onSelect} />,
+      <FloorGroups groups={[group()]} selected={[]} marks={{}} onToggle={onToggle} />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Group A, Rossi' }));
-    expect(onSelect).toHaveBeenLastCalledWith('A');
+    expect(onToggle).toHaveBeenLastCalledWith('A');
 
-    rerender(<FloorGroups groups={[group()]} selected="A" onSelect={onSelect} />);
+    rerender(<FloorGroups groups={[group()]} selected={['A']} marks={{}} onToggle={onToggle} />);
     fireEvent.click(screen.getByRole('button', { name: 'Group A, Rossi' }));
-    expect(onSelect).toHaveBeenLastCalledWith(null);
+    expect(onToggle).toHaveBeenCalledTimes(2);
+    expect(onToggle).toHaveBeenLastCalledWith('A');
   });
 });

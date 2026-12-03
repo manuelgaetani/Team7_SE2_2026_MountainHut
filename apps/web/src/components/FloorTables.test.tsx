@@ -22,18 +22,28 @@ const tableCard = (n: number) => screen.getByText(`Table ${n}`).closest('li') as
 
 interface Props {
   tables?: FloorTable[];
-  selected?: string | null;
+  selected?: string[];
   showAll?: boolean;
-  onSelect?: (label: string | null) => void;
+  marks?: Record<string, string>;
+  onToggle?: (label: string) => void;
 }
 
 const renderTables = ({
   tables: list = tables,
-  selected = null,
+  selected = [],
   showAll = false,
-  onSelect = () => {},
+  marks = {},
+  onToggle = () => {},
 }: Props = {}) =>
-  render(<FloorTables tables={list} selected={selected} showAll={showAll} onSelect={onSelect} />);
+  render(
+    <FloorTables
+      tables={list}
+      selected={selected}
+      showAll={showAll}
+      marks={marks}
+      onToggle={onToggle}
+    />,
+  );
 
 describe('FloorTables', () => {
   it('orders the tables by number, whatever the order it receives', () => {
@@ -77,7 +87,7 @@ describe('FloorTables', () => {
           { label: 'C', seats: 3 },
         ]),
       ],
-      selected: 'B',
+      selected: ['B'],
     });
     for (const seat of screen.getAllByRole('button', { name: /^Group B/ })) {
       expect(seat).toHaveClass('floor-seat--taken');
@@ -104,7 +114,7 @@ describe('FloorTables', () => {
   });
 
   it('highlights the tables of the selected group only', () => {
-    renderTables({ selected: 'B' });
+    renderTables({ selected: ['B'] });
     expect(tableCard(4)).toHaveClass('floor-table--selected');
     expect(tableCard(5)).toHaveClass('floor-table--selected');
     expect(tableCard(1)).not.toHaveClass('floor-table--selected');
@@ -121,17 +131,53 @@ describe('FloorTables', () => {
     expect(container.querySelectorAll('.floor-table--selected')).toHaveLength(0);
   });
 
-  it('selects the group of a seat that is clicked', () => {
-    const onSelect = vi.fn();
-    renderTables({ onSelect });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Group A, table 1, 4 seats' })[0]!);
-    expect(onSelect).toHaveBeenCalledWith('A');
+  it('sits the first half of the seats on the top side and the rest on the bottom side', () => {
+    renderTables({ tables: [table(6, 5, [{ label: 'B', seats: 2 }])], selected: ['B'] });
+    const top = tableCard(6).querySelector('.floor-table__side--top') as HTMLElement;
+    const bottom = tableCard(6).querySelector('.floor-table__side--bottom') as HTMLElement;
+    expect(within(top).getAllByRole('button', { name: /^Group B/ })).toHaveLength(2);
+    expect(top.querySelectorAll('.floor-seat--free')).toHaveLength(1);
+    expect(within(bottom).queryAllByRole('button')).toHaveLength(0);
+    expect(bottom.querySelectorAll('.floor-seat--free')).toHaveLength(2);
   });
 
-  it('clears the selection when a seat of the selected group is clicked', () => {
-    const onSelect = vi.fn();
-    renderTables({ selected: 'A', onSelect });
+  it('makes the table as long as the seats of a side, four at most', () => {
+    renderTables({ tables: [table(2, 2), table(4, 6), table(7, 12)] });
+    const side = (n: number) =>
+      (tableCard(n).querySelector('.floor-table__drawing') as HTMLElement).style.getPropertyValue(
+        '--side',
+      );
+    expect(side(2)).toBe('1');
+    expect(side(4)).toBe('3');
+    expect(side(7)).toBe('4');
+  });
+
+  it('highlights the tables of every selected group', () => {
+    renderTables({ selected: ['A', 'B'] });
+    for (const n of [1, 4, 5]) expect(tableCard(n)).toHaveClass('floor-table--selected');
+    for (const seat of screen.getAllByRole('button', { name: /^Group / })) {
+      expect(seat).toHaveClass('floor-seat--taken');
+    }
+  });
+
+  it('shows the mark of the group on its seats, the initial of who booked', () => {
+    renderTables({ selected: ['A'], marks: { A: 'R' } });
+    const seats = screen.getAllByRole('button', { name: 'Group R, table 1, 4 seats' });
+    expect(seats).toHaveLength(4);
+    for (const seat of seats) expect(seat).toHaveTextContent('R');
+  });
+
+  it('toggles the group of a seat that is clicked', () => {
+    const onToggle = vi.fn();
+    renderTables({ onToggle });
     fireEvent.click(screen.getAllByRole('button', { name: 'Group A, table 1, 4 seats' })[0]!);
-    expect(onSelect).toHaveBeenCalledWith(null);
+    expect(onToggle).toHaveBeenCalledWith('A');
+  });
+
+  it('toggles a selected group too, so it can leave the selection', () => {
+    const onToggle = vi.fn();
+    renderTables({ selected: ['A'], onToggle });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Group A, table 1, 4 seats' })[0]!);
+    expect(onToggle).toHaveBeenCalledWith('A');
   });
 });

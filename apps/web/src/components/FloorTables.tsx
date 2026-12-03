@@ -1,26 +1,79 @@
 import type { FloorTable } from '@mountain-hut/shared';
+import type { CSSProperties } from 'react';
 import { seatAriaLabel, tableTakenLabel } from '../lib/floorLabels.ts';
 import { groupColor } from '../lib/floorPalette.ts';
 
 interface FloorTablesProps {
   tables: FloorTable[];
-  selected: string | null;
-  // When true every group of the slot shows its colour, not only the selected one.
+  // The labels of the selected groups: any number of them, none included.
+  selected: string[];
+  // When true every group of the slot shows its colour, not only the selected ones.
   showAll: boolean;
-  // Called with the label of the group, or null to clear the selection.
-  onSelect: (label: string | null) => void;
+  // What each group shows on its seats, by label (see groupMarks). A missing one shows the label.
+  marks: Record<string, string>;
+  // Called with the label of a group to add it to the selection, or to take it out.
+  onToggle: (label: string) => void;
 }
 
-// The tables of the slot, in an automatic grid ordered by number. One square for each seat:
-// a taken seat shows the colour and letter of its group once the group is selected, a free
-// seat is empty.
-export function FloorTables({ tables, selected, showAll, onSelect }: FloorTablesProps) {
+// A seat of the table: the group sitting there, or null when it is free.
+type Seat = FloorTable['groups'][number] | null;
+
+// Beyond this many seats a side of the table goes on a second row, so a large table still
+// fits its card.
+const MAX_SEATS_PER_ROW = 4;
+
+// The seats in drawing order: those of the groups first, then the free ones.
+function seatsOf(table: FloorTable): Seat[] {
+  return [
+    ...table.groups.flatMap((group) => Array.from({ length: group.seats }, () => group)),
+    ...Array.from({ length: table.freeSeats }, () => null),
+  ];
+}
+
+// The first half of the seats (rounded up) sits on the top side, the rest on the bottom side.
+function splitSides(seats: Seat[]): [Seat[], Seat[]] {
+  const half = Math.ceil(seats.length / 2);
+  return [seats.slice(0, half), seats.slice(half)];
+}
+
+// The tables of the slot, in an automatic grid ordered by number. Each table is drawn with its
+// seats on two sides: a taken seat shows the colour and the mark of its group once the group is
+// selected, a free seat is empty.
+export function FloorTables({ tables, selected, showAll, marks, onToggle }: FloorTablesProps) {
   const ordered = [...tables].sort((a, b) => a.tableNumber - b.tableNumber);
 
   return (
     <ul className="floor-tables" aria-label="Tables of the slot">
       {ordered.map((table) => {
-        const highlighted = selected !== null && table.groups.some((g) => g.label === selected);
+        const highlighted = table.groups.some((g) => selected.includes(g.label));
+        const [top, bottom] = splitSides(seatsOf(table));
+        const width = { '--side': Math.max(1, Math.min(top.length, MAX_SEATS_PER_ROW)) };
+
+        const renderSeat = (seat: Seat, index: number) => {
+          if (seat === null) {
+            return <span key={index} className="floor-seat floor-seat--free" aria-hidden="true" />;
+          }
+          const isSelected = selected.includes(seat.label);
+          const coloured = showAll || isSelected;
+          const mark = marks[seat.label] ?? seat.label;
+          const { background, color } = groupColor(seat.label);
+          return (
+            <button
+              key={index}
+              type="button"
+              className={`floor-seat ${coloured ? 'floor-seat--taken' : 'floor-seat--booked'}${
+                isSelected ? ' floor-seat--selected' : ''
+              }`}
+              style={coloured ? { backgroundColor: background, color } : undefined}
+              aria-label={seatAriaLabel(mark, table.tableNumber, seat.seats)}
+              aria-pressed={isSelected}
+              onClick={() => onToggle(seat.label)}
+            >
+              {coloured ? mark : ''}
+            </button>
+          );
+        };
+
         return (
           <li
             key={table.tableNumber}
@@ -30,36 +83,14 @@ export function FloorTables({ tables, selected, showAll, onSelect }: FloorTables
               <h3 className="floor-table__name">Table {table.tableNumber}</h3>
               <span className="floor-table__taken">{tableTakenLabel(table)}</span>
             </div>
-            <div className="floor-table__seats">
-              {table.groups.flatMap((group) =>
-                Array.from({ length: group.seats }, (_, i) => {
-                  const isSelected = selected === group.label;
-                  const coloured = showAll || isSelected;
-                  const { background, color } = groupColor(group.label);
-                  return (
-                    <button
-                      key={`${group.label}-${i}`}
-                      type="button"
-                      className={`floor-seat ${
-                        coloured ? 'floor-seat--taken' : 'floor-seat--booked'
-                      }${isSelected ? ' floor-seat--selected' : ''}`}
-                      style={coloured ? { backgroundColor: background, color } : undefined}
-                      aria-label={seatAriaLabel(group.label, table.tableNumber, group.seats)}
-                      aria-pressed={isSelected}
-                      onClick={() => onSelect(isSelected ? null : group.label)}
-                    >
-                      {coloured ? group.label : ''}
-                    </button>
-                  );
-                }),
-              )}
-              {Array.from({ length: table.freeSeats }, (_, i) => (
-                <span
-                  key={`free-${i}`}
-                  className="floor-seat floor-seat--free"
-                  aria-hidden="true"
-                />
-              ))}
+            <div className="floor-table__drawing" style={width as CSSProperties}>
+              <div className="floor-table__side floor-table__side--top">{top.map(renderSeat)}</div>
+              <div className="floor-table__top" aria-hidden="true">
+                T{table.tableNumber}
+              </div>
+              <div className="floor-table__side floor-table__side--bottom">
+                {bottom.map((seat, i) => renderSeat(seat, top.length + i))}
+              </div>
             </div>
             <p className="floor-table__capacity">
               {table.capacity} seats in total

@@ -5,13 +5,17 @@ import { GroupBadge } from './GroupBadge.tsx';
 interface FloorGroupsProps {
   // Only the groups that booked the slot shown.
   groups: FloorGroup[];
-  selected: string | null;
-  onSelect: (label: string | null) => void;
+  // The labels of the selected groups: any number of them, none included.
+  selected: string[];
+  // What each group shows on its badge, by label (see groupMarks). A missing one shows the label.
+  marks: Record<string, string>;
+  // Called with the label of a group to add it to the selection, or to take it out.
+  onToggle: (label: string) => void;
 }
 
-// The side list of the groups that booked the slot. A row can be selected: the selected one
-// shows where its people sit.
-export function FloorGroups({ groups, selected, onSelect }: FloorGroupsProps) {
+// The side list of the groups that booked the slot. Rows can be selected, more than one at a
+// time: each selected row shows where its people sit.
+export function FloorGroups({ groups, selected, marks, onToggle }: FloorGroupsProps) {
   if (groups.length === 0) {
     return <p className="field__hint">Nobody has booked this slot yet.</p>;
   }
@@ -19,8 +23,8 @@ export function FloorGroups({ groups, selected, onSelect }: FloorGroupsProps) {
   return (
     <ul className="floor-groups" aria-label="Groups of the slot">
       {groups.map((group) => {
-        const isSelected = selected === group.label;
-        const split = group.tables.length > 1;
+        const isSelected = selected.includes(group.label);
+        const mark = marks[group.label] ?? group.label;
         return (
           <li
             key={group.bookingId}
@@ -30,10 +34,10 @@ export function FloorGroups({ groups, selected, onSelect }: FloorGroupsProps) {
               type="button"
               className="floor-group__row"
               aria-pressed={isSelected}
-              aria-label={`Group ${group.label}, ${group.fullName}`}
-              onClick={() => onSelect(isSelected ? null : group.label)}
+              aria-label={`Group ${mark}, ${group.fullName}`}
+              onClick={() => onToggle(group.label)}
             >
-              <GroupBadge label={group.label} />
+              <GroupBadge label={group.label} mark={mark} />
               <span className="floor-group__info">
                 <span className="floor-group__name">
                   {group.fullName} · {peopleLabel(group.partySize)}
@@ -44,14 +48,14 @@ export function FloorGroups({ groups, selected, onSelect }: FloorGroupsProps) {
                 {group.status === 'PENDING' && (
                   <span className="floor-group__tag floor-group__tag--pending">pending</span>
                 )}
-                {split && (
+                {group.tables.length > 1 && (
                   <span className="floor-group__tag">{onTablesLabel(group.tables.length)}</span>
                 )}
               </span>
             </button>
             {isSelected && (
               <div className="floor-group__detail">
-                <h4 className="floor-group__detail-title">Group assignment</h4>
+                <h3 className="floor-group__detail-title">Group assignment</h3>
                 <dl className="floor-group__assignment">
                   {group.tables.map((t) => (
                     <div key={t.tableNumber} className="floor-group__assigned">
@@ -60,11 +64,6 @@ export function FloorGroups({ groups, selected, onSelect }: FloorGroupsProps) {
                     </div>
                   ))}
                 </dl>
-                {split && (
-                  <p className="field__hint">
-                    Same letter, same colour: one group seated on different tables.
-                  </p>
-                )}
               </div>
             )}
           </li>
