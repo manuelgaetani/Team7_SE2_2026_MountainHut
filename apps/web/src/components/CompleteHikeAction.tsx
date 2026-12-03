@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { RegisteredHike } from '@mountain-hut/shared';
+import { ApiError } from '../api/client.ts';
 import { useCompleteHike } from '../api/useHikes.ts';
 import { dateFull, fromIsoDate } from '../lib/dates.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
@@ -44,15 +45,21 @@ export function CompleteHikeAction({ hike, state, titleId }: CompleteHikeActionP
           : `Safe arrival confirmed: ${closed.destination}.`,
       });
     } catch (e) {
-      setError(
-        apiErrorMessage(
-          e,
-          cancels
-            ? 'The hike could not be cancelled. Please try again.'
-            : 'Your safe arrival could not be recorded. Please try again.',
-          [403, 404, 409],
-        ),
+      const message = apiErrorMessage(
+        e,
+        cancels
+          ? 'The hike could not be cancelled. Please try again.'
+          : 'Your safe arrival could not be recorded. Please try again.',
+        [403, 404, 409],
       );
+      // A hike closed meanwhile (409, e.g. from another tab) or gone (404) leaves the list when it
+      // is loaded again, and the card with it: the reason goes in a toast, which stays. Otherwise
+      // the card stays, with the error next to its button.
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) {
+        toast.show({ kind: 'error', message });
+      } else {
+        setError(message);
+      }
     } finally {
       setConfirming(false);
     }

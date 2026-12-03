@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RegisteredHike } from '@mountain-hut/shared';
 import { json, renderAt, stubApi, user } from '../test/app.tsx';
@@ -17,6 +17,10 @@ const TEXT = {
   noProfile: 'A hiker profile is required to see your hikes',
   planned: 'Planned',
   underWay: 'Under way',
+  cancelHike: 'Cancel hike',
+  confirmArrival: 'Confirm safe arrival',
+  alreadyCompleted: 'This hike is already marked as completed',
+  completeFailed: 'Your safe arrival could not be recorded. Please try again.',
 } as const;
 
 const MINE_URL = '/api/hikes/mine';
@@ -168,6 +172,87 @@ describe('MyHikesPage (MH-20)', () => {
     asHiker(() => json({ message: 'Not authenticated' }, 401));
     renderAt('/hikes');
     expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.sessionExpired);
+  });
+
+  // MH-22: a page left open follows the clock, so the hiker is not offered to cancel a hike that
+  // has already started (the server would complete it instead).
+  it('turns a planned hike into a hike under way at its departure, without a reload', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 10, 26, 6, 59, 30));
+    asHiker(() => json([underWay]));
+    renderAt('/hikes');
+
+    const lago = within(await screen.findByRole('article', { name: 'Lago di Pilato' }));
+    expect(lago.getByText(TEXT.planned)).toBeVisible();
+    expect(lago.getByRole('button', { name: TEXT.cancelHike })).toBeVisible();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+
+    expect(lago.getByText(TEXT.underWay)).toBeVisible();
+    expect(lago.getByRole('button', { name: TEXT.confirmArrival })).toBeVisible();
+    expect(lago.queryByRole('button', { name: TEXT.cancelHike })).not.toBeInTheDocument();
+  });
+
+  it('moves a hike to Past at its expected return, without a reload', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 10, 26, 17, 59, 30));
+    asHiker(() => json([underWay]));
+    renderAt('/hikes');
+    await screen.findByRole('article', { name: 'Lago di Pilato' });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+
+    expect(screen.getByText(TEXT.noUpcoming)).toBeInTheDocument();
+  });
+
+  // MH-22: the hike was closed meanwhile (e.g. from another tab). The list comes back without the
+  // card, so the reason must still be shown to the hiker.
+  it('tells the hiker when the hike was closed meanwhile (409), also after the card has moved', async () => {
+    let closed = false;
+    const fetchMock = stubApi({
+      '/api/auth/me': () => json(user),
+      [MINE_URL]: () =>
+        json([closed ? { ...underWay, completedAt: '2026-11-26T09:00:00.000Z' } : underWay]),
+      '/api/hikes/4/complete': () => {
+        closed = true;
+        return json({ message: TEXT.alreadyCompleted }, 409);
+      },
+    });
+    renderAt('/hikes');
+
+    const lago = within(await screen.findByRole('article', { name: 'Lago di Pilato' }));
+    fireEvent.click(lago.getByRole('button', { name: TEXT.confirmArrival }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: TEXT.confirmArrival }),
+    );
+
+    expect(await screen.findByText(TEXT.noUpcoming)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXT.alreadyCompleted);
+    expect(fetchMock).toHaveBeenCalledWith('/api/hikes/4/complete', expect.anything());
+  });
+
+  it('keeps the error in the card when the hike is still open (unexpected error)', async () => {
+    stubApi({
+      '/api/auth/me': () => json(user),
+      [MINE_URL]: () => json([underWay]),
+      '/api/hikes/4/complete': () => json({}, 500),
+    });
+    renderAt('/hikes');
+
+    const lago = within(await screen.findByRole('article', { name: 'Lago di Pilato' }));
+    fireEvent.click(lago.getByRole('button', { name: TEXT.confirmArrival }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: TEXT.confirmArrival }),
+    );
+
+    expect(await lago.findByRole('alert')).toHaveTextContent(TEXT.completeFailed);
+    expect(lago.getByRole('button', { name: TEXT.confirmArrival })).toBeVisible();
   });
 
   it('shows a generic message for an unexpected error', async () => {
