@@ -43,6 +43,7 @@ const TEXT = {
   viewMine: 'View my hikes',
   sessionExpired: /The session has expired/,
   overlap: 'This hike overlaps your hike to Monte Vettore (2026-11-27 08:00 – 2026-11-27 17:00)',
+  predefinedGone: 'Predefined hike not found',
   failed: 'The hike could not be registered. Please try again.',
   removeTitle: 'Remove this passage point?',
   keepPoint: 'Keep passage point',
@@ -601,6 +602,16 @@ describe('RegisterHikePage (MH-20)', () => {
       submit();
       expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.overlap);
       expect(screen.queryByText(/Hike registered/)).not.toBeInTheDocument();
+    });
+
+    it('shows the message of a predefined hike that no longer exists (404)', async () => {
+      stub({ [HIKES_URL]: () => json({ message: TEXT.predefinedGone }, 404) });
+      await openPage();
+      fireEvent.click(await screen.findByRole('button', { name: /Monte Vettore/ }));
+      fillWhen();
+      submit();
+      expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.predefinedGone);
+      expect(screen.getByLabelText(TEXT.destination)).toHaveValue('Monte Vettore');
     });
 
     it('passes through a departure refused by the hut clock (422)', async () => {

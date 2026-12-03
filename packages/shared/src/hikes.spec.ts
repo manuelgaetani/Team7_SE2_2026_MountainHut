@@ -248,6 +248,4 @@ describe('registerHikeSchema', () => {
       expect(parse({ predefinedHikeId }).success).toBe(false);
     });
   });
-
-  // TODO(MH-20-e2e): add Playwright E2E tests of the registration
 });
