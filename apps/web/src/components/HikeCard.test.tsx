@@ -1,0 +1,212 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RegisteredHike } from '@mountain-hut/shared';
+import type { HikeState } from '../lib/hikeState.ts';
+import { HikeCard } from './HikeCard.tsx';
+import { ToastProvider } from './Toast.tsx';
+
+const TEXT = {
+  checkIn: 'Check in',
+  checkingIn: 'Checking in…',
+  recorded: 'Check-in recorded: Monte Vettore.',
+  checkedIn: 'Checked in',
+  failed: 'The check-in could not be recorded. Please try again.',
+  sessionExpired: 'The session has expired. Please sign in again.',
+} as const;
+
+// A hike out on Thursday 26 November 2026, 07:00 to 17:00 hut time.
+const hike = (patch: Partial<RegisteredHike> = {}): RegisteredHike => ({
+  id: 12,
+  destination: 'Monte Vettore',
+  route: 'From Forca di Presta',
+  passagePoints: [],
+  departureDate: '2026-11-26',
+  departureTime: '07:00',
+  returnDate: '2026-11-26',
+  returnTime: '17:00',
+  predefinedHikeId: null,
+  checkedInAt: null,
+  completedAt: null,
+  cancelled: false,
+  ...patch,
+});
+// 10:00 local time: 7 hours before the expected return.
+const NOW = new Date(2026, 10, 26, 10, 0);
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+// A response the test releases when it wants, to see the card while the request is pending.
+function held() {
+  let release: (response: Response) => void = () => undefined;
+  const answer = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  return { answer, release };
+}
+
+function stubFetch(handler: (url: string) => Promise<Response>) {
+  const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>((url) =>
+    handler(url),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function renderCards(children: ReactNode) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>{children}</ToastProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const card = (name = 'Monte Vettore') => within(screen.getByRole('article', { name }));
+const checkInButton = (name?: string) => card(name).queryByRole('button', { name: /^Check/ });
+
+describe('HikeCard (MH-21)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  describe('state and time left', () => {
+    it.each<[HikeState, string]>([
+      ['PLANNED', 'Planned'],
+      ['NO_CHECK_IN', 'No check-in'],
+      ['UNDER_WAY', 'Under way'],
+      ['PAST', 'Past'],
+    ])('shows the %s badge as "%s"', (state, label) => {
+      renderCards(<HikeCard hike={hike()} state={state} />);
+      expect(card().getByText(label)).toHaveClass(`hike-badge--${state.toLowerCase()}`);
+    });
+
+    it.each<HikeState>(['NO_CHECK_IN', 'UNDER_WAY'])(
+      'shows the time left until the return on an active hike (%s)',
+      (state) => {
+        renderCards(<HikeCard hike={hike()} state={state} now={NOW} />);
+        expect(card().getByText('Due back in 7h')).toBeVisible();
+      },
+    );
+
+    it.each<HikeState>(['PLANNED', 'PAST'])('shows no time left on a %s hike', (state) => {
+      renderCards(<HikeCard hike={hike()} state={state} now={NOW} />);
+      expect(card().queryByText(/Due back/)).not.toBeInTheDocument();
+    });
+
+    it('shows no time left without the current time', () => {
+      renderCards(<HikeCard hike={hike()} state="UNDER_WAY" />);
+      expect(card().queryByText(/Due back/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('check-in time', () => {
+    it('shows the local time of the check-in', () => {
+      const checkedInAt = new Date(2026, 10, 26, 7, 5).toISOString();
+      renderCards(<HikeCard hike={hike({ checkedInAt })} state="UNDER_WAY" />);
+      const time = card().getByText(TEXT.checkedIn);
+      expect(time.nextElementSibling).toHaveTextContent('07:05');
+    });
+
+    it.each([
+      ['null', null],
+      ['missing', undefined],
+    ])('shows no check-in time when it is %s', (_case, checkedInAt) => {
+      renderCards(<HikeCard hike={hike({ checkedInAt })} state="NO_CHECK_IN" />);
+      expect(card().queryByText(TEXT.checkedIn)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Check in button', () => {
+    it('is offered on a hike started without a check-in, when the list allows it', () => {
+      renderCards(<HikeCard hike={hike()} state="NO_CHECK_IN" canCheckIn />);
+      const button = card().getByRole('button', { name: TEXT.checkIn });
+      expect(button).toBeEnabled();
+      expect(button).toHaveAttribute('type', 'button');
+    });
+
+    it('is not offered when the list does not allow it', () => {
+      renderCards(<HikeCard hike={hike()} state="NO_CHECK_IN" />);
+      expect(checkInButton()).not.toBeInTheDocument();
+    });
+
+    it.each<HikeState>(['PLANNED', 'UNDER_WAY', 'PAST'])('is not offered on a %s hike', (state) => {
+      renderCards(<HikeCard hike={hike()} state={state} canCheckIn />);
+      expect(checkInButton()).not.toBeInTheDocument();
+    });
+  });
+
+  describe('checking in', () => {
+    it('sends the check-in, says it is sending, then confirms with a toast', async () => {
+      const response = held();
+      const fetchMock = stubFetch(() => response.answer);
+      renderCards(<HikeCard hike={hike()} state="NO_CHECK_IN" canCheckIn />);
+
+      fireEvent.click(card().getByRole('button', { name: TEXT.checkIn }));
+
+      const pending = await card().findByRole('button', { name: TEXT.checkingIn });
+      expect(pending).toBeDisabled();
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe('/api/hikes/12/check-in');
+      expect(init?.method).toBe('POST');
+
+      response.release(json(hike({ checkedInAt: NOW.toISOString() })));
+      expect(await screen.findByRole('status')).toHaveTextContent(TEXT.recorded);
+      expect(card().getByRole('button', { name: TEXT.checkIn })).toBeEnabled();
+    });
+
+    it.each([
+      [403, 'You can check in only your own hikes'],
+      [404, 'Hike not found'],
+      [409, 'The hike has not started yet'],
+      [409, 'The hike is already over'],
+    ])('shows the message of the API in an error toast on %i', async (status, message) => {
+      stubFetch(() => Promise.resolve(json({ message }, status)));
+      renderCards(<HikeCard hike={hike()} state="NO_CHECK_IN" canCheckIn />);
+      fireEvent.click(card().getByRole('button', { name: TEXT.checkIn }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(screen.queryByText(TEXT.recorded)).not.toBeInTheDocument();
+    });
+
+    it('asks to sign in again on 401', async () => {
+      stubFetch(() => Promise.resolve(json({ message: 'Not authenticated' }, 401)));
+      renderCards(<HikeCard hike={hike()} state="NO_CHECK_IN" canCheckIn />);
+      fireEvent.click(card().getByRole('button', { name: TEXT.checkIn }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.sessionExpired);
+    });
+
+    it.each([
+      ['an unexpected status', () => Promise.resolve(json({ message: 'Boom' }, 500))],
+      ['a network error', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ])('shows a generic message on %s', async (_case, handler) => {
+      stubFetch(handler);
+      renderCards(<HikeCard hike={hike()} state="NO_CHECK_IN" canCheckIn />);
+      fireEvent.click(card().getByRole('button', { name: TEXT.checkIn }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.failed);
+      expect(card().getByRole('button', { name: TEXT.checkIn })).toBeEnabled();
+    });
+
+    it('keeps each card on its own request: a pending check-in does not lock the others', async () => {
+      const response = held();
+      stubFetch(() => response.answer);
+      renderCards(
+        <>
+          <HikeCard hike={hike()} state="NO_CHECK_IN" canCheckIn />
+          <HikeCard
+            hike={hike({ id: 13, destination: 'Lago di Pilato' })}
+            state="NO_CHECK_IN"
+            canCheckIn
+          />
+        </>,
+      );
+
+      fireEvent.click(card().getByRole('button', { name: TEXT.checkIn }));
+      expect(await card().findByRole('button', { name: TEXT.checkingIn })).toBeDisabled();
+      expect(card('Lago di Pilato').getByRole('button', { name: TEXT.checkIn })).toBeEnabled();
+
+      response.release(json(hike()));
+      expect(await screen.findByRole('status')).toHaveTextContent(TEXT.recorded);
+    });
+  });
+});

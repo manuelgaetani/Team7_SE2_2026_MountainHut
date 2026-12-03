@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TransactionContext } from '../../infrastructure/prisma/transaction-context.js';
-import type { NewHike } from '../domain/hike.js';
 import { PrismaHikesRepository } from './prisma-hikes.repository.js';
 
 // MH-20 white box: the Prisma queries of the registration (R1, R6, R8), of the hut's list (R7),
-// of the hiker's hikes (R10) and of the staff list (R11). The columns hold the hut's local time
+// of the hiker's hikes (R10) and of the staff list (R11). MH-21: the read by id and the
+// check-in. The columns hold the hut's local time
 // as TIMESTAMP without time zone: Prisma maps them to Dates in UTC with the same wall clock.
-// MH-22 white box: the lock and the completion of a hike, and completed hikes left out of the
-// overlap check (R5, R6, R8).
 
 const MAX_DB_INT = 2_147_483_647;
 
@@ -20,8 +18,6 @@ const row = {
   passagePoints: ['Forca di Presta', 'Rifugio Tito Zilioli'],
   departureAt: new Date('2026-11-28T08:00:00.000Z'),
   returnAt: new Date('2026-11-28T17:30:00.000Z'),
-  completedAt: null,
-  cancelled: false,
   createdAt: new Date('2026-11-27T14:45:00.000Z'),
 };
 
@@ -34,8 +30,6 @@ const hike = {
   passagePoints: ['Forca di Presta', 'Rifugio Tito Zilioli'],
   departureAt: '2026-11-28T08:00',
   returnAt: '2026-11-28T17:30',
-  completedAt: null,
-  cancelled: false,
 };
 
 const invalidIds = [0, -1, 1.5, Number.NaN, MAX_DB_INT + 1];
@@ -46,10 +40,10 @@ describe('PrismaHikesRepository', () => {
     hiker: { findUnique: vi.fn() },
     hike: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
       create: vi.fn(),
       findMany: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
+      updateMany: vi.fn(),
     },
     predefinedHike: { count: vi.fn(), findMany: vi.fn() },
   };
@@ -115,7 +109,6 @@ describe('PrismaHikesRepository', () => {
       expect(client.hike.findFirst).toHaveBeenCalledWith({
         where: {
           hikerId: 7,
-          completedAt: null,
           departureAt: { lt: new Date('2026-11-28T17:30:00.000Z') },
           returnAt: { gt: new Date('2026-11-28T08:00:00.000Z') },
         },
@@ -169,7 +162,7 @@ describe('PrismaHikesRepository', () => {
   describe('create', () => {
     it('stores the hike with the local moments as UTC wall clock and maps it back', async () => {
       client.hike.create.mockResolvedValue(row);
-      const newHike: NewHike = {
+      const newHike: Omit<typeof hike, 'id'> = {
         hikerId: hike.hikerId,
         predefinedHikeId: hike.predefinedHikeId,
         destination: hike.destination,
@@ -218,89 +211,14 @@ describe('PrismaHikesRepository', () => {
     });
   });
 
-  // MH-22: the hike locked before it is completed.
-  describe('lockHike', () => {
-    it('locks the row of the hike with a bound parameter, then reads it', async () => {
-      client.$queryRaw.mockResolvedValue([{ id: 12 }]);
-      client.hike.findUnique.mockResolvedValue(row);
-      await expect(repository.lockHike(12)).resolves.toEqual(hike);
-      const [strings, ...values] = rawCall();
-      const sql = strings.join('?').replace(/\s+/g, ' ');
-      expect(sql).toBe('SELECT id FROM hikes WHERE id = ? FOR UPDATE');
-      expect(values).toEqual([12]);
-      expect(client.hike.findUnique).toHaveBeenCalledWith({ where: { id: 12 } });
-      // The lock comes first, so the hike is read once nobody else can change it.
-      expect(client.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
-        client.hike.findUnique.mock.invocationCallOrder[0],
-      );
-    });
-
-    it('returns null when the hike does not exist', async () => {
-      client.$queryRaw.mockResolvedValue([]);
-      client.hike.findUnique.mockResolvedValue(null);
-      await expect(repository.lockHike(12)).resolves.toBeNull();
-    });
-
-    it('maps a completed hike with the instant as an ISO timestamp', async () => {
-      client.$queryRaw.mockResolvedValue([{ id: 12 }]);
-      client.hike.findUnique.mockResolvedValue({
-        ...row,
-        completedAt: new Date('2026-11-28T15:20:00.000Z'),
-        cancelled: false,
-      });
-      await expect(repository.lockHike(12)).resolves.toMatchObject({
-        completedAt: '2026-11-28T15:20:00.000Z',
-        cancelled: false,
-      });
-    });
-
-    it.each(invalidIds)('returns null for the id %s without querying', async (id) => {
-      await expect(repository.lockHike(id)).resolves.toBeNull();
-      expect(client.$queryRaw).not.toHaveBeenCalled();
-      expect(client.hike.findUnique).not.toHaveBeenCalled();
-    });
-
-    it('queries the largest valid id', async () => {
-      client.$queryRaw.mockResolvedValue([]);
-      client.hike.findUnique.mockResolvedValue(null);
-      await repository.lockHike(MAX_DB_INT);
-      expect(client.$queryRaw).toHaveBeenCalledTimes(1);
-    });
-
-    it('propagates a database error', async () => {
-      const failure = new Error('lock timeout');
-      client.$queryRaw.mockRejectedValue(failure);
-      await expect(repository.lockHike(12)).rejects.toBe(failure);
-    });
-  });
-
-  describe('complete', () => {
-    const at = new Date('2026-11-28T15:20:00.000Z');
-
-    it('stores the instant of the completion and maps the hike back', async () => {
-      client.hike.update.mockResolvedValue({ ...row, completedAt: at, cancelled: false });
-      await expect(repository.complete(12, at, false)).resolves.toEqual({
-        ...hike,
-        completedAt: '2026-11-28T15:20:00.000Z',
-        cancelled: false,
-      });
-      expect(client.hike.update).toHaveBeenCalledWith({
-        where: { id: 12 },
-        data: { completedAt: at, cancelled: false },
-      });
-    });
-
-    it('stores a cancellation', async () => {
-      client.hike.update.mockResolvedValue({ ...row, completedAt: at, cancelled: true });
-      await expect(repository.complete(12, at, true)).resolves.toMatchObject({ cancelled: true });
-      expect(client.hike.update).toHaveBeenCalledWith({
-        where: { id: 12 },
-        data: { completedAt: at, cancelled: true },
-      });
-    });
-  });
-
   describe('findByHiker', () => {
+    it('maps the check-in time of the hikes (MH-21)', async () => {
+      const at = new Date('2026-11-28T07:05:00.000Z');
+      client.hike.findMany.mockResolvedValue([{ ...row, checkedInAt: at }]);
+      const [found] = await repository.findByHiker(7);
+      expect(found.checkedInAt).toEqual(at);
+    });
+
     it('returns the hikes of the hiker, the latest departure first', async () => {
       client.hike.findMany.mockResolvedValue([row]);
       await expect(repository.findByHiker(7)).resolves.toEqual([hike]);
@@ -372,6 +290,63 @@ describe('PrismaHikesRepository', () => {
         phone: null,
         emergencyContact: null,
       });
+    });
+  });
+
+  describe('findById (MH-21)', () => {
+    it('reads the hike by id and maps it with local moments', async () => {
+      client.hike.findUnique.mockResolvedValue({ ...row, checkedInAt: null });
+      await expect(repository.findById(12)).resolves.toEqual({ ...hike, checkedInAt: null });
+      expect(client.hike.findUnique).toHaveBeenCalledWith({ where: { id: 12 } });
+    });
+
+    it('keeps the check-in instant as it is: it is a real instant, not a local time', async () => {
+      const at = new Date('2026-11-28T07:05:30.123Z');
+      client.hike.findUnique.mockResolvedValue({ ...row, checkedInAt: at });
+      const found = await repository.findById(12);
+      expect(found?.checkedInAt).toEqual(at);
+      expect(found?.departureAt).toBe('2026-11-28T08:00');
+    });
+
+    it('returns null when the hike does not exist', async () => {
+      client.hike.findUnique.mockResolvedValue(null);
+      await expect(repository.findById(999)).resolves.toBeNull();
+    });
+
+    it.each(invalidIds)('returns null for the id %s without querying', async (id) => {
+      await expect(repository.findById(id)).resolves.toBeNull();
+      expect(client.hike.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('queries the largest valid id', async () => {
+      client.hike.findUnique.mockResolvedValue(null);
+      await repository.findById(MAX_DB_INT);
+      expect(client.hike.findUnique).toHaveBeenCalledWith({ where: { id: MAX_DB_INT } });
+    });
+  });
+
+  describe('markCheckedIn (MH-21)', () => {
+    const at = new Date('2026-11-28T09:00:00.000Z');
+
+    it('sets the check-in only on a hike that has none, in a single update', async () => {
+      client.hike.updateMany.mockResolvedValue({ count: 1 });
+      await expect(repository.markCheckedIn(12, at)).resolves.toBeUndefined();
+      expect(client.hike.updateMany).toHaveBeenCalledTimes(1);
+      expect(client.hike.updateMany).toHaveBeenCalledWith({
+        where: { id: 12, checkedInAt: null },
+        data: { checkedInAt: at },
+      });
+    });
+
+    it('does not fail when another check-in came first and nothing is updated', async () => {
+      client.hike.updateMany.mockResolvedValue({ count: 0 });
+      await expect(repository.markCheckedIn(12, at)).resolves.toBeUndefined();
+    });
+
+    it('propagates a database error', async () => {
+      const failure = new Error('connection lost');
+      client.hike.updateMany.mockRejectedValue(failure);
+      await expect(repository.markCheckedIn(12, at)).rejects.toBe(failure);
     });
   });
 

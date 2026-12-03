@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RegisteredHike } from '@mountain-hut/shared';
-import { HIKE_STATE_LABEL, hikeState, nowMoment } from './hikeState.ts';
+import { HIKE_STATE_LABEL, hikeState, nowMoment, returnCountdown } from './hikeState.ts';
 
 // MH-20: a hike leaving on Friday 27 November 2026 at 08:00 and back at 17:00, hut local time.
 const hike = (patch: Partial<RegisteredHike> = {}): RegisteredHike => ({
@@ -82,6 +82,85 @@ describe('hikeState', () => {
     expect(hikeState(newYear, '2026-12-31T21:59')).toBe('PLANNED');
     expect(hikeState(newYear, '2027-01-01T01:00')).toBe('UNDER_WAY');
     expect(hikeState(newYear, '2027-01-01T02:00')).toBe('PAST');
+  });
+});
+
+// MH-21 (R4): a started hike nobody checked in is flagged, so the staff can call the hiker.
+describe('hikeState without a check-in', () => {
+  it('is Planned before the departure, check-in or not', () => {
+    expect(hikeState(hike(), '2026-11-27T07:59')).toBe('PLANNED');
+    expect(hikeState(checkedIn(), '2026-11-27T07:59')).toBe('PLANNED');
+  });
+
+  it('is No check-in exactly at the departure', () => {
+    expect(hikeState(hike(), '2026-11-27T08:00')).toBe('NO_CHECK_IN');
+  });
+
+  it('is No check-in one minute before the expected return', () => {
+    expect(hikeState(hike(), '2026-11-27T16:59')).toBe('NO_CHECK_IN');
+  });
+
+  it('is Past at the expected return, with no check-in too', () => {
+    expect(hikeState(hike(), '2026-11-27T17:00')).toBe('PAST');
+  });
+
+  it.each([
+    ['null', null],
+    ['missing', undefined],
+  ])('reads a %s check-in time as no check-in', (_case, checkedInAt) => {
+    expect(hikeState(hike({ checkedInAt }), '2026-11-27T12:00')).toBe('NO_CHECK_IN');
+  });
+
+  it('is Under way once checked in, whatever the time of the check-in', () => {
+    // A check-in stored before the departure (clock skew) still counts.
+    const early = hike({ checkedInAt: '2026-11-27T06:00:00.000Z' });
+    expect(hikeState(early, '2026-11-27T12:00')).toBe('UNDER_WAY');
+  });
+});
+
+// MH-21 (R2): how long is left until the expected return, Friday 27 November 2026 at 17:00.
+describe('returnCountdown', () => {
+  const at = (hours: number, minutes: number, seconds = 0) =>
+    new Date(2026, 10, 27, hours, minutes, seconds);
+
+  it.each([
+    ['one minute', at(16, 59), 'Due back in 1m'],
+    ['59 minutes', at(16, 1), 'Due back in 59m'],
+    ['exactly one hour, without minutes', at(16, 0), 'Due back in 1h'],
+    ['one hour and one minute', at(15, 59), 'Due back in 1h 1m'],
+    ['7 hours and 20 minutes', at(9, 40), 'Due back in 7h 20m'],
+    ['23 hours and 59 minutes', new Date(2026, 10, 26, 17, 1), 'Due back in 23h 59m'],
+    ['exactly one day, without hours', new Date(2026, 10, 26, 17, 0), 'Due back in 1d'],
+    ['one day and one hour', new Date(2026, 10, 26, 16, 0), 'Due back in 1d 1h'],
+    [
+      '2 days and 3 hours, dropping the minutes',
+      new Date(2026, 10, 25, 13, 30),
+      'Due back in 2d 3h',
+    ],
+  ])('says %s left', (_case, now, text) => {
+    expect(returnCountdown(hike(), now)).toBe(text);
+  });
+
+  it('counts only whole minutes: 1 minute and 59 seconds is 1m', () => {
+    expect(returnCountdown(hike(), at(16, 58, 1))).toBe('Due back in 1m');
+  });
+
+  it.each([
+    ['less than a minute before the return', at(16, 59, 30)],
+    ['exactly at the return', at(17, 0)],
+    ['after the return', at(18, 30)],
+    ['a day after the return', new Date(2026, 10, 28, 17, 0)],
+  ])('says the hiker is due back now %s', (_case, now) => {
+    expect(returnCountdown(hike(), now)).toBe('Due back now');
+  });
+
+  it('counts across days and the end of the year', () => {
+    const newYear = hike({ returnDate: '2027-01-01', returnTime: '01:30' });
+    expect(returnCountdown(newYear, new Date(2026, 11, 31, 23, 0))).toBe('Due back in 2h 30m');
+  });
+
+  it('does not depend on the check-in', () => {
+    expect(returnCountdown(checkedIn(), at(9, 40))).toBe(returnCountdown(hike(), at(9, 40)));
   });
 });
 
