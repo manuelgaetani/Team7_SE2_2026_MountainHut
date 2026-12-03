@@ -523,22 +523,38 @@ describe('MenuEditor (MH-10)', () => {
       expect(within(dishGroup(dialog)).getByLabelText(TEXT.name)).toHaveValue('Canederli in brodo');
     });
 
-    it('names the dishes of the course in the question', async () => {
+    it('names the course and its dishes in the question', async () => {
       stubMenuApi();
       renderSlotsPage();
 
       const dialog = await openEditor();
-      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      const courseQuestion = () => screen.getByRole('alertdialog', { name: 'Remove this course?' });
+      const keepCourse = () =>
+        fireEvent.click(within(courseQuestion()).getByRole('button', { name: 'Keep course' }));
+
       fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course Antipasti' }));
-      expect(question('Remove this course?')).toHaveAccessibleDescription(
-        'Antipasti and its dish will be removed from the menu.',
-      );
-      answer('Remove this course?', 'Keep course');
+      expect(courseQuestion()).toHaveTextContent('Antipasti will be removed from the menu.');
+      keepCourse();
 
       fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
       fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course Antipasti' }));
-      expect(question('Remove this course?')).toHaveAccessibleDescription(
-        'Antipasti and its 2 dishes will be removed from the menu.',
+      expect(courseQuestion()).toHaveTextContent(
+        'Antipasti and its dish will be removed from the menu.',
+      );
+      keepCourse();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fireEvent.change(within(dialog).getByLabelText('Course 1'), { target: { value: '' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove the course 1' }));
+      expect(courseQuestion()).toHaveTextContent(
+        'This course and its 2 dishes will be removed from the menu.',
+      );
+      keepCourse();
+
+      // A dish without a name in a course without a name.
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove dish 1' }));
+      expect(question('Remove this dish?')).toHaveTextContent(
+        'This dish will be removed from the course.',
       );
     });
 

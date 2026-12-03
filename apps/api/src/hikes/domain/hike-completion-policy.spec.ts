@@ -48,6 +48,13 @@ describe('decideHikeCompletion', () => {
       });
     });
 
+    it('is cancelled in the last minute before a departure at midnight', () => {
+      expect(decideHikeCompletion(open('2026-11-29T00:00'), '2026-11-28T23:59')).toEqual({
+        ok: true,
+        cancelled: true,
+      });
+    });
+
     it('compares the moments across a change of year', () => {
       expect(decideHikeCompletion(open('2027-01-01T00:30'), '2026-12-31T23:59')).toEqual({
         ok: true,
@@ -76,6 +83,18 @@ describe('decideHikeCompletion', () => {
         cancelled: true,
       };
       expect(decideHikeCompletion(hike, '2026-11-28T09:00')).toEqual({
+        ok: false,
+        reason: 'ALREADY_CANCELLED',
+      });
+    });
+
+    it('cannot be cancelled again before the departure: the closure is checked first', () => {
+      const hike = {
+        departureAt: '2026-11-28T08:00',
+        completedAt: '2026-11-27T18:00:00.000Z',
+        cancelled: true,
+      };
+      expect(decideHikeCompletion(hike, '2026-11-27T20:00')).toEqual({
         ok: false,
         reason: 'ALREADY_CANCELLED',
       });

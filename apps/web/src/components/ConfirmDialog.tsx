@@ -14,6 +14,9 @@ interface ConfirmDialogProps {
   busy?: boolean;
   // The destructive answer while busy: "Deleting menu…".
   busyLabel?: string;
+  // The colour of the answer: red for what is removed, green for what cannot be undone but is not
+  // a loss (MH-22: Confirm safe arrival).
+  tone?: 'danger' | 'primary';
   onKeep: () => void;
   onConfirm: () => void;
 }
@@ -28,6 +31,7 @@ export function ConfirmDialog({
   confirmLabel,
   busy = false,
   busyLabel,
+  tone = 'danger',
   onKeep,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -116,7 +120,7 @@ export function ConfirmDialog({
           </button>
           <button
             type="button"
-            className="modify-dialog__danger"
+            className={tone === 'primary' ? 'modify-dialog__primary' : 'modify-dialog__danger'}
             disabled={busy}
             onClick={onConfirm}
           >

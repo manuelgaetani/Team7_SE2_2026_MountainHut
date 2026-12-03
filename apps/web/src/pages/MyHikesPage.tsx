@@ -6,7 +6,7 @@ import { useMyHikes } from '../api/useHikes.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { HikeCard } from '../components/HikeCard.tsx';
 import { useNow } from '../lib/useNow.ts';
-import { hikeState, nowMoment } from '../lib/hikeState.ts';
+import { hikeState, isPast, nowMoment } from '../lib/hikeState.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
 import './MyBookingsPage.css';
 import './MyHikesPage.css';
@@ -39,10 +39,11 @@ function MyHikesList() {
 
   const withState = hikesQuery.data.map((hike) => ({ hike, state: hikeState(hike, now) }));
   // The API gives the latest departure first: upcoming hikes read better the soonest first.
+  // MH-22: a completed or cancelled hike is past, whatever its dates.
   const shown =
     tab === 'past'
-      ? withState.filter((h) => h.state === 'PAST')
-      : withState.filter((h) => h.state !== 'PAST').reverse();
+      ? withState.filter((h) => isPast(h.state))
+      : withState.filter((h) => !isPast(h.state)).reverse();
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
 
   return (
@@ -72,7 +73,14 @@ function MyHikesList() {
         ) : (
           <div className="my-bookings__list">
             {shown.map(({ hike, state }) => (
-              <HikeCard key={hike.id} hike={hike} state={state} canCheckIn now={nowDate} />
+              <HikeCard
+                key={hike.id}
+                hike={hike}
+                state={state}
+                canCheckIn
+                canComplete
+                now={nowDate}
+              />
             ))}
           </div>
         )}
@@ -82,6 +90,7 @@ function MyHikesList() {
 }
 
 // MH-20: the hikes the hiker has registered, in the personal area.
+// MH-22: from here the hiker confirms the safe arrival, or cancels a hike not started yet.
 export function MyHikesPage() {
   const { data: user, isPending } = useCurrentUser();
 

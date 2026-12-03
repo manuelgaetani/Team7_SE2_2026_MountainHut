@@ -1,13 +1,15 @@
 import { hikeMoment, type RegisteredHike } from '@mountain-hut/shared';
 import { fromIsoDate, toIsoDate } from './dates.ts';
 
-export type HikeState = 'PLANNED' | 'UNDER_WAY' | 'NO_CHECK_IN' | 'PAST';
-
+export type HikeState =
+  'PLANNED' | 'UNDER_WAY' | 'NO_CHECK_IN' | 'PAST' | 'COMPLETED' | 'CANCELLED';
 export const HIKE_STATE_LABEL: Record<HikeState, string> = {
   PLANNED: 'Planned',
   UNDER_WAY: 'Under way',
   NO_CHECK_IN: 'No check-in',
   PAST: 'Past',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
 };
 
 const pad = (n: number): string => String(n).padStart(2, '0');
@@ -19,7 +21,10 @@ export const nowMoment = (now: Date): string =>
 // A hike has started at its departure (issue #53) and is past once the expected return has come.
 // MH-21: a started hike is under way only once the hiker or the staff checked in; until then it
 // is flagged, so the staff can call the hiker.
+// MH-22: a hike the hiker closed is completed (cancelled if closed before its departure), whatever
+// the time.
 export function hikeState(hike: RegisteredHike, now: string): HikeState {
+  if (hike.completedAt !== null) return hike.cancelled ? 'CANCELLED' : 'COMPLETED';
   if (hikeMoment(hike.returnDate, hike.returnTime) <= now) return 'PAST';
   if (hikeMoment(hike.departureDate, hike.departureTime) <= now) {
     return hike.checkedInAt ? 'UNDER_WAY' : 'NO_CHECK_IN';
@@ -52,3 +57,7 @@ export function returnCountdown(hike: RegisteredHike, now: Date): string {
   );
   return minutes <= 0 ? 'Due back now' : `Due back in ${compact(minutes)}`;
 }
+
+// The hikes listed as past: the expected return has come, or the hiker closed the hike (MH-22).
+export const isPast = (state: HikeState): boolean =>
+  state === 'PAST' || state === 'COMPLETED' || state === 'CANCELLED';

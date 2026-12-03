@@ -128,4 +128,24 @@ describe('ConfirmDialog', () => {
     expect(container.inert).toBe(false);
     expect(opener).toHaveFocus();
   });
+
+  // MH-22: Confirm safe arrival cannot be undone but takes nothing away, so it is not red.
+  it.each([
+    [undefined, 'modify-dialog__danger'],
+    ['danger', 'modify-dialog__danger'],
+    ['primary', 'modify-dialog__primary'],
+  ] as const)('paints the answer of tone %s with %s', (tone, className) => {
+    render(
+      <ConfirmDialog
+        title={TEXT.title}
+        text={TEXT.text}
+        keepLabel={TEXT.keep}
+        confirmLabel={TEXT.confirm}
+        tone={tone}
+        onKeep={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: TEXT.confirm })).toHaveClass(className);
+  });
 });

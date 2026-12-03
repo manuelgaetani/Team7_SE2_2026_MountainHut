@@ -31,3 +31,9 @@ export function fetchStaffHikes(): Promise<StaffHike[]> {
 export function checkInHike(id: number): Promise<RegisteredHike> {
   return apiPost<RegisteredHike>(`/hikes/${id}/check-in`);
 }
+
+// MH-22: the hiker closes one of their hikes. No body: the server decides from the hut time whether
+// the hike is completed or, before its departure, cancelled.
+export function completeHike(id: number): Promise<RegisteredHike> {
+  return apiPost<RegisteredHike>(`/hikes/${id}/complete`);
+}

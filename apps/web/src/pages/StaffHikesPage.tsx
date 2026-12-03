@@ -24,7 +24,13 @@ const TABS: { id: StaffTab; label: string; empty: string; states: HikeState[] }[
     states: ['NO_CHECK_IN', 'UNDER_WAY'],
   },
   { id: 'PLANNED', label: 'Planned', empty: 'No hike is planned.', states: ['PLANNED'] },
-  { id: 'PAST', label: 'Past', empty: 'No past hikes.', states: ['PAST'] },
+  // MH-22: the hikes closed by the hikers (completed or cancelled) are past, with their state.
+  {
+    id: 'PAST',
+    label: 'Past',
+    empty: 'No past hikes.',
+    states: ['PAST', 'COMPLETED', 'CANCELLED'],
+  },
 ];
 
 type Row = { hike: StaffHike; state: HikeState };
