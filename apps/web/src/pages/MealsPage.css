@@ -13,6 +13,9 @@
 .meals-hero .eyebrow {
   color: rgb(255 255 255 / 78%);
 }
+.meals-hero .eyebrow::before {
+  background: currentColor;
+}
 .meals-hero__title {
   margin: 0;
   font: 400 clamp(34px, 4.5vw, 52px) / 1.1 var(--font-serif);
