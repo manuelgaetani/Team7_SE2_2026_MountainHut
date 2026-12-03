@@ -48,7 +48,11 @@ describe('CryptoPasswordGenerator', () => {
 
   describe('white-box', () => {
     it('draws every character from the 31 symbols with node:crypto', () => {
+      // A letter and a digit in turn, so the first password is kept: with the real draws a
+      // password of only letters comes about once in 36 runs and is drawn again (24 calls).
+      const draws = [0, 23, 0, 23, 0, 23, 0, 23, 0, 23, 0, 23];
       vi.mocked(randomInt).mockClear();
+      vi.mocked(randomInt).mockImplementation(() => draws.shift() as never);
       generator.generate();
       expect(randomInt).toHaveBeenCalledTimes(12);
       expect(randomInt).toHaveBeenCalledWith(31);
