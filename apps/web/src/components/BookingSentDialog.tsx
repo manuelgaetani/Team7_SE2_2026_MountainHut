@@ -64,6 +64,9 @@ export function BookingSentDialog({ summary, requirements = [], onClose }: Booki
           We have received your request. <strong>The booking is not confirmed yet:</strong> wait for
           the hut&apos;s confirmation email to be sure your table is reserved.
         </p>
+        <p className="dialog__text">
+          To change or cancel it later, open the profile icon and choose My bookings.
+        </p>
 
         <div className="dialog__request">
           <span>Your request</span>
