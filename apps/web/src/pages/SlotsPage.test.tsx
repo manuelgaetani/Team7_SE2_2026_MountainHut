@@ -41,6 +41,8 @@ interface MockApiOptions {
   floorHandler?: (id: string) => Response;
   // The floor plan never answers.
   floorPending?: boolean;
+  // The read of the day fails with a 500.
+  scheduleFails?: boolean;
 }
 
 function stubSlotsApi({
@@ -51,6 +53,7 @@ function stubSlotsApi({
     json({ ...emptySlot, id: Number(id), ...(body as object), totalSeats: 4 }, 200),
   floorHandler = () => json({}, 500),
   floorPending = false,
+  scheduleFails = false,
 }: MockApiOptions = {}) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (url === '/api/auth/me') {
@@ -60,6 +63,7 @@ function stubSlotsApi({
       return Promise.resolve(json({}, 401));
     }
     if (url.startsWith('/api/slots/schedule')) {
+      if (scheduleFails) return Promise.resolve(json({ message: 'Boom' }, 500));
       const parsedUrl = new URL(url, 'http://localhost');
       const date = parsedUrl.searchParams.get('date') ?? '2026-11-04';
       const daySlots = schedule[date] ?? [];
@@ -136,6 +140,16 @@ describe('SlotsPage', () => {
     expect(screen.getByText('Time slots and tables')).toBeInTheDocument();
   });
 
+  it('says that the slots of the day could not be loaded', async () => {
+    stubSlotsApi({ scheduleFails: true });
+    renderSlotsPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The slots of this day could not be loaded. Please try again.',
+    );
+    expect(screen.queryByText(/Saving failed/)).not.toBeInTheDocument();
+  });
+
   it('shows an empty schedule notice when no slots exist for the date', async () => {
     stubSlotsApi({ schedule: { '2026-11-04': [] } });
     renderSlotsPage();
@@ -172,19 +186,6 @@ describe('SlotsPage', () => {
       'aria-pressed',
       'true',
     );
-  });
-
-  it('shows an error notice when schedule loading fails', async () => {
-    const fetchMock = vi.fn((url: string) => {
-      if (url === '/api/auth/me') return Promise.resolve(json(employeeUser));
-      if (url.startsWith('/api/slots/schedule')) return Promise.resolve(json({}, 500));
-      return Promise.resolve(json({}, 404));
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    renderSlotsPage();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Saving failed. Please try again.');
   });
 
   it('allows changing the day to view another date schedule', async () => {
