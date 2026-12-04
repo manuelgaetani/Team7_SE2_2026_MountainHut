@@ -195,6 +195,20 @@ describe('session renewal', () => {
     expect(sent(fetchMock, 'GET /api/menus')).toHaveLength(2);
   });
 
+  it('throws the first 401 when the renewal cannot even be sent', async () => {
+    const fetchMock = vi.fn((url: string, init?: RequestInit) =>
+      key(url, init) === 'POST /api/auth/refresh'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve(unauthorized()),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiGet('/menus')).rejects.toMatchObject({
+      status: 401,
+      message: 'Not authenticated',
+    });
+  });
+
   it('never renews the session for the authentication routes themselves', async () => {
     const fetchMock = routes({ 'POST /api/auth/refresh': [unauthorized] });
 

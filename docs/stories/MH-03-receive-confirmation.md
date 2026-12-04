@@ -151,6 +151,7 @@ The booking flow on `/book` communicates the confirmation lifecycle:
 1. **Confirmation modal (`BookingSentDialog`):** When the booking request completes, an accessible dialog modal is displayed:
    - Header: _"Booking request sent"_.
    - Badge: _"Awaiting confirmation"_.
+   - Where to manage it: _"To change or cancel it later, open the profile icon and choose My bookings."_. The confirmation and change emails carry the same information: _"To change or cancel your booking, sign in and open the profile icon, then My bookings."_
    - Description: _"We have received your request. The booking is not confirmed yet: wait for the hut's confirmation email to be sure your table is reserved."_
 2. **Requirements note:** In the current release, requirements are accepted through API clients; the web booking form will feature dedicated input for structured requirements and allergy tags with MH-05.
 

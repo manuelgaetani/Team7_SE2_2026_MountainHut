@@ -129,7 +129,7 @@ One slot with its tables.
 
 The page `/staff/slots` allows hut staff (`EMPLOYEE` and `WARDEN`) to view and manage time slots:
 
-- View the schedule of any selected date with active slots, table counts, and seat capacities.
+- View the schedule of any selected date with active slots, table counts, and seat capacities. A day with no slots says _"No time slots on this day yet."_; a day whose slots cannot be read says _"The slots of this day could not be loaded. Please try again."_ (`scheduleErrorMessage`), never the message of a failed save.
 - Form to create a new time slot with start/end times and tables/seats specified inline or copied from an existing slot.
 - Define tables for a slot that has none (`PUT /api/slots/:id/tables`).
 - Access restriction handling: visitors without an active session or users with non-staff roles are notified of the restriction or routed to the unauthorized landing page (`/unauthorized`).
