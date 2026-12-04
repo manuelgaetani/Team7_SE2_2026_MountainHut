@@ -193,11 +193,13 @@ Employee and warden only. Every registered hike with its hiker, the latest depar
 
 ## Web app
 
-| Route          | Page               | Who                                                                         |
-| -------------- | ------------------ | --------------------------------------------------------------------------- |
-| `/hikes/new`   | `RegisterHikePage` | Hikers. NavBar link **Register a hike** (hiker links, after Availability)   |
-| `/hikes`       | `MyHikesPage`      | Hikers, in the personal area: side menu and account menu **My hikes**       |
-| `/staff/hikes` | `StaffHikesPage`   | Employee and warden. NavBar link **Hikes** (staff links, after New booking) |
+| Route        | Page               | Who                                                                       |
+| ------------ | ------------------ | ------------------------------------------------------------------------- |
+| `/hikes/new` | `RegisterHikePage` | Hikers. NavBar link **Register a hike** (hiker links, after Availability) |
+
+**Register the hike** validates the form, moves the focus to the first field to fix, and then asks _"Register this hike?"_ with the destination and the planned departure (`ConfirmDialog`, **Keep editing** / **Register the hike**). Nothing is sent before the answer, so `Enter` in a field opens the question instead of registering the hike. While the request travels the question says _"Registering…"_ and cannot be answered again.
+| `/hikes` | `MyHikesPage` | Hikers, in the personal area: side menu and account menu **My hikes** |
+| `/staff/hikes` | `StaffHikesPage` | Employee and warden. NavBar link **Hikes** (staff links, after New booking) |
 
 Access (`guides/08-ui-conventions.md`, section 7): `Loading…` while the session loads; a visitor reads "Sign in to register a hike." (the link returns to `/hikes/new`); a staff account reads "Staff accounts cannot register a hike." and the predefined hikes are not requested.
 

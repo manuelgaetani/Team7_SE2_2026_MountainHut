@@ -51,6 +51,7 @@ const TEXT = {
   saveFailed: 'The menu could not be saved. Please try again.',
   sessionExpired: 'The session has expired. Please sign in again.',
   preview: 'As hikers see it',
+  previewIcon: 'Preview the menu of 19:00–21:00',
   notOut: 'The menu of this slot is not out yet.',
   seeMenu: 'See the menu of 19:00–21:00',
   deleteMenu: 'Delete menu',
@@ -289,6 +290,46 @@ describe('MenuEditor (MH-10)', () => {
       expect(within(dish).getByLabelText(TEXT.name)).toHaveAttribute('aria-invalid', 'true');
       expect(within(dialog).getByText(TEXT.fixFields)).toHaveAttribute('role', 'alert');
       expect(putCalls(fetchMock)).toHaveLength(0);
+    });
+
+    it('moves the focus to the name of the dish that has none', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      const dialog = await openEditor();
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.save }));
+
+      const dish = dishGroup(dialog);
+      expect(await within(dish).findByText(TEXT.dishName)).toBeInTheDocument();
+      expect(document.activeElement).toBe(within(dish).getByLabelText(TEXT.name));
+    });
+
+    it('moves the focus to the price when only the price is missing', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      const dialog = await openEditor();
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fillDish(dishGroup(dialog), { name: 'Tagliere', translation: 'Cured meats' });
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.save }));
+
+      const dish = dishGroup(dialog);
+      expect(await within(dish).findByText(TEXT.priceAboveZero)).toBeInTheDocument();
+      expect(document.activeElement).toBe(within(dish).getByLabelText(TEXT.price));
+    });
+
+    it('moves the focus to the name of the course before the dishes', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      const dialog = await openEditor();
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fireEvent.change(within(dialog).getByLabelText('Course 1'), { target: { value: '' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.save }));
+
+      expect(await within(dialog).findByText(TEXT.courseName)).toBeInTheDocument();
+      expect(document.activeElement).toBe(within(dialog).getByLabelText('Course 1'));
     });
 
     it.each([
@@ -884,6 +925,29 @@ describe('MenuEditor (MH-10)', () => {
   });
 
   describe('preview as hikers see it (R9)', () => {
+    it('keeps the time as text and opens the preview from the menu icon', async () => {
+      stubMenuApi({ menu: () => savedMenu(polentaText) });
+      renderSlotsPage();
+
+      expect(await screen.findByText('19:00–21:00')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '19:00–21:00' })).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: TEXT.previewIcon }));
+      expect(
+        await screen.findByRole('dialog', { name: '19:00–21:00, Wed 4 Nov' }),
+      ).toBeInTheDocument();
+    });
+
+    it('names the icon apart from the See menu button of a started slot', async () => {
+      vi.setSystemTime(new Date(2026, 10, 4, 19, 0, 0));
+      stubMenuApi({ menu: () => savedMenu(polentaText) });
+      renderSlotsPage();
+
+      expect(await screen.findByRole('button', { name: TEXT.seeMenu })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: TEXT.previewIcon })).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /the menu of 19:00–21:00/ })).toHaveLength(2);
+    });
+
     it('shows the dishes, their marks, the price and the legend', async () => {
       stubMenuApi({
         menu: () =>
@@ -895,7 +959,7 @@ describe('MenuEditor (MH-10)', () => {
       });
       renderSlotsPage();
 
-      fireEvent.click(await screen.findByRole('button', { name: '19:00–21:00' }));
+      fireEvent.click(await screen.findByRole('button', { name: TEXT.previewIcon }));
       const dialog = await screen.findByRole('dialog', { name: '19:00–21:00, Wed 4 Nov' });
 
       expect(within(dialog).getByText(TEXT.preview)).toBeInTheDocument();
@@ -914,7 +978,7 @@ describe('MenuEditor (MH-10)', () => {
       stubMenuApi({ menu: () => savedMenu(freeText) });
       renderSlotsPage();
 
-      fireEvent.click(await screen.findByRole('button', { name: '19:00–21:00' }));
+      fireEvent.click(await screen.findByRole('button', { name: TEXT.previewIcon }));
       const dialog = await screen.findByRole('dialog', { name: '19:00–21:00, Wed 4 Nov' });
 
       expect((await within(dialog).findByText('Today')).tagName).toBe('STRONG');
@@ -927,13 +991,13 @@ describe('MenuEditor (MH-10)', () => {
       stubMenuApi();
       renderSlotsPage();
 
-      fireEvent.click(await screen.findByRole('button', { name: '19:00–21:00' }));
+      fireEvent.click(await screen.findByRole('button', { name: TEXT.previewIcon }));
       let dialog = await screen.findByRole('dialog', { name: '19:00–21:00, Wed 4 Nov' });
       expect(await within(dialog).findByText(TEXT.notOut)).toBeInTheDocument();
       fireEvent.click(within(dialog).getAllByRole('button', { name: TEXT.close })[1]!);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: '19:00–21:00' }));
+      fireEvent.click(screen.getByRole('button', { name: TEXT.previewIcon }));
       dialog = await screen.findByRole('dialog', { name: '19:00–21:00, Wed 4 Nov' });
       fireEvent.keyDown(document, { key: 'Enter' });
       expect(dialog).toBeInTheDocument();

@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import type { SlotDetails } from '../api/slots.ts';
 import { useSlotMenu } from '../api/useMenus.ts';
+import { UtensilsIcon } from './MenuIcons.tsx';
 import { useFloorPlan } from '../api/useSlots.ts';
 import { coursesLabel } from '../lib/menu.ts';
 import { isMenuEditable } from '../lib/slotStart.ts';
@@ -33,15 +34,19 @@ export function SlotSchedule({
         {slots.map((slot) => (
           <li key={slot.id} className="summary schedule__slot">
             <div className="schedule__head">
-              <h3 className="summary__title">
+              <h3 className="summary__title schedule__title">
+                {slot.startTime}–{slot.endTime}
+                {/* MH-10: the way to the menu of the slot as hikers see it, in sight next to its
+                    time. Named apart from the "See the menu of ..." button of a started slot. */}
                 <button
                   type="button"
-                  className="schedule__time"
+                  className="schedule__menu-icon"
                   aria-haspopup="dialog"
+                  aria-label={`Preview the menu of ${slot.startTime}–${slot.endTime}`}
                   title="See the menu as hikers see it"
                   onClick={() => onShowMenu(slot)}
                 >
-                  {slot.startTime}–{slot.endTime}
+                  <UtensilsIcon className="schedule__menu-icon-glyph" />
                 </button>
               </h3>
               <div className="schedule__meta">

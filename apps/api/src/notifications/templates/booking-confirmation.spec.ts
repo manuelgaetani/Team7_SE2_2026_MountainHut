@@ -16,6 +16,20 @@ const booking: BookingConfirmationData = {
 // The HTML version is full of inline styles: the tests look at its content.
 const withoutStyles = (html: string): string => html.replace(/ style="[^"]*"/g, '');
 
+const MANAGE =
+  'To change or cancel your booking, sign in and open the profile icon, then My bookings.';
+
+describe('where to manage the booking', () => {
+  it.each([
+    ['the confirmation', bookingConfirmationEmail],
+    ['the change', bookingChangeEmail],
+  ])('tells the hiker where to change or cancel it in %s email', (_name, build) => {
+    const email = build(booking);
+    expect(email.text).toContain(MANAGE);
+    expect(withoutStyles(email.html)).toContain(MANAGE);
+  });
+});
+
 describe('bookingConfirmationEmail', () => {
   it('puts the booking number and the date in the subject', () => {
     expect(bookingConfirmationEmail(booking).subject).toBe(

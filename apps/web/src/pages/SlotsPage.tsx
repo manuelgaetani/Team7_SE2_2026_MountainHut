@@ -14,7 +14,7 @@ import { SlotSchedule } from '../components/SlotSchedule.tsx';
 import { SlotSheet } from '../components/SlotSheet.tsx';
 import { useMediaQuery } from '../lib/useMediaQuery.ts';
 import { isIsoDate, toIsoDate } from '../lib/dates.ts';
-import { slotErrorMessage } from '../lib/slotTables.ts';
+import { scheduleErrorMessage } from '../lib/slotTables.ts';
 import './BookingPage.css';
 import './SlotsPage.css';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
@@ -84,7 +84,7 @@ function SlotsManager() {
           </button>
         </div>
         {schedule.isPending && <p role="status">Loading the slots of the day…</p>}
-        {schedule.isError && <ErrorNotice message={slotErrorMessage(schedule.error)} />}
+        {schedule.isError && <ErrorNotice message={scheduleErrorMessage(schedule.error)} />}
         {schedule.isSuccess && (
           <SlotSchedule
             slots={schedule.data}

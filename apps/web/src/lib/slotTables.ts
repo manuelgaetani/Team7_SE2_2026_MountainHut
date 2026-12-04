@@ -74,5 +74,14 @@ export function slotErrorMessage(e: unknown): string {
   return apiErrorMessage(e, 'Saving failed. Please try again.', [403, 404, 409, 422]);
 }
 
+// The read of the slots of one day: nothing was being saved, so the message does not say so.
+export function scheduleErrorMessage(e: unknown): string {
+  return apiErrorMessage(
+    e,
+    'The slots of this day could not be loaded. Please try again.',
+    [403, 404, 422],
+  );
+}
+
 export const seatsLabel = (n: number): string => (n === 1 ? '1 seat' : `${n} seats`);
 export const tablesLabel = (n: number): string => (n === 1 ? '1 table' : `${n} tables`);
