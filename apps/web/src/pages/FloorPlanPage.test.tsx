@@ -296,17 +296,17 @@ describe('FloorPlanPage', () => {
     it('shows a group on two tables with the same letter on both', async () => {
       stubApi();
       renderFloorPage();
-      fireEvent.click(await screen.findByRole('button', { name: 'Group B, Ferrari' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Group F, Ferrari' }));
 
       const atTable4 = within(tableCard(4)).getAllByRole('button', {
-        name: 'Group B, table 4, 6 seats',
+        name: 'Group F, table 4, 6 seats',
       });
       const atTable5 = within(tableCard(5)).getAllByRole('button', {
-        name: 'Group B, table 5, 2 seats',
+        name: 'Group F, table 5, 2 seats',
       });
       expect(atTable4).toHaveLength(6);
       expect(atTable5).toHaveLength(2);
-      for (const seat of [...atTable4, ...atTable5]) expect(seat).toHaveTextContent('B');
+      for (const seat of [...atTable4, ...atTable5]) expect(seat).toHaveTextContent('F');
       expect(within(tableCard(5)).getByText('6 seats in total, 4 free')).toBeInTheDocument();
     });
 
@@ -315,11 +315,11 @@ describe('FloorPlanPage', () => {
       renderFloorPage();
       await screen.findByLabelText('Groups of the slot');
 
-      const ferrari = screen.getByRole('button', { name: 'Group B, Ferrari' });
+      const ferrari = screen.getByRole('button', { name: 'Group F, Ferrari' });
       expect(ferrari).toHaveTextContent('Ferrari · 8 people');
       expect(ferrari).toHaveTextContent('T4 · 6 + T5 · 2');
       expect(ferrari).toHaveTextContent('on 2 tables');
-      expect(screen.getByRole('button', { name: 'Group A, Rossi' })).toHaveTextContent(
+      expect(screen.getByRole('button', { name: 'Group R, Rossi' })).toHaveTextContent(
         'Rossi · 4 people',
       );
       expect(screen.getByText('3 groups · 14 guests')).toBeInTheDocument();
@@ -330,11 +330,11 @@ describe('FloorPlanPage', () => {
       renderFloorPage();
       await screen.findByLabelText('Groups of the slot');
 
-      expect(screen.getByRole('button', { name: 'Group C, Bianchi' })).toHaveTextContent('pending');
-      expect(screen.getByRole('button', { name: 'Group A, Rossi' })).not.toHaveTextContent(
+      expect(screen.getByRole('button', { name: 'Group B, Bianchi' })).toHaveTextContent('pending');
+      expect(screen.getByRole('button', { name: 'Group R, Rossi' })).not.toHaveTextContent(
         'pending',
       );
-      expect(within(tableCard(2)).getAllByRole('button', { name: /^Group C/ })).toHaveLength(2);
+      expect(within(tableCard(2)).getAllByRole('button', { name: /^Group B/ })).toHaveLength(2);
     });
   });
 
@@ -362,7 +362,7 @@ describe('FloorPlanPage', () => {
       stubApi();
       renderFloorPage();
       fireEvent.click(await screen.findByRole('button', { name: TEXT.showAll }));
-      fireEvent.click(screen.getByRole('button', { name: 'Group A, Rossi' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Group R, Rossi' }));
 
       expect(screen.getByRole('button', { name: TEXT.showAll })).toHaveAttribute(
         'aria-pressed',
@@ -378,7 +378,7 @@ describe('FloorPlanPage', () => {
       renderFloorPage();
       await screen.findByLabelText('Groups of the slot');
 
-      const row = screen.getByRole('button', { name: 'Group B, Ferrari' });
+      const row = screen.getByRole('button', { name: 'Group F, Ferrari' });
       expect(row).toHaveAttribute('aria-pressed', 'false');
       expect(screen.queryByText(TEXT.assignment)).not.toBeInTheDocument();
 
@@ -389,7 +389,7 @@ describe('FloorPlanPage', () => {
       expect(tableCard(5)).toHaveClass('floor-table--selected');
       expect(tableCard(1)).not.toHaveClass('floor-table--selected');
       expect(tableCard(2)).not.toHaveClass('floor-table--selected');
-      for (const seat of screen.getAllByRole('button', { name: /^Group B, table/ })) {
+      for (const seat of screen.getAllByRole('button', { name: /^Group F, table/ })) {
         expect(seat).toHaveAttribute('aria-pressed', 'true');
       }
       expect(screen.getByText(TEXT.assignment)).toBeInTheDocument();
@@ -402,9 +402,9 @@ describe('FloorPlanPage', () => {
       renderFloorPage();
       await screen.findByLabelText('Tables of the slot');
 
-      fireEvent.click(screen.getAllByRole('button', { name: 'Group A, table 1, 4 seats' })[0]!);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Group R, table 1, 4 seats' })[0]!);
 
-      expect(screen.getByRole('button', { name: 'Group A, Rossi' })).toHaveAttribute(
+      expect(screen.getByRole('button', { name: 'Group R, Rossi' })).toHaveAttribute(
         'aria-pressed',
         'true',
       );
@@ -417,7 +417,7 @@ describe('FloorPlanPage', () => {
       renderFloorPage();
       await screen.findByLabelText('Groups of the slot');
 
-      const row = screen.getByRole('button', { name: 'Group B, Ferrari' });
+      const row = screen.getByRole('button', { name: 'Group F, Ferrari' });
       fireEvent.click(row);
       fireEvent.click(row);
 
@@ -425,17 +425,38 @@ describe('FloorPlanPage', () => {
       expect(tableCard(4)).not.toHaveClass('floor-table--selected');
     });
 
-    it('moves the selection to another group', async () => {
+    it('keeps the groups already selected when another one is selected', async () => {
       stubApi();
       renderFloorPage();
       await screen.findByLabelText('Groups of the slot');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Group B, Ferrari' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Group A, Rossi' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Group F, Ferrari' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Group R, Rossi' }));
 
-      expect(screen.getByRole('button', { name: 'Group B, Ferrari' })).toHaveAttribute(
+      for (const name of ['Group F, Ferrari', 'Group R, Rossi']) {
+        expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+      }
+      expect(screen.getByRole('button', { name: 'Group B, Bianchi' })).toHaveAttribute(
         'aria-pressed',
         'false',
+      );
+      for (const n of [1, 4, 5]) expect(tableCard(n)).toHaveClass('floor-table--selected');
+      expect(tableCard(2)).not.toHaveClass('floor-table--selected');
+      expect(document.querySelectorAll('.floor-seat--taken')).toHaveLength(12);
+    });
+
+    it('takes one group out of the selection and keeps the others', async () => {
+      stubApi();
+      renderFloorPage();
+      await screen.findByLabelText('Groups of the slot');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Group F, Ferrari' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Group R, Rossi' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Group F, Ferrari' }));
+
+      expect(screen.getByRole('button', { name: 'Group R, Rossi' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
       );
       expect(tableCard(1)).toHaveClass('floor-table--selected');
       expect(tableCard(4)).not.toHaveClass('floor-table--selected');

@@ -64,17 +64,22 @@ function SlotsManager() {
   return (
     <div className="layout layout--staff">
       <div className="layout__form">
-        <DateField
-          id="schedule-date"
-          label="Day"
-          value={date}
-          onChange={(iso) => {
-            setDate(iso);
-            setDefining(null);
-          }}
-        />
-        <div className="schedule-toolbar">
-          <button type="button" className="pill pill--outline" onClick={() => setRepeating(true)}>
+        {/* The day, and the weekly copy that starts from it, on one row. */}
+        <div className="schedule-day">
+          <DateField
+            id="schedule-date"
+            label="Day"
+            value={date}
+            onChange={(iso) => {
+              setDate(iso);
+              setDefining(null);
+            }}
+          />
+          <button
+            type="button"
+            className="pill pill--outline schedule-day__repeat"
+            onClick={() => setRepeating(true)}
+          >
             Repeat weekly schedule
           </button>
         </div>

@@ -3,6 +3,7 @@ import type { FloorGroup, FloorTable } from '@mountain-hut/shared';
 import { ApiError } from '../api/client.ts';
 import {
   floorErrorMessage,
+  groupMarks,
   groupTablesLabel,
   onTablesLabel,
   peopleLabel,
@@ -83,5 +84,36 @@ describe('floorErrorMessage', () => {
     expect(floorErrorMessage(new Error('network'))).toBe(
       'The floor plan could not be loaded. Please try again.',
     );
+  });
+});
+
+describe('groupMarks', () => {
+  const booked = (label: string, fullName: string): FloorGroup => ({
+    label,
+    bookingId: label.charCodeAt(0),
+    fullName,
+    partySize: 2,
+    status: 'CONFIRMED',
+    startTime: '12:00',
+    endTime: '13:00',
+    tables: [{ tableNumber: 1, seats: 2 }],
+  });
+
+  it('gives each group the initial of who booked, in capitals', () => {
+    expect(groupMarks([booked('A', 'fab'), booked('B', 'Ale')])).toEqual({ A: 'F', B: 'A' });
+  });
+
+  it('numbers the groups that share an initial, in their order', () => {
+    expect(
+      groupMarks([booked('A', 'Rossi'), booked('B', 'Ferrari'), booked('C', 'Russo')]),
+    ).toEqual({ A: 'R1', B: 'F', C: 'R2' });
+  });
+
+  it('ignores the spaces before the name, and falls back to the label without a name', () => {
+    expect(groupMarks([booked('A', '  bianchi'), booked('C', ' ')])).toEqual({ A: 'B', C: 'C' });
+  });
+
+  it('gives nothing when nobody has booked', () => {
+    expect(groupMarks([])).toEqual({});
   });
 });
