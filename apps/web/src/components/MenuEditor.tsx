@@ -94,6 +94,23 @@ const menuName = (m: PastMenu): string =>
 const toggle = (marks: MenuMark[], mark: MenuMark): MenuMark[] =>
   marks.includes(mark) ? marks.filter((m) => m !== mark) : [...marks, mark];
 
+// The id of the first field with a message, in the order the editor shows them: the course name
+// first, then each dish from its name to its description. Without a field to fix it is null.
+function firstFieldToFix(
+  courses: CourseDraft[],
+  errors: Partial<Record<string, string>>,
+): string | null {
+  for (const [c, course] of courses.entries()) {
+    if (errors[courseKey(c)]) return `menu-course-${course.key}`;
+    for (const [d, dish] of course.dishes.entries()) {
+      for (const field of ['name', 'translation', 'price', 'description'] as const) {
+        if (errors[dishKey(c, d, field)]) return `menu-dish-${dish.key}-${field}`;
+      }
+    }
+  }
+  return null;
+}
+
 interface MenuEditorProps {
   slot: SlotDetails;
   // Called with a short confirmation once the menu is saved or deleted.
@@ -183,6 +200,15 @@ function MenuForm({ slot, saved, onDone, onClose }: MenuEditorProps & { saved: S
     const ids = undoToasts.current;
     return () => ids.forEach((id) => toast.dismiss(id));
   }, [toast]);
+
+  // The field to focus once the messages are on screen: it also scrolls it into view, which
+  // matters in a dialog that scrolls.
+  const focusAfterRender = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusAfterRender.current === null) return;
+    document.getElementById(focusAfterRender.current)?.focus();
+    focusAfterRender.current = null;
+  });
 
   // Puts back what was removed, at the same place, on the latest version of the menu.
   function showUndo(message: string, restore: (latest: CourseDraft[]) => CourseDraft[]) {
@@ -304,7 +330,11 @@ function MenuForm({ slot, saved, onDone, onClose }: MenuEditorProps & { saved: S
       }
     }
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      // The focus goes to the first field to fix; a menu too long for the API has no field.
+      focusAfterRender.current = firstFieldToFix(courses, found);
+      return;
+    }
     save.mutate(
       { slotId: slot.id, courses: menu },
       {

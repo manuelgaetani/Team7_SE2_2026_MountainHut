@@ -203,6 +203,21 @@ test.describe('MH-10 UI: Define menus', () => {
     expect(await savedText(page.request, slotId)).toBeNull();
   });
 
+  test('focuses the first mandatory field that is empty when the menu is saved', async ({
+    page,
+    employeeUser,
+  }) => {
+    const slotId = newSlot();
+
+    await signIn(page, employeeUser);
+    const dialog = await openEditor(page, await openSlotCard(page, slotId), 'Define');
+    await dialog.getByRole('button', { name: 'Add a dish to Antipasti' }).click();
+    await dialog.getByRole('button', { name: 'Save menu' }).click();
+
+    await expect(dialog.getByText('Enter the name of the dish.')).toBeVisible();
+    await expect(dialog.getByLabel('Name (Italian)')).toBeFocused();
+  });
+
   test('reuses a previous menu and changes it for this slot only', async ({
     page,
     employeeUser,

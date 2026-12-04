@@ -291,6 +291,46 @@ describe('MenuEditor (MH-10)', () => {
       expect(putCalls(fetchMock)).toHaveLength(0);
     });
 
+    it('moves the focus to the name of the dish that has none', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      const dialog = await openEditor();
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.save }));
+
+      const dish = dishGroup(dialog);
+      expect(await within(dish).findByText(TEXT.dishName)).toBeInTheDocument();
+      expect(document.activeElement).toBe(within(dish).getByLabelText(TEXT.name));
+    });
+
+    it('moves the focus to the price when only the price is missing', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      const dialog = await openEditor();
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fillDish(dishGroup(dialog), { name: 'Tagliere', translation: 'Cured meats' });
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.save }));
+
+      const dish = dishGroup(dialog);
+      expect(await within(dish).findByText(TEXT.priceAboveZero)).toBeInTheDocument();
+      expect(document.activeElement).toBe(within(dish).getByLabelText(TEXT.price));
+    });
+
+    it('moves the focus to the name of the course before the dishes', async () => {
+      stubMenuApi();
+      renderSlotsPage();
+
+      const dialog = await openEditor();
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.addDish }));
+      fireEvent.change(within(dialog).getByLabelText('Course 1'), { target: { value: '' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.save }));
+
+      expect(await within(dialog).findByText(TEXT.courseName)).toBeInTheDocument();
+      expect(document.activeElement).toBe(within(dialog).getByLabelText('Course 1'));
+    });
+
     it.each([
       ['0', TEXT.priceAboveZero],
       ['abc', TEXT.priceAboveZero],
