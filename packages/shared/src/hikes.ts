@@ -71,6 +71,10 @@ export interface RegisteredHike {
   // MH-21: when the hiker or the staff confirmed the departure (ISO timestamp). Missing or null
   // while nobody checked in.
   checkedInAt?: string | null;
+  // MH-22: when the hiker marked the hike as safely completed (ISO timestamp), null while the hike
+  // is still open. A hike completed before its departure has been cancelled (cancelled is true).
+  completedAt: string | null;
+  cancelled: boolean;
 }
 
 // Who registered a hike, as the staff need it to reach them or their contact person.

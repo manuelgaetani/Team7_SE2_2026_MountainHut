@@ -14,6 +14,8 @@ const hike: RegisteredHike = {
   returnTime: '17:00',
   predefinedHikeId: null,
   checkedInAt: '2026-11-26T09:00:00.000Z',
+  completedAt: null,
+  cancelled: false,
 };
 
 // MH-21 (R3): the check-in of a hike, by the hiker or the staff.

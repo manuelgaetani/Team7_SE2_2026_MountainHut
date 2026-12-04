@@ -16,6 +16,8 @@ const hike: RegisteredHike = {
   returnTime: '17:00',
   predefinedHikeId: null,
   checkedInAt: '2026-11-26T09:00:00.000Z',
+  completedAt: null,
+  cancelled: false,
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 

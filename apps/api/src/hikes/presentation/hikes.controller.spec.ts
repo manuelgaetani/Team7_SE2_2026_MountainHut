@@ -10,6 +10,7 @@ import { RolesGuard } from '../../auth/presentation/roles.guard.js';
 import { DomainExceptionFilter } from '../../presentation/domain-exception.filter.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import { CheckInHike } from '../application/check-in-hike.js';
+import { CompleteHike } from '../application/complete-hike.js';
 import { ListMyHikes } from '../application/list-my-hikes.js';
 import { ListPredefinedHikes } from '../application/list-predefined-hikes.js';
 import { RegisterHike } from '../application/register-hike.js';
@@ -17,6 +18,8 @@ import { HikesController } from './hikes.controller.js';
 
 // MH-20 black box: POST /hikes, GET /hikes/predefined and GET /hikes/mine are for hikers only
 // (R1, R7, R10). The hiker comes from the session, never from the body.
+// MH-22 black box: POST /hikes/:id/complete is for hikers only (R1), maps the errors of the use
+// case (R2, R5) and answers 200 with the closed hike (R3, R4).
 // MH-21 black box: POST /hikes/:id/check-in is open to the hiker and to the staff.
 
 const body = {
@@ -40,6 +43,8 @@ const registered: RegisteredHike = {
   returnDate: '2035-06-01',
   returnTime: '17:00',
   predefinedHikeId: 2,
+  completedAt: null,
+  cancelled: false,
 };
 
 const predefined: PredefinedHike[] = [
@@ -58,6 +63,7 @@ describe('HikesController', () => {
   const listPredefined = { execute: vi.fn() };
   const listMine = { execute: vi.fn() };
   const checkIn = { execute: vi.fn() };
+  const completeHike = { execute: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -69,6 +75,7 @@ describe('HikesController', () => {
         { provide: ListPredefinedHikes, useValue: listPredefined },
         { provide: ListMyHikes, useValue: listMine },
         { provide: CheckInHike, useValue: checkIn },
+        { provide: CompleteHike, useValue: completeHike },
       ],
     })
       .overrideGuard(AuthGuard)
@@ -316,6 +323,79 @@ describe('HikesController', () => {
     it('refuses GET on the check-in route', async () => {
       await server().get('/hikes/1/check-in').expect(404);
       expect(checkIn.execute).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('POST /hikes/:id/complete', () => {
+    const completed = { ...registered, completedAt: '2035-06-01T15:20:00.000Z', cancelled: false };
+    const complete = (id: string) => server().post(`/hikes/${id}/complete`);
+
+    it('marks the hike of the logged-in hiker as completed (200)', async () => {
+      completeHike.execute.mockResolvedValue(completed);
+      const res = await complete('1');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual(completed);
+      expect(completeHike.execute).toHaveBeenCalledWith(5, 1, expect.any(Date));
+    });
+
+    it('returns a cancelled hike as it is (200)', async () => {
+      const cancelled = { ...completed, cancelled: true };
+      completeHike.execute.mockResolvedValue(cancelled);
+      const res = await complete('1');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual(cancelled);
+    });
+
+    it('passes the current time to the use case', async () => {
+      completeHike.execute.mockResolvedValue(completed);
+      const before = Date.now();
+      await complete('1');
+      const now = (completeHike.execute.mock.calls[0] as [number, number, Date])[2];
+      expect(now.getTime()).toBeGreaterThanOrEqual(before);
+      expect(now.getTime()).toBeLessThanOrEqual(Date.now());
+    });
+
+    it('ignores a body: the hiker is the one of the session', async () => {
+      completeHike.execute.mockResolvedValue(completed);
+      await complete('1').send({ hikerId: 99, cancelled: false }).expect(200);
+      expect(completeHike.execute).toHaveBeenCalledWith(5, 1, expect.any(Date));
+    });
+
+    it.each(['EMPLOYEE', 'WARDEN'] as const)(
+      'refuses the %s (403) without completing',
+      async (staff) => {
+        role = staff;
+        await complete('1').expect(403);
+        expect(completeHike.execute).not.toHaveBeenCalled();
+      },
+    );
+
+    // An integer outside the range of the ids is the use case's: the hike is not found (404).
+    it.each([
+      ['0', 0],
+      ['-1', -1],
+      ['3000000000', 3_000_000_000],
+    ])('passes the integer id %s to the use case', async (id, parsed) => {
+      completeHike.execute.mockRejectedValue(new DomainError('NOT_FOUND', 'Hike not found'));
+      await complete(id).expect(404);
+      expect(completeHike.execute).toHaveBeenCalledWith(5, parsed, expect.any(Date));
+    });
+
+    it.each(['abc', '1.5'])('refuses the id %s (400) without completing', async (id) => {
+      await complete(id).expect(400);
+      expect(completeHike.execute).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['FORBIDDEN', 403, 'A hiker profile is required to complete a hike'],
+      ['NOT_FOUND', 404, 'Hike not found'],
+      ['CONFLICT', 409, 'This hike is already marked as completed'],
+      ['CONFLICT', 409, 'This hike is already cancelled'],
+    ] as const)('maps a %s of the use case to %i', async (code, status, message) => {
+      completeHike.execute.mockRejectedValue(new DomainError(code, message));
+      const res = await complete('1');
+      expect(res.status).toBe(status);
+      expect(res.body.message).toBe(message);
     });
   });
 });

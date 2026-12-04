@@ -28,6 +28,8 @@ const hike = (patch: Partial<RegisteredHike> = {}): RegisteredHike => ({
   returnTime: '17:00',
   predefinedHikeId: null,
   checkedInAt: null,
+  completedAt: null,
+  cancelled: false,
   ...patch,
 });
 // 10:00 local time: 7 hours before the expected return.

@@ -24,6 +24,8 @@ const hikes: StaffHike[] = [
     returnDate: '2026-11-27',
     returnTime: '17:00',
     predefinedHikeId: null,
+    completedAt: null,
+    cancelled: false,
     hiker: {
       id: 7,
       fullName: 'Anna Bianchi',

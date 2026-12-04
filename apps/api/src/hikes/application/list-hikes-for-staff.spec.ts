@@ -20,6 +20,8 @@ const hike = (patch: Partial<HikeWithHiker> = {}): HikeWithHiker => ({
   passagePoints: [],
   departureAt: '2026-11-27T08:00',
   returnAt: '2026-11-27T17:00',
+  completedAt: null,
+  cancelled: false,
   hiker: anna,
   ...patch,
 });
@@ -57,6 +59,8 @@ describe('ListHikesForStaff', () => {
       returnTime: '17:00',
       predefinedHikeId: null,
       checkedInAt: null,
+      completedAt: null,
+      cancelled: false,
       hiker: anna,
     });
     expect(hikes[0].hiker.email).toBeNull();

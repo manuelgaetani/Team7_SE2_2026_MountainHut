@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RegisteredHike } from '@mountain-hut/shared';
-import { HIKE_STATE_LABEL, hikeState, nowMoment, returnCountdown } from './hikeState.ts';
+import { HIKE_STATE_LABEL, hikeState, isPast, nowMoment, returnCountdown } from './hikeState.ts';
 
 // MH-20: a hike leaving on Friday 27 November 2026 at 08:00 and back at 17:00, hut local time.
 const hike = (patch: Partial<RegisteredHike> = {}): RegisteredHike => ({
@@ -13,6 +13,8 @@ const hike = (patch: Partial<RegisteredHike> = {}): RegisteredHike => ({
   returnDate: '2026-11-27',
   returnTime: '17:00',
   predefinedHikeId: null,
+  completedAt: null,
+  cancelled: false,
   ...patch,
 });
 
@@ -162,6 +164,42 @@ describe('returnCountdown', () => {
   });
 });
 
+// MH-22: the hiker closed the hike. The time no longer matters.
+describe('hikeState of a closed hike', () => {
+  const completed = hike({ completedAt: '2026-11-27T13:20:00.000Z' });
+  const cancelled = hike({ completedAt: '2026-11-26T18:00:00.000Z', cancelled: true });
+
+  it('is Completed while the hike would still be under way', () => {
+    expect(hikeState(completed, '2026-11-27T14:30')).toBe('COMPLETED');
+  });
+
+  it('stays Completed after the expected return, instead of Past', () => {
+    expect(hikeState(completed, '2026-11-27T17:00')).toBe('COMPLETED');
+    expect(hikeState(completed, '2026-12-01T09:00')).toBe('COMPLETED');
+  });
+
+  it('is Cancelled before, during and after the dates of a hike closed before its departure', () => {
+    expect(hikeState(cancelled, '2026-11-27T07:59')).toBe('CANCELLED');
+    expect(hikeState(cancelled, '2026-11-27T08:00')).toBe('CANCELLED');
+    expect(hikeState(cancelled, '2026-11-27T17:00')).toBe('CANCELLED');
+  });
+
+  // MH-21: a started hike without a check-in is No check-in, not Under way.
+  it('keeps a hike open while completedAt is null, whatever cancelled says', () => {
+    expect(hikeState(hike({ cancelled: true }), '2026-11-27T10:00')).toBe('NO_CHECK_IN');
+  });
+});
+
+describe('isPast', () => {
+  it.each(['PAST', 'COMPLETED', 'CANCELLED'] as const)('lists a %s hike as past', (state) => {
+    expect(isPast(state)).toBe(true);
+  });
+
+  it.each(['PLANNED', 'UNDER_WAY'] as const)('keeps a %s hike among the upcoming', (state) => {
+    expect(isPast(state)).toBe(false);
+  });
+});
+
 describe('HIKE_STATE_LABEL', () => {
   it('names every state as the cards show it', () => {
     expect(HIKE_STATE_LABEL).toEqual({
@@ -169,6 +207,8 @@ describe('HIKE_STATE_LABEL', () => {
       UNDER_WAY: 'Under way',
       NO_CHECK_IN: 'No check-in',
       PAST: 'Past',
+      COMPLETED: 'Completed',
+      CANCELLED: 'Cancelled',
     });
   });
 });

@@ -77,6 +77,8 @@ const registered = (patch: Partial<RegisteredHike> = {}): RegisteredHike => ({
   returnDate: '2026-11-27',
   returnTime: '17:00',
   predefinedHikeId: vettore.id,
+  completedAt: null,
+  cancelled: false,
   ...patch,
 });
 

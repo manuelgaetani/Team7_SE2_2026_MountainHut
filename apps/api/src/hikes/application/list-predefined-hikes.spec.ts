@@ -49,6 +49,8 @@ describe('toRegisteredHike', () => {
         passagePoints: ['Forca di Presta'],
         departureAt: '2026-12-31T23:30',
         returnAt: '2027-01-01T00:15',
+        completedAt: null,
+        cancelled: false,
       }),
     ).toEqual({
       id: 1,
@@ -61,7 +63,29 @@ describe('toRegisteredHike', () => {
       returnTime: '00:15',
       predefinedHikeId: 2,
       checkedInAt: null,
+      completedAt: null,
+      cancelled: false,
     });
+  });
+
+  // MH-22: the completion is an instant, passed through as it is.
+  it('keeps when the hike was completed and whether it was cancelled', () => {
+    const hike = {
+      id: 1,
+      hikerId: 7,
+      predefinedHikeId: null,
+      destination: 'Monte Vettore',
+      route: 'From Forca di Presta',
+      passagePoints: [],
+      departureAt: '2026-12-31T08:00',
+      returnAt: '2026-12-31T17:00',
+    };
+    expect(
+      toRegisteredHike({ ...hike, completedAt: '2026-12-31T15:20:00.000Z', cancelled: false }),
+    ).toMatchObject({ completedAt: '2026-12-31T15:20:00.000Z', cancelled: false });
+    expect(
+      toRegisteredHike({ ...hike, completedAt: '2026-12-30T18:00:00.000Z', cancelled: true }),
+    ).toMatchObject({ completedAt: '2026-12-30T18:00:00.000Z', cancelled: true });
   });
 
   // MH-21: the check-in instant goes out as an ISO timestamp, null while nobody checked in.
@@ -74,6 +98,8 @@ describe('toRegisteredHike', () => {
     passagePoints: [],
     departureAt: '2026-11-28T08:00',
     returnAt: '2026-11-28T17:30',
+    completedAt: null,
+    cancelled: false,
   };
 
   it('returns the check-in time as an ISO timestamp', () => {

@@ -74,8 +74,9 @@ describe('Hikes with PostgreSQL (integration) - MH-20', () => {
         returnDate: '2031-07-02',
         returnTime: '17:00',
         predefinedHikeId: null,
-        // MH-21: a new hike has no check-in yet.
         checkedInAt: null,
+        completedAt: null,
+        cancelled: false,
       });
       const row = await prisma.hike.findUniqueOrThrow({ where: { id: hike.id } });
       expect(row.hikerId).toBe(hikerId);

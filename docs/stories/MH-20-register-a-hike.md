@@ -32,7 +32,7 @@ From the course issues:
 Team assumptions:
 
 - _Route required, passage points optional._ The clarification calls the passage points "possible", so a hike may have none; destination and route are required.
-- _How the rules above are read._ "Before the beginning of the hike" is checked in the hut's time zone and a departure in the current minute has already come (R5); two hikes that only touch (one returns when the next departs) do not overlap, and the rejected hike is the one being registered (R6).
+- _How the rules above are read._ "Before the beginning of the hike" is checked in the hut's time zone and a departure in the current minute has already come (R5); two hikes that only touch (one returns when the next departs) do not overlap, and the rejected hike is the one being registered (R6). Since MH-22, a completed or cancelled hike no longer counts as an overlap.
 - _Predefined hikes fill the form._ Choosing one copies destination, route and passage points into the form; the hiker can change them, and the registered values are the ones sent. The hike keeps a link to the predefined hike it started from.
 - _No cancel here._ Following #53, cancelling or finishing a hike belongs to MH-22.
 
@@ -349,7 +349,7 @@ The E2E suites of the hikes were run against the Docker stack on 2026-12-02: `e2
 - **Report to the staff:** the decision of [#51](https://github.com/SE2-Polito/AY26-27-Mountain-Hut/issues/51) that the return must be after the departure is not in the Clarifications of MH-20.
 - **Report to the staff:** the decision of [#53](https://github.com/SE2-Polito/AY26-27-Mountain-Hut/issues/53) (a hike starts at its departure time; not leaving is handled by MH-22) is not in the Clarifications of MH-21, which still says "No approved clarifications yet".
 - **Predefined hikes only from the seed.** An installation without demo data has an empty list; the staff cannot manage the list yet. To decide whether to load the list in a migration or add a staff page.
-- **MH-22.** When a hike can be declared finished, decide whether a finished hike still blocks an overlapping registration (today every hike does).
+- **MH-22.** Decided: a completed or cancelled hike no longer blocks an overlapping registration (see [MH-22](MH-22-confirm-safe-arrival.md)).
 - **Tests.** Every level is written and run: unit specs beside the code, PostgreSQL integration in `apps/api/test/hikes.int-spec.ts`, Playwright in `e2e/tests/api/hikes.spec.ts` and `e2e/tests/web/hikes.spec.ts`.
 - **MH-21.** The staff page is read-only; overdue alerts and the monitoring of MH-21/MH-24 will build on it.
 - **Time zone on the web.** The page checks the departure with the browser clock; a hiker in another time zone may pass it and get the hut's `422`, shown above the button.

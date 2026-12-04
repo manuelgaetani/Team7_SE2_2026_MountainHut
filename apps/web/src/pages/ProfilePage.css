@@ -14,6 +14,7 @@
 .avatar--hero {
   width: 64px;
   height: 64px;
+  border: 2px solid #fff;
   background: #e9ddc4;
   color: var(--green-dark);
   font-size: 1.6rem;

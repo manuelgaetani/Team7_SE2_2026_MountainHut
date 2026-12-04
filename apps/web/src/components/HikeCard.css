@@ -62,6 +62,16 @@
   cursor: progress;
 }
 
+/* MH-22: closed by the hiker. Completed in full green; cancelled like a cancelled booking. */
+.hike-badge--completed {
+  background: var(--green-dark);
+  color: #fff;
+}
+.hike-badge--cancelled {
+  background: #f4dcd9;
+  color: var(--error);
+}
+
 /* The hiker and their contacts, for the staff. */
 .hike-card__hiker {
   display: grid;

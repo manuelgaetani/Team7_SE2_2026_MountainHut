@@ -28,6 +28,8 @@ const stored = (patch: Partial<Hike> = {}): Hike => ({
   departureAt: '2026-11-28T08:00',
   returnAt: '2026-11-28T17:30',
   checkedInAt: null,
+  completedAt: null,
+  cancelled: false,
   ...patch,
 });
 
@@ -107,6 +109,8 @@ describe('CheckInHike', () => {
         returnTime: '17:30',
         predefinedHikeId: null,
         checkedInAt: '2026-11-28T09:00:00.000Z',
+        completedAt: null,
+        cancelled: false,
       });
       expect(repo.markCheckedIn).toHaveBeenCalledWith(12, NOW);
     });

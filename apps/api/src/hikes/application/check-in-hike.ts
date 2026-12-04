@@ -18,8 +18,8 @@ export class CheckInHike {
   ) {}
 
   // 404 for an unknown hike; 403 if a hiker checks in a hike that is not theirs; 409 before the
-  // departure or from the expected return on. A hike already checked in is returned unchanged,
-  // with the time of the first check-in.
+  // departure, from the expected return on, or once the hike is completed or cancelled (MH-22). A
+  // hike already checked in is returned unchanged, with the time of the first check-in.
   async execute(userId: number, role: Role, hikeId: number, now: Date): Promise<RegisteredHike> {
     const hike = await this.uow.run(async () => {
       const found = await this.repo.findById(hikeId);
@@ -33,6 +33,8 @@ export class CheckInHike {
       }
 
       if (found.checkedInAt) return found;
+      // MH-22: a completed or cancelled hike is closed, the hut follows it no more.
+      if (found.completedAt) throw new DomainError('CONFLICT', 'This hike is already closed');
 
       const decision = decideHikeCheckIn(
         found.departureAt,
