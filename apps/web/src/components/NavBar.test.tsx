@@ -69,7 +69,13 @@ describe('NavBar', () => {
     stubApi();
     renderAt('/');
     await screen.findByRole('link', { name: 'Sign in' });
-    expect(navLinks()).toEqual(['Mountain Hut', 'Availability', 'Sign in', 'Register']);
+    expect(navLinks()).toEqual([
+      'Mountain Hut',
+      'Availability',
+      'Meal times & menu',
+      'Sign in',
+      'Register',
+    ]);
   });
 
   it('keeps availability visible on the auth pages, without the auth links', async () => {
@@ -89,7 +95,13 @@ describe('NavBar', () => {
     renderAt('/');
     await accountButton();
     // My bookings and Change password moved to the account menu and the profile page.
-    expect(navLinks()).toEqual(['Mountain Hut', 'Book a table', 'Availability', 'Register a hike']);
+    expect(navLinks()).toEqual([
+      'Mountain Hut',
+      'Book a table',
+      'Availability',
+      'Meal times & menu',
+      'Register a hike',
+    ]);
     const nav = within(screen.getByRole('navigation'));
     expect(nav.getByRole('link', { name: 'Book a table' })).toHaveAttribute('href', '/book');
     expect(nav.queryByRole('link', { name: 'Change password' })).not.toBeInTheDocument();

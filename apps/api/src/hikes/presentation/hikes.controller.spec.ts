@@ -318,6 +318,4 @@ describe('HikesController', () => {
       expect(checkIn.execute).not.toHaveBeenCalled();
     });
   });
-
-  // TODO(MH-20-e2e): add Playwright E2E tests of the registration
 });

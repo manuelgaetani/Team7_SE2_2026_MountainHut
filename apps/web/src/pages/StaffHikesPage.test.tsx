@@ -173,6 +173,53 @@ describe('StaffHikesPage (MH-20)', () => {
     expect(screen.getByText(TEXT.noMatch)).toBeInTheDocument();
   });
 
+  it('searches by route', async () => {
+    // Same hiker, same destination words: only the route tells these two hikes apart.
+    const chiaretto = hike({
+      id: 5,
+      destination: 'Cima Vallelunga',
+      route: 'Along the Chiaretto lake',
+      departureDate: '2026-11-29',
+      returnDate: '2026-11-29',
+      passagePoints: [],
+    });
+    asStaff(() => json([chiaretto, soon]));
+    renderAt('/staff/hikes');
+    // Both hikes are planned, so the default Under way tab is empty until Planned is opened.
+    await screen.findByText(TEXT.noneOut);
+    fireEvent.click(tab(TEXT.planned));
+    await screen.findByRole('article', { name: 'Cima Vallelunga' });
+    expect(titles()).toEqual(['Lago di Pilato', 'Cima Vallelunga']);
+
+    fireEvent.change(screen.getByLabelText(TEXT.search), { target: { value: 'chiaretto' } });
+    expect(titles()).toEqual(['Cima Vallelunga']);
+  });
+
+  it('asks for the hikes again one minute later', async () => {
+    // Every timer is faked here, so the refresh interval of the page can be moved on by hand;
+    // promises are flushed by advanceTimersByTimeAsync instead of by the usual findBy* waits.
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
+    vi.setSystemTime(new Date(2026, 10, 26, 10, 0));
+    let answers = 0;
+    asStaff(() => json(++answers === 1 ? [out] : [out, soon]));
+    renderAt('/staff/hikes');
+
+    // Enough for the session and the first list to arrive, far from the one minute of the refresh.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(answers).toBe(1);
+    expect(titles()).toEqual(['Monte Vettore']);
+    expect(tab(TEXT.planned)).toHaveTextContent('0');
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(answers).toBe(2);
+    expect(tab(TEXT.planned)).toHaveTextContent('1');
+    fireEvent.click(tab(TEXT.planned));
+    expect(titles()).toEqual(['Lago di Pilato']);
+  });
+
   it('says when no hiker is out and no hike is planned', async () => {
     asStaff(() => json([past]));
     renderAt('/staff/hikes');

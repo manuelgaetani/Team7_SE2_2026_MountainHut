@@ -122,11 +122,23 @@ describe('BookingPage', () => {
     expect(await screen.findByText(TEXT.signInPrompt)).toBeInTheDocument();
     const notice = screen.getByText(/to book a table/);
     expect(notice).toHaveTextContent('Sign in to book a table.');
+    // Signing in comes back to the booking page.
     expect(within(notice).getByRole('link', { name: TEXT.signInLink })).toHaveAttribute(
       'href',
-      '/login',
+      '/login?next=%2Fbook',
     );
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+  });
+
+  it('keeps the date, time and party of the address through sign in', async () => {
+    stubApi({ me: () => json({}, 401) });
+    const booking = '/book?date=2026-11-28&time=12%3A00&partySize=2';
+    renderPage(booking);
+    const notice = await screen.findByText(/to book a table/);
+    expect(within(notice).getByRole('link', { name: TEXT.signInLink })).toHaveAttribute(
+      'href',
+      `/login?${new URLSearchParams({ next: booking }).toString()}`,
+    );
   });
 
   it.each(['EMPLOYEE', 'WARDEN'] as const)(
