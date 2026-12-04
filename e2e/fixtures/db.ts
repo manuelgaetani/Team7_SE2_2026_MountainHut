@@ -180,6 +180,11 @@ export function insertHike(
   );
 }
 
+// Deletes a hike, as if it had never been registered (MH-21: a check-in on a hike that is gone).
+export function deleteHike(id: number): void {
+  sql(`DELETE FROM hikes WHERE id = ${Number(id)};`);
+}
+
 // Changes the role of a user in the database so they can act as staff.
 export function setUserRole(email: string, role: 'EMPLOYEE' | 'WARDEN' | 'HIKER'): void {
   const quoted = email.replaceAll("'", "''");

@@ -14,3 +14,9 @@ From now on after a merge on validation branch all the issues should be fixed an
 SonarCloud is started in the CI github workflow from the first sprint at every merge or Pull Request on master branch.
 
 Before accepting any PR all the related Sonar Cloude issue should be resolved by the one that has done the Pull Request.
+
+## Coding Standards
+
+- Add unit and integration tests
+- Code Duplication
+- Test Coverage
