@@ -6,7 +6,7 @@ import {
   type DietaryCode,
 } from '@mountain-hut/shared';
 import { emptyDraft, toRequirement, type RequirementDraft } from '../lib/requirements.ts';
-import { DietaryIcon, OtherNeedIcon } from './DietaryIcons.tsx';
+import { DietaryIcon, isWithoutCode, OtherNeedIcon } from './DietaryIcons.tsx';
 import { useToast } from './Toast.tsx';
 import './RequirementsEditor.css';
 
@@ -104,7 +104,12 @@ export function RequirementsEditor({ value, onChange, errors }: RequirementsEdit
 
             <div className="diet-options">
               {DIETARY_OPTIONS.map((option) => (
-                <label key={option.code} className="diet-option">
+                <label
+                  key={option.code}
+                  className={
+                    isWithoutCode(option.code) ? 'diet-option diet-option--without' : 'diet-option'
+                  }
+                >
                   <input
                     type="checkbox"
                     className="diet-option__input"
