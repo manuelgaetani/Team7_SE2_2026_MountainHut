@@ -84,7 +84,9 @@ export function FloorTables({ tables, selected, showAll, marks, onToggle }: Floo
               <span className="floor-table__taken">{tableTakenLabel(table)}</span>
             </div>
             <div className="floor-table__drawing" style={width as CSSProperties}>
-              <div className="floor-table__side floor-table__side--top">{top.map(renderSeat)}</div>
+              <div className="floor-table__side floor-table__side--top">
+                {top.map((seat, i) => renderSeat(seat, i))}
+              </div>
               <div className="floor-table__top" aria-hidden="true">
                 T{table.tableNumber}
               </div>
