@@ -275,7 +275,7 @@ test.describe('MH-10 UI: Define menus', () => {
 
     await signIn(page, employeeUser);
     const card = await openSlotCard(page, slotId);
-    await card.getByRole('button', { name: TIME, exact: true }).click();
+    await card.getByRole('button', { name: `Preview the menu of ${TIME}` }).click();
 
     const preview = page.getByRole('dialog').filter({ hasText: 'As hikers see it' });
     await expect(preview.getByRole('heading', { name: 'Primi' })).toBeVisible();
@@ -300,7 +300,7 @@ test.describe('MH-10 UI: Define menus', () => {
     await signIn(page, employeeUser);
     const card = await openSlotCard(page, slotId);
     await expect(card).toContainText('Menu · free text');
-    await card.getByRole('button', { name: TIME, exact: true }).click();
+    await card.getByRole('button', { name: `Preview the menu of ${TIME}` }).click();
 
     const preview = page.getByRole('dialog').filter({ hasText: 'As hikers see it' });
     await expect(preview.locator('strong', { hasText: 'polenta' })).toBeVisible();
