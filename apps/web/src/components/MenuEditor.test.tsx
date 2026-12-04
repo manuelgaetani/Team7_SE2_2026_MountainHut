@@ -116,6 +116,8 @@ interface MockOptions {
   put?: (body: { text: string }) => Response | Promise<Response>;
   // DELETE of the slot menu; by default it succeeds with 204.
   del?: () => Response | Promise<Response>;
+  // POST of the session renewal; by default there is no session to renew.
+  refresh?: () => Response;
 }
 
 const noMenu = () => json({ message: MENU_ERRORS.noMenu }, 404);
@@ -125,10 +127,11 @@ function stubMenuApi({
   past = () => json([]),
   put = (body) => savedMenu(body.text),
   del = () => new Response(null, { status: 204 }),
+  refresh = () => json({}, 401),
 }: MockOptions = {}) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (url === '/api/auth/me') return Promise.resolve(json(employeeUser));
-    if (url === '/api/auth/refresh') return Promise.resolve(json({}, 401));
+    if (url === '/api/auth/refresh') return Promise.resolve(refresh());
     if (url.startsWith('/api/slots/schedule')) return Promise.resolve(json([slot]));
     if (url === '/api/menus') return Promise.resolve(past());
     if (url === MENU_URL && init?.method === 'PUT') {
@@ -216,6 +219,23 @@ describe('MenuEditor (MH-10)', () => {
       expect(await within(dialog).findByText(TEXT.loadFailed)).toBeInTheDocument();
       fireEvent.click(within(dialog).getAllByRole('button', { name: TEXT.close })[1]!);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('opens the menu after an expired session is renewed', async () => {
+      // 15 minutes of idle: the first read of the menu answers 401, the renewal succeeds.
+      let asked = 0;
+      stubMenuApi({
+        menu: () => {
+          asked += 1;
+          return asked === 1 ? json({ message: 'Not authenticated' }, 401) : savedMenu(polentaText);
+        },
+        refresh: () => json(employeeUser),
+      });
+      renderSlotsPage();
+
+      const dialog = await openEditor(TEXT.edit);
+      expect(within(dialog).getByLabelText('Course 1')).toHaveValue('Primi');
+      expect(within(dialog).queryByText(TEXT.sessionExpired)).not.toBeInTheDocument();
     });
 
     it('starts a slot without a menu from the four default courses (R1, R2)', async () => {

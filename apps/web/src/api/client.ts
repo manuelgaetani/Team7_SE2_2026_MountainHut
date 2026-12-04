@@ -39,18 +39,21 @@ async function read<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
-// Only one renewal travels at a time, so requests that fail together (the two reads of the menu
-// editor, for example) share it instead of each asking for a new pair of tokens.
-let renewal: Promise<boolean> | null = null;
+// Only one renewal travels at a time, and every caller shares it: the refresh token is single use
+// and rotated, so a second refresh with the same cookie looks like a stolen token to the API,
+// which then closes every session of the user. The read of the current user renews through this
+// same promise (api/useAuth.ts).
+let renewal: Promise<unknown> | null = null;
 
-function renewSession(): Promise<boolean> {
+// The user the API answers with, or null when the session could not be renewed.
+export function renewSession<T>(): Promise<T | null> {
   renewal ??= request('POST', '/auth/refresh')
-    .then((response) => response.ok)
-    .catch(() => false)
+    .then((response) => (response.ok ? read<unknown>(response) : null))
+    .catch(() => null)
     .finally(() => {
       renewal = null;
     });
-  return renewal;
+  return renewal as Promise<T | null>;
 }
 
 // The access token lives 15 minutes (docs/authentication.md): when a protected route answers 401,
@@ -64,7 +67,7 @@ async function send<T>(method: Method, path: string, body?: unknown): Promise<T>
   }
 
   const expired = await toApiError(response, method, path);
-  if (!(await renewSession())) throw expired;
+  if ((await renewSession()) === null) throw expired;
   const replay = await request(method, path, body);
   if (!replay.ok) throw await toApiError(replay, method, path);
   return read<T>(replay);

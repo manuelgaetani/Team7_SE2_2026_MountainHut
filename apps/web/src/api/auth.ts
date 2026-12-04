@@ -12,8 +12,6 @@ export const registerRequest = (input: RegisterInput) => apiPost<AuthUser>('/aut
 
 export const loginRequest = (input: LoginInput) => apiPost<AuthUser>('/auth/login', input);
 
-export const refreshRequest = () => apiPost<AuthUser>('/auth/refresh');
-
 export const logoutRequest = () => apiPost<{ message: string }>('/auth/logout');
 
 export const fetchMe = () => apiGet<AuthUser>('/auth/me');
