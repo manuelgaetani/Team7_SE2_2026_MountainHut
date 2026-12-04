@@ -29,3 +29,26 @@ export function floorErrorMessage(e: unknown): string {
   if (e instanceof ApiError && e.status === 404) return 'Slot not found';
   return apiErrorMessage(e, 'The floor plan could not be loaded. Please try again.', [403]);
 }
+
+// What a group shows on its seats and badge, by label: the initial of the name of who booked
+// ("R" for Rossi). Groups that share an initial get a number too ("R1", "R2"), so the mark
+// still tells them apart without the colour.
+export function groupMarks(groups: FloorGroup[]): Record<string, string> {
+  const initial = (g: FloorGroup) => g.fullName.trim().charAt(0).toUpperCase() || g.label;
+  const total = new Map<string, number>();
+  for (const g of groups) total.set(initial(g), (total.get(initial(g)) ?? 0) + 1);
+
+  const seen = new Map<string, number>();
+  const marks: Record<string, string> = {};
+  for (const g of groups) {
+    const i = initial(g);
+    if (total.get(i) === 1) {
+      marks[g.label] = i;
+    } else {
+      const n = (seen.get(i) ?? 0) + 1;
+      seen.set(i, n);
+      marks[g.label] = `${i}${n}`;
+    }
+  }
+  return marks;
+}

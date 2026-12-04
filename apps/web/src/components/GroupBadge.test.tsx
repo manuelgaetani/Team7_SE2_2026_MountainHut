@@ -16,6 +16,13 @@ describe('GroupBadge', () => {
     expect(screen.getByText('A')).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it('shows the mark it is given, on the colour of the group', () => {
+    render(<GroupBadge label="C" mark="R" />);
+    const { background, color } = groupColor('C');
+    expect(screen.getByText('R')).toHaveStyle({ backgroundColor: background, color });
+    expect(screen.queryByText('C')).not.toBeInTheDocument();
+  });
+
   it('accepts an extra class', () => {
     render(<GroupBadge label="A" className="extra" />);
     expect(screen.getByText('A')).toHaveClass('group-badge', 'extra');

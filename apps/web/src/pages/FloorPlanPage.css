@@ -38,8 +38,13 @@
   color: var(--muted);
   font-size: 12px;
 }
+/* "Tables" and "Groups": larger than the other summary titles, right above their count. */
+.floor-page__title {
+  margin: 0;
+  font-size: 16px;
+}
 .floor-page__meta {
-  margin: -8px 0 14px;
+  margin: 2px 0 14px;
 }
 
 .group-badge {
@@ -90,10 +95,42 @@
   color: var(--muted);
   font-size: 10px;
 }
-.floor-table__seats {
+/* The drawing of a table: seats on the top side, the table, seats on the bottom side.
+   --side is the number of seats in a row; it sets the length of the table. */
+.floor-table__drawing {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+.floor-table__side {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
+  max-width: calc(var(--side) * 32px);
+}
+/* A second row of the top side goes above the first one, away from the table. */
+.floor-table__side--top {
+  flex-wrap: wrap-reverse;
+}
+.floor-table__top {
+  display: grid;
+  place-items: center;
+  width: calc(var(--side) * 32px + 4px);
+  height: 26px;
+  background: var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+/* The rounded edge is the back of the chair, on the side away from the table. */
+.floor-table__side--top .floor-seat {
+  border-radius: 9px 9px 4px 4px;
+}
+.floor-table__side--bottom .floor-seat {
+  border-radius: 4px 4px 9px 9px;
 }
 
 .floor-seat {

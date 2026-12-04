@@ -6,7 +6,7 @@ import { useFloorPlan } from '../api/useSlots.ts';
 import { FloorGroups } from '../components/FloorGroups.tsx';
 import { FloorHeader } from '../components/FloorHeader.tsx';
 import { FloorTables } from '../components/FloorTables.tsx';
-import { floorErrorMessage, seatsTakenLabel } from '../lib/floorLabels.ts';
+import { floorErrorMessage, groupMarks, seatsTakenLabel } from '../lib/floorLabels.ts';
 import { parseSlotId } from '../lib/slotId.ts';
 import { tablesLabel } from '../lib/slotTables.ts';
 import './BookingPage.css';
@@ -32,7 +32,8 @@ function FloorPlanView({ id }: { id: number }) {
 }
 
 function FloorPlanContent({ plan }: { plan: FloorPlan }) {
-  const [selected, setSelected] = useState<string | null>(null);
+  // Any number of groups can be selected, to see where some of them sit together.
+  const [selected, setSelected] = useState<string[]>([]);
   const [showAll, setShowAll] = useState(false);
 
   const { tables, groups, totals } = plan;
@@ -41,20 +42,30 @@ function FloorPlanContent({ plan }: { plan: FloorPlan }) {
   }
 
   const guests = groups.reduce((sum, g) => sum + g.partySize, 0);
+  const marks = groupMarks(groups);
 
-  function select(label: string | null) {
-    setSelected(label);
+  // Adds the group to the selection, or takes it out when it is already there.
+  function toggle(label: string) {
+    setSelected((current) =>
+      current.includes(label) ? current.filter((l) => l !== label) : [...current, label],
+    );
     setShowAll(false);
   }
 
   return (
     <div className="layout layout--staff">
       <section className="summary layout__form" aria-label="Tables">
-        <h3 className="summary__title">Tables</h3>
+        <h2 className="summary__title floor-page__title">Tables</h2>
         <p className="field__hint floor-page__meta">
           {tablesLabel(tables.length)} · {seatsTakenLabel(totals.occupiedSeats, totals.capacity)}
         </p>
-        <FloorTables tables={tables} selected={selected} showAll={showAll} onSelect={select} />
+        <FloorTables
+          tables={tables}
+          selected={selected}
+          showAll={showAll}
+          marks={marks}
+          onToggle={toggle}
+        />
         <ul className="floor-legend" aria-label="Legend">
           <li>
             <span className="floor-seat floor-seat--free" aria-hidden="true" />
@@ -69,14 +80,14 @@ function FloorPlanContent({ plan }: { plan: FloorPlan }) {
         </ul>
       </section>
       <section className="summary layout__side" aria-label="Groups">
-        <h3 className="summary__title">Groups</h3>
+        <h2 className="summary__title floor-page__title">Groups</h2>
         {groups.length > 0 && (
           <p className="field__hint floor-page__meta">
             {groups.length === 1 ? '1 group' : `${groups.length} groups`} ·{' '}
             {guests === 1 ? '1 guest' : `${guests} guests`}
           </p>
         )}
-        <FloorGroups groups={groups} selected={selected} onSelect={select} />
+        <FloorGroups groups={groups} selected={selected} marks={marks} onToggle={toggle} />
         {groups.length > 0 && (
           <button
             type="button"
@@ -84,7 +95,7 @@ function FloorPlanContent({ plan }: { plan: FloorPlan }) {
             aria-pressed={showAll}
             onClick={() => {
               setShowAll(!showAll);
-              setSelected(null);
+              setSelected([]);
             }}
           >
             {showAll ? 'Hide all groups' : 'Show all groups'}
