@@ -183,6 +183,8 @@ test.describe('MH-22 UI: Confirm safe arrival on My hikes', () => {
       .getByRole('button', { name: 'Confirm safe arrival' })
       .click();
 
+    // The card leaves the list: the reason is in a toast, which stays.
+    await expect(page.getByText('This hike is already marked as completed')).toBeVisible();
     await expect(page.getByText(`Safe arrival confirmed: ${name}.`)).toHaveCount(0);
     await tab(page, 'Past').click();
     await expect(card(page, name)).toContainText('Completed');

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RegisteredHike } from '@mountain-hut/shared';
 import { json, renderAt, stubApi, user } from '../test/app.tsx';
@@ -17,6 +17,14 @@ const TEXT = {
   noProfile: 'A hiker profile is required to see your hikes',
   planned: 'Planned',
   underWay: 'Under way',
+  cancelHike: 'Cancel hike',
+  confirmArrival: 'Confirm safe arrival',
+  alreadyCompleted: 'This hike is already marked as completed',
+  completeFailed: 'Your safe arrival could not be recorded. Please try again.',
+  cancelFailed: 'The hike could not be cancelled. Please try again.',
+  keepHike: 'Keep hike',
+  keepOpen: 'Keep hike open',
+  noProfileToComplete: 'A hiker profile is required to complete a hike',
 } as const;
 
 const MINE_URL = '/api/hikes/mine';
@@ -176,10 +184,299 @@ describe('MyHikesPage (MH-20)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.sessionExpired);
   });
 
+  // MH-22: a page left open follows the clock, so the hiker is not offered to cancel a hike that
+  // has already started (the server would complete it instead).
+  it('turns a planned hike into a hike under way at its departure, without a reload', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 10, 26, 6, 59, 30));
+    asHiker(() => json([underWay]));
+    renderAt('/hikes');
+
+    const lago = within(await screen.findByRole('article', { name: 'Lago di Pilato' }));
+    expect(lago.getByText(TEXT.planned)).toBeVisible();
+    expect(lago.getByRole('button', { name: TEXT.cancelHike })).toBeVisible();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+
+    expect(lago.getByText(TEXT.underWay)).toBeVisible();
+    expect(lago.getByRole('button', { name: TEXT.confirmArrival })).toBeVisible();
+    expect(lago.queryByRole('button', { name: TEXT.cancelHike })).not.toBeInTheDocument();
+  });
+
+  it('moves a hike to Past at its expected return, without a reload', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 10, 26, 17, 59, 30));
+    asHiker(() => json([underWay]));
+    renderAt('/hikes');
+    await screen.findByRole('article', { name: 'Lago di Pilato' });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+
+    expect(screen.getByText(TEXT.noUpcoming)).toBeInTheDocument();
+  });
+
+  // MH-22: the hike was closed meanwhile (e.g. from another tab). The list comes back without the
+  // card, so the reason must still be shown to the hiker.
+  it('tells the hiker when the hike was closed meanwhile (409), also after the card has moved', async () => {
+    let closed = false;
+    const fetchMock = stubApi({
+      '/api/auth/me': () => json(user),
+      [MINE_URL]: () =>
+        json([closed ? { ...underWay, completedAt: '2026-11-26T09:00:00.000Z' } : underWay]),
+      '/api/hikes/4/complete': () => {
+        closed = true;
+        return json({ message: TEXT.alreadyCompleted }, 409);
+      },
+    });
+    renderAt('/hikes');
+
+    const lago = within(await screen.findByRole('article', { name: 'Lago di Pilato' }));
+    fireEvent.click(lago.getByRole('button', { name: TEXT.confirmArrival }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: TEXT.confirmArrival }),
+    );
+
+    expect(await screen.findByText(TEXT.noUpcoming)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXT.alreadyCompleted);
+    expect(fetchMock).toHaveBeenCalledWith('/api/hikes/4/complete', expect.anything());
+  });
+
+  it('keeps the error in the card when the hike is still open (unexpected error)', async () => {
+    stubApi({
+      '/api/auth/me': () => json(user),
+      [MINE_URL]: () => json([underWay]),
+      '/api/hikes/4/complete': () => json({}, 500),
+    });
+    renderAt('/hikes');
+
+    const lago = within(await screen.findByRole('article', { name: 'Lago di Pilato' }));
+    fireEvent.click(lago.getByRole('button', { name: TEXT.confirmArrival }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: TEXT.confirmArrival }),
+    );
+
+    expect(await lago.findByRole('alert')).toHaveTextContent(TEXT.completeFailed);
+    expect(lago.getByRole('button', { name: TEXT.confirmArrival })).toBeVisible();
+  });
+
   it('shows a generic message for an unexpected error', async () => {
     asHiker(() => json({}, 500));
     renderAt('/hikes');
     expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.loadFailed);
+  });
+});
+
+// MH-22: the hiker closes a hike from My hikes: the safe arrival from the departure on, a
+// cancellation before it. The server decides, the page follows its answer.
+describe('MyHikesPage, closing a hike (MH-22)', () => {
+  // An instant written in local time, so the card shows 10:30 whatever the time zone of the run.
+  const closedAt = new Date(2026, 10, 26, 10, 30).toISOString();
+  const COMPLETE_URL = (id: number) => `/api/hikes/${id}/complete`;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 26, 10, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  // The list as the server keeps it: a hike closed by the POST comes back closed.
+  function serverWith(hikes: RegisteredHike[], answer?: () => Response) {
+    let list = hikes;
+    const handlers: Record<string, () => Response> = {
+      '/api/auth/me': () => json(user),
+      [MINE_URL]: () => json(list),
+    };
+    for (const h of hikes) {
+      handlers[COMPLETE_URL(h.id)] =
+        answer ??
+        (() => {
+          const closed = { ...h, completedAt: closedAt, cancelled: h.departureDate > '2026-11-26' };
+          list = list.map((x) => (x.id === h.id ? closed : x));
+          return json(closed);
+        });
+    }
+    return stubApi(handlers);
+  }
+
+  const dialog = () => within(screen.getByRole('alertdialog'));
+  const posts = (fetchMock: ReturnType<typeof stubApi>, id: number) =>
+    fetchMock.mock.calls.filter(([url]) => url === COMPLETE_URL(id));
+
+  it('confirms the safe arrival of a hike under way and moves it to Past as Completed', async () => {
+    const fetchMock = serverWith([underWay]);
+    renderAt('/hikes');
+
+    const lago = within(await screen.findByRole('article', { name: 'Lago di Pilato' }));
+    fireEvent.click(lago.getByRole('button', { name: TEXT.confirmArrival }));
+    expect(screen.getByRole('alertdialog', { name: 'Confirm your safe arrival?' })).toBeVisible();
+    expect(dialog().getByText(/will be marked as completed/)).toBeVisible();
+    fireEvent.click(dialog().getByRole('button', { name: TEXT.confirmArrival }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Safe arrival confirmed: Lago di Pilato.',
+    );
+    expect(await screen.findByText(TEXT.noUpcoming)).toBeInTheDocument();
+    expect(posts(fetchMock, 4)).toHaveLength(1);
+    expect(posts(fetchMock, 4)[0][1]).toMatchObject({ method: 'POST' });
+
+    fireEvent.click(screen.getByRole('tab', { name: TEXT.past }));
+    const closed = within(card('Lago di Pilato'));
+    expect(closed.getAllByText('Completed')).toHaveLength(2); // the state and the time
+    expect(closed.getByText('Thursday 26 November 2026, 10:30')).toBeVisible();
+    expect(closed.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('cancels a planned hike once confirmed, and shows it in Past as Cancelled', async () => {
+    const fetchMock = serverWith([soon]);
+    renderAt('/hikes');
+
+    const vettore = within(await screen.findByRole('article', { name: 'Monte Vettore' }));
+    expect(vettore.queryByRole('button', { name: TEXT.confirmArrival })).not.toBeInTheDocument();
+    fireEvent.click(vettore.getByRole('button', { name: TEXT.cancelHike }));
+    expect(screen.getByRole('alertdialog', { name: 'Cancel this hike?' })).toBeVisible();
+    expect(
+      dialog().getByText(
+        'Your hike to Monte Vettore, leaving Saturday 28 November 2026 at 08:00, will be cancelled. This cannot be undone.',
+      ),
+    ).toBeVisible();
+    fireEvent.click(dialog().getByRole('button', { name: TEXT.cancelHike }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Hike cancelled: Monte Vettore.');
+    expect(await screen.findByText(TEXT.noUpcoming)).toBeInTheDocument();
+    expect(posts(fetchMock, 2)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('tab', { name: TEXT.past }));
+    const closed = within(card('Monte Vettore'));
+    expect(closed.getAllByText('Cancelled')).toHaveLength(2);
+    expect(closed.getByText('Thursday 26 November 2026, 10:30')).toBeVisible();
+  });
+
+  it.each([
+    ['planned', soon, TEXT.cancelHike, TEXT.keepHike],
+    ['under way', underWay, TEXT.confirmArrival, TEXT.keepOpen],
+  ] as const)(
+    'keeps a %s hike open when the hiker changes their mind',
+    async (_s, h, act, keep) => {
+      const fetchMock = serverWith([h]);
+      renderAt('/hikes');
+
+      const article = within(await screen.findByRole('article', { name: h.destination }));
+      fireEvent.click(article.getByRole('button', { name: act }));
+      fireEvent.click(dialog().getByRole('button', { name: keep }));
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(article.getByRole('button', { name: act })).toBeVisible();
+      expect(posts(fetchMock, h.id)).toHaveLength(0);
+    },
+  );
+
+  it('follows the answer of the server, not the button: a cancel can come back completed', async () => {
+    // The page still shows the hike as planned, but the departure has come on the server.
+    stubApi({
+      '/api/auth/me': () => json(user),
+      [MINE_URL]: () => json([soon]),
+      [COMPLETE_URL(2)]: () => json({ ...soon, completedAt: closedAt, cancelled: false }),
+    });
+    renderAt('/hikes');
+
+    const vettore = within(await screen.findByRole('article', { name: 'Monte Vettore' }));
+    fireEvent.click(vettore.getByRole('button', { name: TEXT.cancelHike }));
+    fireEvent.click(dialog().getByRole('button', { name: TEXT.cancelHike }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Safe arrival confirmed: Monte Vettore.',
+    );
+  });
+
+  it('lets a late hiker confirm the safe arrival of a hike past its expected return', async () => {
+    const fetchMock = serverWith([past]);
+    renderAt('/hikes');
+    fireEvent.click(await screen.findByRole('tab', { name: TEXT.past }));
+
+    const diavolo = within(card('Pizzo del Diavolo'));
+    expect(diavolo.getByText('Past')).toBeVisible();
+    fireEvent.click(diavolo.getByRole('button', { name: TEXT.confirmArrival }));
+    fireEvent.click(dialog().getByRole('button', { name: TEXT.confirmArrival }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Safe arrival confirmed: Pizzo del Diavolo.',
+    );
+    expect(posts(fetchMock, 1)).toHaveLength(1);
+  });
+
+  it('offers no action on a hike already completed or cancelled', async () => {
+    serverWith([
+      { ...underWay, completedAt: closedAt },
+      { ...soon, completedAt: closedAt, cancelled: true },
+    ]);
+    renderAt('/hikes');
+    fireEvent.click(await screen.findByRole('tab', { name: TEXT.past }));
+
+    expect(titles()).toEqual(['Lago di Pilato', 'Monte Vettore']);
+    expect(screen.queryByRole('button', { name: TEXT.confirmArrival })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: TEXT.cancelHike })).not.toBeInTheDocument();
+  });
+
+  it('keeps the error in the card when a cancellation fails (unexpected error)', async () => {
+    serverWith([soon], () => json({}, 500));
+    renderAt('/hikes');
+
+    const vettore = within(await screen.findByRole('article', { name: 'Monte Vettore' }));
+    fireEvent.click(vettore.getByRole('button', { name: TEXT.cancelHike }));
+    fireEvent.click(dialog().getByRole('button', { name: TEXT.cancelHike }));
+
+    expect(await vettore.findByRole('alert')).toHaveTextContent(TEXT.cancelFailed);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    // Opening the dialog again clears the old error.
+    fireEvent.click(vettore.getByRole('button', { name: TEXT.cancelHike }));
+    expect(vettore.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows the reason of the server in the card for a missing hiker profile (403)', async () => {
+    serverWith([underWay], () => json({ message: TEXT.noProfileToComplete }, 403));
+    renderAt('/hikes');
+
+    const lago = within(await screen.findByRole('article', { name: 'Lago di Pilato' }));
+    fireEvent.click(lago.getByRole('button', { name: TEXT.confirmArrival }));
+    fireEvent.click(dialog().getByRole('button', { name: TEXT.confirmArrival }));
+
+    expect(await lago.findByRole('alert')).toHaveTextContent(TEXT.noProfileToComplete);
+  });
+
+  it('tells the hiker in a toast when the hike is gone (404)', async () => {
+    serverWith([underWay], () => json({ message: 'Hike not found' }, 404));
+    renderAt('/hikes');
+
+    const lago = within(await screen.findByRole('article', { name: 'Lago di Pilato' }));
+    fireEvent.click(lago.getByRole('button', { name: TEXT.confirmArrival }));
+    fireEvent.click(dialog().getByRole('button', { name: TEXT.confirmArrival }));
+
+    const toast = await screen.findByText('Hike not found');
+    expect(toast).toHaveAttribute('role', 'alert');
+    expect(lago.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reads the list again after closing a hike', async () => {
+    const fetchMock = serverWith([underWay]);
+    renderAt('/hikes');
+
+    const lago = within(await screen.findByRole('article', { name: 'Lago di Pilato' }));
+    const reads = () => fetchMock.mock.calls.filter(([url]) => url === MINE_URL).length;
+    const before = reads();
+    fireEvent.click(lago.getByRole('button', { name: TEXT.confirmArrival }));
+    fireEvent.click(dialog().getByRole('button', { name: TEXT.confirmArrival }));
+
+    await vi.waitFor(() => expect(reads()).toBe(before + 1));
   });
 });
 
