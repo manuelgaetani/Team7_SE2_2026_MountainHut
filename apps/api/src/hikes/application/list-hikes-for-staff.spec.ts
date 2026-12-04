@@ -58,6 +58,7 @@ describe('ListHikesForStaff', () => {
       returnDate: '2026-11-27',
       returnTime: '17:00',
       predefinedHikeId: null,
+      checkedInAt: null,
       completedAt: null,
       cancelled: false,
       hiker: anna,

@@ -247,6 +247,8 @@ model Hike {
   passagePoints    String[] @default([]) @map("passage_points")
   departureAt      DateTime @map("departure_at") @db.Timestamp(0)
   returnAt         DateTime @map("return_at") @db.Timestamp(0)
+  // MH-21: when the hiker or the staff confirmed the departure; null while nobody checked in.
+  checkedInAt      DateTime? @map("checked_in_at") @db.Timestamptz(3)
   // MH-22: when the hiker marked the hike as safely completed; null while it is open. Completed
   // before the departure means cancelled. A CHECK keeps cancelled only on a completed hike.
   completedAt      DateTime? @map("completed_at") @db.Timestamptz(3)

@@ -20,6 +20,8 @@ import { TimeField } from '../components/TimeField.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { dateFull, fromIsoDate, toIsoDate } from '../lib/dates.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
+import { hikeDuration } from '../lib/hikeDuration.ts';
+import { nowMoment } from '../lib/hikeState.ts';
 import { normalizeTime } from '../lib/time.ts';
 import './BookingPage.css';
 import './RegisterHikePage.css';
@@ -56,25 +58,6 @@ const FIELD_IDS: Record<Field, string> = {
   returnTime: 'hike-return-time',
 };
 const POINT_TOO_LONG = `Use at most ${MAX_HIKE_PASSAGE_POINT_LENGTH} characters.`;
-
-const pad = (n: number): string => String(n).padStart(2, '0');
-const nowMoment = (now: Date): string =>
-  hikeMoment(toIsoDate(now), `${pad(now.getHours())}:${pad(now.getMinutes())}`);
-
-// "2 h 30 min", "1 day 4 h": how long the hiker expects to be away.
-function duration(from: string, to: string): string | null {
-  const minutes = (Date.parse(to) - Date.parse(from)) / 60_000;
-  if (!Number.isFinite(minutes) || minutes <= 0) return null;
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  const mins = Math.round(minutes % 60);
-  const parts = [
-    days > 0 ? `${days} ${days === 1 ? 'day' : 'days'}` : null,
-    hours > 0 ? `${hours} h` : null,
-    mins > 0 ? `${mins} min` : null,
-  ];
-  return parts.filter(Boolean).join(' ');
-}
 
 const shownMoment = (date: string, time: string): string | null =>
   date && /^\d{2}:\d{2}$/.test(time) ? `${dateFull(fromIsoDate(date))}, ${time}` : null;
@@ -243,7 +226,7 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
   const expectedReturn = shownMoment(returnDate, normalizeTime(returnTime));
   const away =
     departure && expectedReturn
-      ? duration(
+      ? hikeDuration(
           hikeMoment(departureDate, normalizeTime(departureTime)),
           hikeMoment(returnDate, normalizeTime(returnTime)),
         )

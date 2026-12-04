@@ -14,6 +14,7 @@ interface HikeRow {
   passagePoints: string[];
   departureAt: Date;
   returnAt: Date;
+  checkedInAt: Date | null;
   completedAt: Date | null;
   cancelled: boolean;
 }
@@ -32,6 +33,7 @@ const toHike = (row: HikeRow): Hike => ({
   passagePoints: row.passagePoints,
   departureAt: fromDbMoment(row.departureAt),
   returnAt: fromDbMoment(row.returnAt),
+  checkedInAt: row.checkedInAt,
   // TIMESTAMPTZ: a real instant, sent as an ISO timestamp.
   completedAt: row.completedAt?.toISOString() ?? null,
   cancelled: row.cancelled,
@@ -144,6 +146,20 @@ export class PrismaHikesRepository extends HikesRepository {
         emergencyContact: row.hiker.emergencyContact,
       },
     }));
+  }
+
+  async findById(id: number): Promise<Hike | null> {
+    if (!isDbId(id)) return null;
+    const row = await this.db().hike.findUnique({ where: { id } });
+    return row ? toHike(row) : null;
+  }
+
+  async markCheckedIn(id: number, at: Date): Promise<void> {
+    // One conditional UPDATE is atomic: of two concurrent check-ins only the first sets the time.
+    await this.db().hike.updateMany({
+      where: { id, checkedInAt: null },
+      data: { checkedInAt: at },
+    });
   }
 
   async findPredefined(): Promise<PredefinedHike[]> {

@@ -129,9 +129,11 @@ test.describe('MH-20: Register a hike', () => {
 
       expect(res.status()).toBe(201);
       const hike = (await res.json()) as RegisteredHike;
+      // MH-21: a new hike has no check-in yet; MH-22: nor a completion.
       expect(hike).toEqual({
         id: expect.any(Number),
         predefinedHikeId: null,
+        checkedInAt: null,
         completedAt: null,
         cancelled: false,
         ...body,

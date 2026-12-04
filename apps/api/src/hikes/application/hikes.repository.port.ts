@@ -37,6 +37,13 @@ export abstract class HikesRepository {
   // Every registered hike with its hiker, for the staff: the latest departure first.
   abstract findAllWithHiker(): Promise<HikeWithHiker[]>;
 
+  // null if the hike does not exist.
+  abstract findById(id: number): Promise<Hike | null>;
+
+  // Sets the check-in only if the hike has none yet, so the first time is kept even when two
+  // check-ins arrive together.
+  abstract markCheckedIn(id: number, at: Date): Promise<void>;
+
   // The hut's list, by destination and route.
   abstract findPredefined(): Promise<PredefinedHike[]>;
 }

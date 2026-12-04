@@ -20,6 +20,7 @@ import type { AuthenticatedUser } from '../../presentation/current-user.decorato
 import { ZodValidationPipe } from '../../presentation/zod-validation.pipe.js';
 import { CompleteHike } from '../application/complete-hike.js';
 import { ListMyHikes } from '../application/list-my-hikes.js';
+import { CheckInHike } from '../application/check-in-hike.js';
 import { ListPredefinedHikes } from '../application/list-predefined-hikes.js';
 import { RegisterHike } from '../application/register-hike.js';
 
@@ -34,6 +35,7 @@ export class HikesController {
     private readonly registerHike: RegisterHike,
     private readonly predefinedHikes: ListPredefinedHikes,
     private readonly myHikes: ListMyHikes,
+    private readonly checkIn: CheckInHike,
     private readonly completeHike: CompleteHike,
   ) {}
 
@@ -57,6 +59,17 @@ export class HikesController {
     @Body(new ZodValidationPipe(registerHikeSchema)) body: RegisterHikeData,
   ): Promise<RegisteredHike> {
     return this.registerHike.execute(user.id, body, new Date());
+  }
+
+  // MH-21: a hiker checks in their own hike, the staff any hike (overrides the class roles).
+  @Post(':id/check-in')
+  @HttpCode(200)
+  @Roles('HIKER', 'EMPLOYEE', 'WARDEN')
+  checkInHike(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<RegisteredHike> {
+    return this.checkIn.execute(user.id, user.role, id, new Date());
   }
 
   // MH-22: the hiker is back safely, or (before the departure) will not leave: the hike is closed.

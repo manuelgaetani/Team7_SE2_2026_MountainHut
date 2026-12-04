@@ -14,6 +14,9 @@ export interface NewHike {
 
 export interface Hike extends NewHike {
   id: number;
+  // MH-21: the instant of the check-in. Optional so the hikes built before MH-21 (test fixtures
+  // included) still type-check; missing means not checked in.
+  checkedInAt?: Date | null;
   // MH-22: when the hiker marked the hike as safely completed (ISO timestamp), null while open.
   completedAt: string | null;
   // MH-22: completed before its departure, so it never started.

@@ -49,6 +49,17 @@ export function createMenuSlot(): number {
   return insertSlot(date, `TIME '12:00'`, `TIME '14:00'`, [4]);
 }
 
+// A slot on a day and at times chosen by the test (MH-11), e.g. ('9123-04-05', '12:00', '14:00').
+export function createSlotOn(date: string, startTime: string, endTime: string): number {
+  const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
+  return insertSlot(
+    `DATE ${quote(date)}`,
+    `TIME ${quote(startTime)}`,
+    `TIME ${quote(endTime)}`,
+    [4],
+  );
+}
+
 // A slot that starts in about one hour, too soon to book.
 // The start is a whole minute, like the slots created through the API (HH:MM): the API looks a
 // slot up by its start time (MH-04), which would never match a start with seconds. Tests run in
@@ -167,6 +178,11 @@ export function insertHike(
          FROM hikers h JOIN users u ON u.id = h.user_id WHERE u.email = ${quote(email)}
          RETURNING id;`),
   );
+}
+
+// Deletes a hike, as if it had never been registered (MH-21: a check-in on a hike that is gone).
+export function deleteHike(id: number): void {
+  sql(`DELETE FROM hikes WHERE id = ${Number(id)};`);
 }
 
 // Changes the role of a user in the database so they can act as staff.

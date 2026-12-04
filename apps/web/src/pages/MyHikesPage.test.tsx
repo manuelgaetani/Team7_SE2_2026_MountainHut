@@ -60,6 +60,7 @@ const underWay = hike({
   departureTime: '07:00',
   returnDate: '2026-11-26',
   returnTime: '18:00',
+  checkedInAt: '2026-11-26T06:55:00.000Z',
 });
 const past = hike({
   id: 1,
@@ -153,6 +154,11 @@ describe('MyHikesPage (MH-20)', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: TEXT.past }));
     expect(screen.getByText(TEXT.noPast)).toBeInTheDocument();
+    // Registering a hike is no answer to an empty history, so the Past tab does not invite to it,
+    // wherever in the panel the invitation might sit. The link next to the title is outside it.
+    expect(
+      within(screen.getByRole('tabpanel')).queryByRole('link', { name: TEXT.register }),
+    ).not.toBeInTheDocument();
   });
 
   it('has a link to register a new hike next to the title', async () => {
@@ -471,5 +477,85 @@ describe('MyHikesPage, closing a hike (MH-22)', () => {
     fireEvent.click(dialog().getByRole('button', { name: TEXT.confirmArrival }));
 
     await vi.waitFor(() => expect(reads()).toBe(before + 1));
+  });
+});
+
+// MH-21 (R3, R4): the hiker's own hike started without a check-in is flagged, and the hiker
+// checks it in. "Now" is Thursday 26 November 2026, 10:00.
+describe('MyHikesPage (MH-21)', () => {
+  const MH21 = {
+    noCheckIn: 'No check-in',
+    checkIn: 'Check in',
+    recorded: 'Check-in recorded: Monte Bove.',
+  } as const;
+
+  const bove = hike({
+    id: 5,
+    destination: 'Monte Bove',
+    departureDate: '2026-11-26',
+    departureTime: '08:00',
+    returnDate: '2026-11-26',
+    returnTime: '18:00',
+    checkedInAt: null,
+  });
+  const CHECK_IN_URL = '/api/hikes/5/check-in';
+  const checkInOf = (name: string) =>
+    within(card(name)).queryByRole('button', { name: MH21.checkIn });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 26, 10, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('flags the started hike without a check-in among the upcoming ones, with the button', async () => {
+    asHiker(() => json([soon, bove, underWay]));
+    renderAt('/hikes');
+    await screen.findByRole('article', { name: 'Monte Bove' });
+    const flagged = within(card('Monte Bove'));
+    expect(flagged.getByText(MH21.noCheckIn)).toBeVisible();
+    expect(flagged.getByText('Due back in 8h')).toBeVisible();
+    expect(checkInOf('Monte Bove')).toBeEnabled();
+    expect(checkInOf('Monte Vettore')).not.toBeInTheDocument();
+    expect(checkInOf('Lago di Pilato')).not.toBeInTheDocument();
+    expect(within(card('Lago di Pilato')).getByText('Checked in')).toBeVisible();
+  });
+
+  it('checks in the hike and shows it Under way once the list is read again', async () => {
+    let reads = 0;
+    const fetchMock = stubApi({
+      '/api/auth/me': () => json(user),
+      [MINE_URL]: () => {
+        reads += 1;
+        return json([reads === 1 ? bove : { ...bove, checkedInAt: '2026-11-26T09:00:00.000Z' }]);
+      },
+      [CHECK_IN_URL]: () => json({ ...bove, checkedInAt: '2026-11-26T09:00:00.000Z' }),
+    });
+    renderAt('/hikes');
+    await screen.findByRole('article', { name: 'Monte Bove' });
+    fireEvent.click(checkInOf('Monte Bove') as HTMLElement);
+
+    expect(await screen.findByText(MH21.recorded)).toBeVisible();
+    expect(await within(card('Monte Bove')).findByText(TEXT.underWay)).toBeVisible();
+    expect(checkInOf('Monte Bove')).not.toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([url]) => url === CHECK_IN_URL);
+    expect(call?.[1]?.method).toBe('POST');
+  });
+
+  it('shows the API message when the hike cannot be checked in', async () => {
+    stubApi({
+      '/api/auth/me': () => json(user),
+      [MINE_URL]: () => json([bove]),
+      [CHECK_IN_URL]: () => json({ message: 'The hike is already over' }, 409),
+    });
+    renderAt('/hikes');
+    await screen.findByRole('article', { name: 'Monte Bove' });
+    fireEvent.click(checkInOf('Monte Bove') as HTMLElement);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The hike is already over');
+    expect(within(card('Monte Bove')).getByText(MH21.noCheckIn)).toBeVisible();
   });
 });

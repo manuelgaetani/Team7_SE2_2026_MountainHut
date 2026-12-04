@@ -1,8 +1,11 @@
 import type { HikeHiker, RegisteredHike } from '@mountain-hut/shared';
+import { useCheckInHike } from '../api/useHikes.ts';
 import { dateFull, fromIsoDate, monthShort } from '../lib/dates.ts';
-import { HIKE_STATE_LABEL, type HikeState } from '../lib/hikeState.ts';
+import { apiErrorMessage } from '../lib/errors.ts';
+import { HIKE_STATE_LABEL, returnCountdown, type HikeState } from '../lib/hikeState.ts';
 import '../pages/MyBookingsPage.css';
 import { CompleteHikeAction } from './CompleteHikeAction.tsx';
+import { useToast } from './Toast.tsx';
 import './HikeCard.css';
 
 interface HikeCardProps {
@@ -10,11 +13,53 @@ interface HikeCardProps {
   state: HikeState;
   /** The hiker, shown to the staff; the hiker's own list leaves it out. */
   hiker?: HikeHiker;
+  /** MH-21: offer the check-in while the hike has started without one. */
+  canCheckIn?: boolean;
+  /** MH-21: the current time, to say how long is left until the expected return. */
+  now?: Date;
   /** MH-22: offer the hiker to close the hike while it is open (safe arrival or cancellation). */
   canComplete?: boolean;
 }
 
+// MH-21: the check-in of one hike, with its own request: clicks on different cards do not share
+// the pending state, and each gets its toast.
+function CheckInButton({ hike }: { hike: RegisteredHike }) {
+  const checkIn = useCheckInHike();
+  const toast = useToast();
+  const onClick = () =>
+    checkIn.mutate(hike.id, {
+      onSuccess: () => toast.show({ message: `Check-in recorded: ${hike.destination}.` }),
+      onError: (e) =>
+        toast.show({
+          kind: 'error',
+          message: apiErrorMessage(
+            e,
+            'The check-in could not be recorded. Please try again.',
+            [403, 404, 409],
+          ),
+        }),
+    });
+  return (
+    <div className="hike-card__actions">
+      <button
+        type="button"
+        className="pill pill--solid"
+        onClick={onClick}
+        disabled={checkIn.isPending}
+      >
+        {checkIn.isPending ? 'Checking in…' : 'Check in'}
+      </button>
+    </div>
+  );
+}
+
+const clockTime = (iso: string): string =>
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
 const moment = (date: string, time: string): string => `${dateFull(fromIsoDate(date))}, ${time}`;
+
+// MH-21: the states of a hike the hut is watching, the ones that show the time left.
+const ACTIVE_STATES: HikeState[] = ['NO_CHECK_IN', 'UNDER_WAY'];
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
@@ -25,7 +70,14 @@ const instant = (iso: string): string => {
 };
 
 // MH-20: one registered hike, as a card like the bookings of the personal area.
-export function HikeCard({ hike, state, hiker, canComplete = false }: HikeCardProps) {
+export function HikeCard({
+  hike,
+  state,
+  hiker,
+  canCheckIn = false,
+  now,
+  canComplete = false,
+}: HikeCardProps) {
   const day = fromIsoDate(hike.departureDate);
   const titleId = `hike-${hike.id}-title`;
 
@@ -44,6 +96,9 @@ export function HikeCard({ hike, state, hiker, canComplete = false }: HikeCardPr
             <span className={`badge hike-badge--${state.toLowerCase()}`}>
               {HIKE_STATE_LABEL[state]}
             </span>
+            {now && ACTIVE_STATES.includes(state) && (
+              <span className="hike-card__due">{returnCountdown(hike, now)}</span>
+            )}
           </div>
           <p className="booking-card__meta">{hike.route}</p>
           {hike.passagePoints.length > 0 && (
@@ -60,6 +115,12 @@ export function HikeCard({ hike, state, hiker, canComplete = false }: HikeCardPr
           <dt>Expected return</dt>
           <dd>{moment(hike.returnDate, hike.returnTime)}</dd>
         </div>
+        {hike.checkedInAt && (
+          <div>
+            <dt>Checked in</dt>
+            <dd>{clockTime(hike.checkedInAt)}</dd>
+          </div>
+        )}
         {hike.completedAt && (
           <div>
             <dt>{hike.cancelled ? 'Cancelled' : 'Completed'}</dt>
@@ -67,6 +128,7 @@ export function HikeCard({ hike, state, hiker, canComplete = false }: HikeCardPr
           </div>
         )}
       </dl>
+      {state === 'NO_CHECK_IN' && canCheckIn && <CheckInButton hike={hike} />}
       {canComplete && hike.completedAt === null && (
         <CompleteHikeAction hike={hike} state={state} titleId={titleId} />
       )}

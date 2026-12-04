@@ -9,6 +9,7 @@ import { AuthGuard } from '../../auth/presentation/auth.guard.js';
 import { RolesGuard } from '../../auth/presentation/roles.guard.js';
 import { DomainExceptionFilter } from '../../presentation/domain-exception.filter.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
+import { CheckInHike } from '../application/check-in-hike.js';
 import { CompleteHike } from '../application/complete-hike.js';
 import { ListMyHikes } from '../application/list-my-hikes.js';
 import { ListPredefinedHikes } from '../application/list-predefined-hikes.js';
@@ -19,6 +20,7 @@ import { HikesController } from './hikes.controller.js';
 // (R1, R7, R10). The hiker comes from the session, never from the body.
 // MH-22 black box: POST /hikes/:id/complete is for hikers only (R1), maps the errors of the use
 // case (R2, R5) and answers 200 with the closed hike (R3, R4).
+// MH-21 black box: POST /hikes/:id/check-in is open to the hiker and to the staff.
 
 const body = {
   destination: 'Monte Vettore',
@@ -60,6 +62,7 @@ describe('HikesController', () => {
   const registerHike = { execute: vi.fn() };
   const listPredefined = { execute: vi.fn() };
   const listMine = { execute: vi.fn() };
+  const checkIn = { execute: vi.fn() };
   const completeHike = { execute: vi.fn() };
 
   beforeEach(async () => {
@@ -71,6 +74,7 @@ describe('HikesController', () => {
         { provide: RegisterHike, useValue: registerHike },
         { provide: ListPredefinedHikes, useValue: listPredefined },
         { provide: ListMyHikes, useValue: listMine },
+        { provide: CheckInHike, useValue: checkIn },
         { provide: CompleteHike, useValue: completeHike },
       ],
     })
@@ -252,6 +256,76 @@ describe('HikesController', () => {
     });
   });
 
+  describe('POST /hikes/:id/check-in (MH-21)', () => {
+    const checkedIn: RegisteredHike = { ...registered, checkedInAt: '2035-06-01T06:05:00.000Z' };
+    const checkInPost = (id: string) => server().post(`/hikes/${id}/check-in`);
+
+    it('checks in a hike of the logged-in hiker (200, not 201)', async () => {
+      checkIn.execute.mockResolvedValue(checkedIn);
+      const res = await checkInPost('1');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual(checkedIn);
+      expect(checkIn.execute).toHaveBeenCalledWith(5, 'HIKER', 1, expect.any(Date));
+    });
+
+    it.each<Role>(['EMPLOYEE', 'WARDEN'])(
+      'lets the %s check in, overriding the hiker-only role of the controller',
+      async (staff) => {
+        role = staff;
+        checkIn.execute.mockResolvedValue(checkedIn);
+        await checkInPost('1').expect(200);
+        expect(checkIn.execute).toHaveBeenCalledWith(5, staff, 1, expect.any(Date));
+      },
+    );
+
+    it('passes the current time to the use case', async () => {
+      checkIn.execute.mockResolvedValue(checkedIn);
+      const before = Date.now();
+      await checkInPost('1');
+      const now = (checkIn.execute.mock.calls[0] as [number, Role, number, Date])[3];
+      expect(now.getTime()).toBeGreaterThanOrEqual(before);
+      expect(now.getTime()).toBeLessThanOrEqual(Date.now());
+    });
+
+    it('ignores a body: the user and the role come from the session', async () => {
+      checkIn.execute.mockResolvedValue(checkedIn);
+      await checkInPost('1').send({ userId: 99, role: 'WARDEN', checkedInAt: 'x' }).expect(200);
+      expect(checkIn.execute).toHaveBeenCalledWith(5, 'HIKER', 1, expect.any(Date));
+    });
+
+    it.each(['abc', '1.5', '1e3', '12abc'])(
+      'refuses the id "%s" with 400 without calling the use case',
+      async (id) => {
+        await checkInPost(id).expect(400);
+        expect(checkIn.execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it('passes a negative id to the use case, which does not find it', async () => {
+      checkIn.execute.mockRejectedValue(new DomainError('NOT_FOUND', 'Hike not found'));
+      const res = await checkInPost('-1');
+      expect(res.status).toBe(404);
+      expect(checkIn.execute).toHaveBeenCalledWith(5, 'HIKER', -1, expect.any(Date));
+    });
+
+    it.each([
+      ['NOT_FOUND', 404, 'Hike not found'],
+      ['FORBIDDEN', 403, 'You can check in only your own hikes'],
+      ['CONFLICT', 409, 'The hike has not started yet'],
+      ['CONFLICT', 409, 'The hike is already over'],
+    ] as const)('maps a %s of the use case to %i (%s)', async (code, status, message) => {
+      checkIn.execute.mockRejectedValue(new DomainError(code, message));
+      const res = await checkInPost('1');
+      expect(res.status).toBe(status);
+      expect(res.body.message).toBe(message);
+    });
+
+    it('refuses GET on the check-in route', async () => {
+      await server().get('/hikes/1/check-in').expect(404);
+      expect(checkIn.execute).not.toHaveBeenCalled();
+    });
+  });
+
   describe('POST /hikes/:id/complete', () => {
     const completed = { ...registered, completedAt: '2035-06-01T15:20:00.000Z', cancelled: false };
     const complete = (id: string) => server().post(`/hikes/${id}/complete`);
@@ -324,6 +398,4 @@ describe('HikesController', () => {
       expect(res.body.message).toBe(message);
     });
   });
-
-  // TODO(MH-20-e2e): add Playwright E2E tests of the registration
 });

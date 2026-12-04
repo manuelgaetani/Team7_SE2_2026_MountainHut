@@ -36,3 +36,4 @@ guides/
 # curl cookie jars of the manual tests: they hold session tokens
 cookies.txt
 *.cookies
+

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { RegisteredHike } from '@mountain-hut/shared';
 import {
+  checkInHike,
   completeHike,
   fetchMyHikes,
   fetchPredefinedHikes,
@@ -40,6 +41,20 @@ export function useRegisterHike() {
   return useMutation({
     mutationFn: registerHike,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: MY_HIKES_KEY }),
+  });
+}
+
+// MH-21: a check-in changes the state of the hike in both lists.
+export function useCheckInHike() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: checkInHike,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: MY_HIKES_KEY }),
+        queryClient.invalidateQueries({ queryKey: STAFF_HIKES_KEY }),
+      ]);
+    },
   });
 }
 

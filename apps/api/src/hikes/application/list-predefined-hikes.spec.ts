@@ -62,6 +62,7 @@ describe('toRegisteredHike', () => {
       returnDate: '2027-01-01',
       returnTime: '00:15',
       predefinedHikeId: 2,
+      checkedInAt: null,
       completedAt: null,
       cancelled: false,
     });
@@ -85,5 +86,28 @@ describe('toRegisteredHike', () => {
     expect(
       toRegisteredHike({ ...hike, completedAt: '2026-12-30T18:00:00.000Z', cancelled: true }),
     ).toMatchObject({ completedAt: '2026-12-30T18:00:00.000Z', cancelled: true });
+  });
+
+  // MH-21: the check-in instant goes out as an ISO timestamp, null while nobody checked in.
+  const base = {
+    id: 1,
+    hikerId: 7,
+    predefinedHikeId: null,
+    destination: 'Monte Vettore',
+    route: 'From Forca di Presta',
+    passagePoints: [],
+    departureAt: '2026-11-28T08:00',
+    returnAt: '2026-11-28T17:30',
+    completedAt: null,
+    cancelled: false,
+  };
+
+  it('returns the check-in time as an ISO timestamp', () => {
+    const hike = { ...base, checkedInAt: new Date('2026-11-28T07:05:30.123Z') };
+    expect(toRegisteredHike(hike).checkedInAt).toBe('2026-11-28T07:05:30.123Z');
+  });
+
+  it('returns a null check-in time when it is null', () => {
+    expect(toRegisteredHike({ ...base, checkedInAt: null }).checkedInAt).toBeNull();
   });
 });

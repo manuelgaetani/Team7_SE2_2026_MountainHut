@@ -93,6 +93,7 @@ describe('CompleteHike', () => {
         returnDate: '2026-11-28',
         returnTime: '17:00',
         predefinedHikeId: null,
+        checkedInAt: null,
         completedAt: '2026-11-28T12:00:00.000Z',
         cancelled: false,
       });

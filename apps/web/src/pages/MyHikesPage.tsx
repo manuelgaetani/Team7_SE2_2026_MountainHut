@@ -73,7 +73,14 @@ function MyHikesList() {
         ) : (
           <div className="my-bookings__list">
             {shown.map(({ hike, state }) => (
-              <HikeCard key={hike.id} hike={hike} state={state} canComplete />
+              <HikeCard
+                key={hike.id}
+                hike={hike}
+                state={state}
+                canCheckIn
+                canComplete
+                now={nowDate}
+              />
             ))}
           </div>
         )}
