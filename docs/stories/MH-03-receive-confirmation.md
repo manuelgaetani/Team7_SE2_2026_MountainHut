@@ -236,20 +236,20 @@ docker compose up --build -d --wait
 npm run test:e2e
 ```
 
-| Spec                                                                      | Covers                                                                 |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `packages/shared/src/bookings.spec.ts`                                    | Request schema validation, length bounds, rejection of NUL bytes       |
-| `apps/api/src/notifications/templates/booking-confirmation.spec.ts`       | Email content, timezone formatting, party size pluralization, escaping |
-| `apps/api/src/notifications/templates/escape-html.spec.ts`                | Escaping of user input in HTML templates                               |
-| `apps/api/src/notifications/notification.service.spec.ts`                 | Delivery flow, recording `SENT`/`FAILED`, missing recipient handling   |
-| `apps/api/src/config/app-config.spec.ts`                                  | SMTP settings from env, port number and range (1–65535) validation     |
-| `apps/api/src/notifications/mailer.spec.ts`                               | `SmtpMailer` sends emails via Nodemailer with correct options          |
-| `apps/api/src/notifications/notifications.module.spec.ts`                 | Module wiring and dependency injection                                 |
-| `apps/api/src/bookings/application/confirmation-sender.spec.ts`           | Retry loop with backoff, confirm                                       |
-| `apps/api/src/bookings/infrastructure/prisma-bookings.repository.spec.ts` | Booking confirmation data query and `confirmBooking` status update     |
-| `apps/api/test/bookings.int-spec.ts`                                      | Integration test for `confirmBooking` with real PostgreSQL             |
-| `apps/web/src/components/BookingSentDialog.test.tsx`                      | Dialog message advising the hiker to wait for confirmation email       |
-| `e2e/tests/api/bookings.spec.ts`                                          | E2E test verifying Mailpit receives email and booking is `CONFIRMED`   |
+| Spec                                                                      | Covers                                                                                                                                       |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared/src/bookings.spec.ts`                                    | Request schema validation, length bounds, rejection of NUL bytes                                                                             |
+| `apps/api/src/notifications/templates/booking-confirmation.spec.ts`       | Email content, timezone formatting, party size pluralization, escaping, and the line about changing or cancelling the booking in both emails |
+| `apps/api/src/notifications/templates/escape-html.spec.ts`                | Escaping of user input in HTML templates                                                                                                     |
+| `apps/api/src/notifications/notification.service.spec.ts`                 | Delivery flow, recording `SENT`/`FAILED`, missing recipient handling                                                                         |
+| `apps/api/src/config/app-config.spec.ts`                                  | SMTP settings from env, port number and range (1–65535) validation                                                                           |
+| `apps/api/src/notifications/mailer.spec.ts`                               | `SmtpMailer` sends emails via Nodemailer with correct options                                                                                |
+| `apps/api/src/notifications/notifications.module.spec.ts`                 | Module wiring and dependency injection                                                                                                       |
+| `apps/api/src/bookings/application/confirmation-sender.spec.ts`           | Retry loop with backoff, confirm                                                                                                             |
+| `apps/api/src/bookings/infrastructure/prisma-bookings.repository.spec.ts` | Booking confirmation data query and `confirmBooking` status update                                                                           |
+| `apps/api/test/bookings.int-spec.ts`                                      | Integration test for `confirmBooking` with real PostgreSQL                                                                                   |
+| `apps/web/src/components/BookingSentDialog.test.tsx`                      | Dialog message advising the hiker to wait for confirmation email, and where the booking is changed or cancelled                              |
+| `e2e/tests/api/bookings.spec.ts`                                          | E2E test verifying Mailpit receives email and booking is `CONFIRMED`                                                                         |
 
 ### Try it manually
 

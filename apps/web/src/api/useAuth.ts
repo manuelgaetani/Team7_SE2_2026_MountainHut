@@ -7,28 +7,24 @@ import {
   logoutRequest,
   passwordResetConfirm,
   passwordResetRequest,
-  refreshRequest,
   registerRequest,
 } from './auth.ts';
-import { ApiError } from './client.ts';
+import { ApiError, renewSession } from './client.ts';
 
 const ME_KEY = ['auth', 'me'] as const;
 
 const isUnauthorized = (e: unknown): boolean => e instanceof ApiError && e.status === 401;
 
-// Returns the current user. If the access token has expired, tries once to renew the session
+// Returns the current user. If the access token has expired, tries once to renew the session,
+// through the one renewal of the client: a read of the user and a protected request that fail
+// together must not present the same single-use refresh cookie twice.
 async function fetchMeWithRefresh(): Promise<AuthUser | null> {
   try {
     return await fetchMe();
   } catch (e) {
     if (!isUnauthorized(e)) throw e;
   }
-  try {
-    return await refreshRequest();
-  } catch (e) {
-    if (isUnauthorized(e)) return null;
-    throw e;
-  }
+  return await renewSession<AuthUser>();
 }
 
 // Current user, or null when not logged in

@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPut, shouldRetry } from './client.ts';
+import {
+  ApiError,
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiPost,
+  apiPut,
+  renewSession,
+  shouldRetry,
+} from './client.ts';
 
 describe('API client', () => {
   afterEach(() => {
@@ -193,6 +202,30 @@ describe('session renewal', () => {
     await expect(apiGet('/menus')).rejects.toMatchObject({ status: 401 });
     expect(sent(fetchMock, 'POST /api/auth/refresh')).toHaveLength(1);
     expect(sent(fetchMock, 'GET /api/menus')).toHaveLength(2);
+  });
+
+  it('shares one renewal with the reader of the current user', async () => {
+    const fetchMock = routes({
+      'GET /api/menus': [unauthorized, () => json([])],
+      'POST /api/auth/refresh': [() => json({ id: 1, role: 'EMPLOYEE' })],
+    });
+
+    const [menus, renewed] = await Promise.all([
+      apiGet('/menus'),
+      renewSession<{ id: number; role: string }>(),
+    ]);
+
+    expect(menus).toEqual([]);
+    expect(renewed).toEqual({ id: 1, role: 'EMPLOYEE' });
+    // A second refresh with the same single-use cookie would look like a stolen token to the API,
+    // which closes every session of the user.
+    expect(sent(fetchMock, 'POST /api/auth/refresh')).toHaveLength(1);
+  });
+
+  it('answers the reader of the current user with null when the renewal fails', async () => {
+    routes({ 'POST /api/auth/refresh': [() => json({ message: 'Invalid session' }, 401)] });
+
+    await expect(renewSession()).resolves.toBeNull();
   });
 
   it('throws the first 401 when the renewal cannot even be sent', async () => {
