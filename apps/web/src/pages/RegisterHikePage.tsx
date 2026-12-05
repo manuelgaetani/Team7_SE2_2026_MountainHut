@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   hikeMoment,
@@ -7,10 +7,12 @@ import {
   MAX_HIKE_ROUTE_LENGTH,
   registerHikeSchema,
   type PredefinedHike,
+  type RegisterHikeInput,
 } from '@mountain-hut/shared';
 import { isStaff } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
 import { usePredefinedHikes, useRegisterHike } from '../api/useHikes.ts';
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { DateField } from '../components/DateField.tsx';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { FormField } from '../components/FormField.tsx';
@@ -128,6 +130,10 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pointErrors, setPointErrors] = useState<Partial<Record<number, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  // The hike that waits for the answer to "Register this hike?": nothing is sent before it.
+  const [confirming, setConfirming] = useState<RegisterHikeInput | null>(null);
+  // Stable, so the question does not register its Escape key again on every render.
+  const keepEditing = useCallback(() => setConfirming(null), []);
   // The field to focus once the errors are on screen.
   const focusAfterRender = useRef<string | null>(null);
   useEffect(() => {
@@ -209,16 +215,26 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
       return;
     }
 
-    registerHike.mutate(parsed.data, {
+    // Registering tells the hut where someone is going: it is confirmed before it is sent, so a
+    // stray Enter in a field cannot register a hike on its own.
+    setConfirming(parsed.data);
+  }
+
+  function registerNow(input: RegisterHikeInput) {
+    registerHike.mutate(input, {
       // A short outcome: a toast, with the way to the hike in the personal area.
       onSuccess: (hike) => {
+        setConfirming(null);
         toast.show({
           message: `Hike registered: ${hike.destination}, ${dateFull(fromIsoDate(hike.departureDate))} at ${hike.departureTime}.`,
           action: { label: 'View my hikes', onClick: () => void navigate('/hikes') },
         });
         onReset();
       },
-      onError: (err) => setFormError(registerError(err)),
+      onError: (err) => {
+        setConfirming(null);
+        setFormError(registerError(err));
+      },
     });
   }
 
@@ -234,141 +250,156 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
   const filledPoints = points.map((p) => p.value.trim()).filter(Boolean);
 
   return (
-    <form className="layout" onSubmit={onSubmit} noValidate>
-      <div className="layout__form">
-        <PredefinedChooser chosenId={predefinedHikeId} onChoose={choose} onClear={clearChoice} />
+    <>
+      <form className="layout" onSubmit={onSubmit} noValidate>
+        <div className="layout__form">
+          <PredefinedChooser chosenId={predefinedHikeId} onChoose={choose} onClear={clearChoice} />
 
-        <section className="hike-section" aria-labelledby="hike-where-title">
-          <h3 id="hike-where-title" className="field__label">
-            Where you are going
-          </h3>
-          <FormField
-            id="hike-destination"
-            label="Destination *"
-            placeholder="e.g. Monte Vettore"
-            maxLength={MAX_HIKE_DESTINATION_LENGTH}
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            error={errors.destination}
-          />
-          <div className="field">
-            <label htmlFor="hike-route">Route *</label>
-            <textarea
-              id="hike-route"
-              placeholder="e.g. From Forca di Presta via Rifugio Zilioli"
-              maxLength={MAX_HIKE_ROUTE_LENGTH}
-              value={route}
-              aria-invalid={errors.route ? true : undefined}
-              aria-describedby="hike-route-hint"
-              onChange={(e) => setRoute(e.target.value)}
+          <section className="hike-section" aria-labelledby="hike-where-title">
+            <h3 id="hike-where-title" className="field__label">
+              Where you are going
+            </h3>
+            <FormField
+              id="hike-destination"
+              label="Destination *"
+              placeholder="e.g. Monte Vettore"
+              maxLength={MAX_HIKE_DESTINATION_LENGTH}
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+              error={errors.destination}
             />
-            <p id="hike-route-hint" className="field__hint">
-              How you will get there, in a few words.
-            </p>
-            {errors.route && (
-              <p role="alert" className="field-error">
-                {errors.route}
+            <div className="field">
+              <label htmlFor="hike-route">Route *</label>
+              <textarea
+                id="hike-route"
+                placeholder="e.g. From Forca di Presta via Rifugio Zilioli"
+                maxLength={MAX_HIKE_ROUTE_LENGTH}
+                value={route}
+                aria-invalid={errors.route ? true : undefined}
+                aria-describedby="hike-route-hint"
+                onChange={(e) => setRoute(e.target.value)}
+              />
+              <p id="hike-route-hint" className="field__hint">
+                How you will get there, in a few words.
+              </p>
+              {errors.route && (
+                <p role="alert" className="field-error">
+                  {errors.route}
+                </p>
+              )}
+            </div>
+            <PassagePointsEditor value={points} onChange={setPoints} errors={pointErrors} />
+          </section>
+
+          <section className="hike-section" aria-labelledby="hike-when-title">
+            <h3 id="hike-when-title" className="field__label">
+              When
+            </h3>
+            <div className="hike-section__row">
+              <DateField
+                id="hike-departure-date"
+                label="Departure date *"
+                min={today}
+                value={departureDate}
+                onChange={(iso) => {
+                  setDepartureDate(iso);
+                  // Most hikes come back on the same day.
+                  if (!returnDate || returnDate < iso) setReturnDate(iso);
+                }}
+                error={errors.departureDate}
+              />
+              <TimeField
+                id="hike-departure-time"
+                label="Departure time *"
+                value={departureTime}
+                onChange={setDepartureTime}
+                error={errors.departureTime}
+              />
+            </div>
+            <div className="hike-section__row">
+              <DateField
+                id="hike-return-date"
+                label="Expected return date *"
+                min={departureDate || today}
+                value={returnDate}
+                onChange={setReturnDate}
+                error={errors.returnDate}
+              />
+              <TimeField
+                id="hike-return-time"
+                label="Expected return time *"
+                value={returnTime}
+                onChange={setReturnTime}
+                error={errors.returnTime}
+              />
+            </div>
+            <p className="field__hint">Times are the hut&apos;s local time.</p>
+          </section>
+        </div>
+
+        <aside className="layout__side">
+          <div className="summary hike-summary">
+            <p className="summary__title">Your hike</p>
+            <dl className="hike-summary__list">
+              <div>
+                <dt>Destination</dt>
+                <dd>{destination.trim() || '—'}</dd>
+              </div>
+              <div>
+                <dt>Route</dt>
+                <dd>{route.trim() || '—'}</dd>
+              </div>
+              {filledPoints.length > 0 && (
+                <div>
+                  <dt>Passage points</dt>
+                  <dd>{filledPoints.join(' → ')}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Departure</dt>
+                <dd>{departure ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>Expected return</dt>
+                <dd>{expectedReturn ?? '—'}</dd>
+              </div>
+              {away && (
+                <div>
+                  <dt>Away for</dt>
+                  <dd>{away}</dd>
+                </div>
+              )}
+            </dl>
+            <hr className="summary__rule" />
+            {formError && <ErrorNotice message={formError} className="hike-summary__error" />}
+            <button type="submit" className="cta cta--center" disabled={registerHike.isPending}>
+              {registerHike.isPending ? 'Registering…' : 'Register the hike'}
+            </button>
+            {needsFix && (
+              <p role="alert" className="field-error hike-summary__fix">
+                {FIX_FIELDS}
               </p>
             )}
-          </div>
-          <PassagePointsEditor value={points} onChange={setPoints} errors={pointErrors} />
-        </section>
-
-        <section className="hike-section" aria-labelledby="hike-when-title">
-          <h3 id="hike-when-title" className="field__label">
-            When
-          </h3>
-          <div className="hike-section__row">
-            <DateField
-              id="hike-departure-date"
-              label="Departure date *"
-              min={today}
-              value={departureDate}
-              onChange={(iso) => {
-                setDepartureDate(iso);
-                // Most hikes come back on the same day.
-                if (!returnDate || returnDate < iso) setReturnDate(iso);
-              }}
-              error={errors.departureDate}
-            />
-            <TimeField
-              id="hike-departure-time"
-              label="Departure time *"
-              value={departureTime}
-              onChange={setDepartureTime}
-              error={errors.departureTime}
-            />
-          </div>
-          <div className="hike-section__row">
-            <DateField
-              id="hike-return-date"
-              label="Expected return date *"
-              min={departureDate || today}
-              value={returnDate}
-              onChange={setReturnDate}
-              error={errors.returnDate}
-            />
-            <TimeField
-              id="hike-return-time"
-              label="Expected return time *"
-              value={returnTime}
-              onChange={setReturnTime}
-              error={errors.returnTime}
-            />
-          </div>
-          <p className="field__hint">Times are the hut&apos;s local time.</p>
-        </section>
-      </div>
-
-      <aside className="layout__side">
-        <div className="summary hike-summary">
-          <p className="summary__title">Your hike</p>
-          <dl className="hike-summary__list">
-            <div>
-              <dt>Destination</dt>
-              <dd>{destination.trim() || '—'}</dd>
-            </div>
-            <div>
-              <dt>Route</dt>
-              <dd>{route.trim() || '—'}</dd>
-            </div>
-            {filledPoints.length > 0 && (
-              <div>
-                <dt>Passage points</dt>
-                <dd>{filledPoints.join(' → ')}</dd>
-              </div>
-            )}
-            <div>
-              <dt>Departure</dt>
-              <dd>{departure ?? '—'}</dd>
-            </div>
-            <div>
-              <dt>Expected return</dt>
-              <dd>{expectedReturn ?? '—'}</dd>
-            </div>
-            {away && (
-              <div>
-                <dt>Away for</dt>
-                <dd>{away}</dd>
-              </div>
-            )}
-          </dl>
-          <hr className="summary__rule" />
-          {formError && <ErrorNotice message={formError} className="hike-summary__error" />}
-          <button type="submit" className="cta cta--center" disabled={registerHike.isPending}>
-            {registerHike.isPending ? 'Registering…' : 'Register the hike'}
-          </button>
-          {needsFix && (
-            <p role="alert" className="field-error hike-summary__fix">
-              {FIX_FIELDS}
+            <p className="field__hint hike-summary__note">
+              The hut uses these details only if you do not return as expected. * Required fields
             </p>
-          )}
-          <p className="field__hint hike-summary__note">
-            The hut uses these details only if you do not return as expected. * Required fields
-          </p>
-        </div>
-      </aside>
-    </form>
+          </div>
+        </aside>
+      </form>
+      {confirming && (
+        <ConfirmDialog
+          title="Register this hike?"
+          text={`${confirming.destination.trim()}, departure ${dateFull(fromIsoDate(confirming.departureDate))} at ${confirming.departureTime}.`}
+          keepLabel="Keep editing"
+          confirmLabel="Register the hike"
+          busy={registerHike.isPending}
+          busyLabel="Registering…"
+          tone="primary"
+          onKeep={keepEditing}
+          onConfirm={() => registerNow(confirming)}
+        />
+      )}
+    </>
   );
 }
 

@@ -83,6 +83,7 @@ test('a hiker signs in and books a table', async ({ page, registeredUser }) => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Booking request sent');
     await expect(dialog).toContainText('The booking is not confirmed yet');
+    await expect(dialog).toContainText('open the profile icon and choose My bookings');
     await expect(page.getByText('Table 2 (3 seats)')).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Done' }).click();

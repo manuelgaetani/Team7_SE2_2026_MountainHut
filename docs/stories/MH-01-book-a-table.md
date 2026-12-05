@@ -144,6 +144,8 @@ Response `201 Created`:
 
 The page `/book` is linked from the navigation bar. A visitor without a session sees a prompt and link to log in.
 
+Once the request is sent, the dialog that closes the flow also says where the booking is changed or cancelled: _"To change or cancel it later, open the profile icon and choose My bookings."_
+
 The booking interface is organized into interactive components:
 
 1. **Day picker (`DayPicker`):** radio group showing upcoming dates (weekday and day number) in chronological order.

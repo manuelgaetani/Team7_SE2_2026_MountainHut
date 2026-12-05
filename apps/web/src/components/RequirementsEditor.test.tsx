@@ -67,6 +67,17 @@ describe('RequirementsEditor', () => {
     expect(screen.getByRole('button', { name: TEXT.addFirst })).toBeEnabled();
   });
 
+  it('marks the tiles of the needs that exclude an ingredient', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: TEXT.addFirst }));
+
+    expect(group(1).getByText(TEXT.glutenFree).closest('label')).toHaveClass(
+      'diet-option--without',
+    );
+    expect(group(1).getByText(TEXT.vegan).closest('label')).not.toHaveClass('diet-option--without');
+    expect(group(1).getByText(TEXT.other).closest('label')).not.toHaveClass('diet-option--without');
+  });
+
   it('adds an entry with every need of the hut, each named under its icon, plus Other', () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: TEXT.addFirst }));

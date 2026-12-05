@@ -71,6 +71,8 @@ interface ConfirmationHtml {
   day: string;
   time: string;
   rows: [label: string, value: string][];
+  // Where the hiker changes or cancels the booking.
+  note: string;
   closing: string;
 }
 
@@ -111,6 +113,7 @@ function confirmationHtml(content: ConfirmationHtml): string {
 ${rows}
 </table>
 </td></tr>
+<tr><td style="padding:0 32px 8px;font-family:${SANS};font-size:14px;line-height:22px;color:${COLOR.muted};">${escapeHtml(content.note)}</td></tr>
 <tr><td style="padding:16px 32px 32px;font-family:${SERIF};font-size:18px;line-height:26px;color:${COLOR.ink};">${content.closing}</td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
@@ -153,6 +156,9 @@ function bookingEmail(booking: BookingConfirmationData, wording: Wording): Email
 
   const greeting = `Hi ${booking.fullName},`;
   const intro = wording.intro;
+  // The booking lives in the personal area of the hiker: My bookings changes and cancels it.
+  const note =
+    'To change or cancel your booking, sign in and open the profile icon, then My bookings.';
   const closing = 'See you at the hut!';
   const signature = 'Mountain Hut';
   const rows: [label: string, value: string][] = [
@@ -171,6 +177,8 @@ function bookingEmail(booking: BookingConfirmationData, wording: Wording): Email
     '',
     ...rows.map(([label, value]) => `${label}: ${value}`),
     '',
+    note,
+    '',
     closing,
     signature,
   ].join('\n');
@@ -184,6 +192,7 @@ function bookingEmail(booking: BookingConfirmationData, wording: Wording): Email
     day,
     time,
     rows: rows.filter(([label]) => label !== 'Date' && label !== 'Time'),
+    note,
     closing,
   });
 

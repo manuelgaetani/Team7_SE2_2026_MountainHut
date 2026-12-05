@@ -203,6 +203,21 @@ test.describe('MH-10 UI: Define menus', () => {
     expect(await savedText(page.request, slotId)).toBeNull();
   });
 
+  test('focuses the first mandatory field that is empty when the menu is saved', async ({
+    page,
+    employeeUser,
+  }) => {
+    const slotId = newSlot();
+
+    await signIn(page, employeeUser);
+    const dialog = await openEditor(page, await openSlotCard(page, slotId), 'Define');
+    await dialog.getByRole('button', { name: 'Add a dish to Antipasti' }).click();
+    await dialog.getByRole('button', { name: 'Save menu' }).click();
+
+    await expect(dialog.getByText('Enter the name of the dish.')).toBeVisible();
+    await expect(dialog.getByLabel('Name (Italian)')).toBeFocused();
+  });
+
   test('reuses a previous menu and changes it for this slot only', async ({
     page,
     employeeUser,
@@ -260,7 +275,7 @@ test.describe('MH-10 UI: Define menus', () => {
 
     await signIn(page, employeeUser);
     const card = await openSlotCard(page, slotId);
-    await card.getByRole('button', { name: TIME, exact: true }).click();
+    await card.getByRole('button', { name: `Preview the menu of ${TIME}` }).click();
 
     const preview = page.getByRole('dialog').filter({ hasText: 'As hikers see it' });
     await expect(preview.getByRole('heading', { name: 'Primi' })).toBeVisible();
@@ -285,7 +300,7 @@ test.describe('MH-10 UI: Define menus', () => {
     await signIn(page, employeeUser);
     const card = await openSlotCard(page, slotId);
     await expect(card).toContainText('Menu · free text');
-    await card.getByRole('button', { name: TIME, exact: true }).click();
+    await card.getByRole('button', { name: `Preview the menu of ${TIME}` }).click();
 
     const preview = page.getByRole('dialog').filter({ hasText: 'As hikers see it' });
     await expect(preview.locator('strong', { hasText: 'polenta' })).toBeVisible();

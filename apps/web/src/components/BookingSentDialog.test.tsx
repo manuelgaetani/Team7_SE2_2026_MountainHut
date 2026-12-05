@@ -16,6 +16,16 @@ describe('BookingSentDialog', () => {
     expect(gotItBtn).toHaveFocus();
   });
 
+  it('says where the booking can be changed or cancelled', () => {
+    render(<BookingSentDialog summary="Test" onClose={vi.fn()} />);
+
+    expect(
+      screen.getByText(
+        'To change or cancel it later, open the profile icon and choose My bookings.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('shows no requirements section when there are none', () => {
     render(<BookingSentDialog summary="Test" onClose={vi.fn()} />);
     expect(screen.queryByText('Dietary requirements')).not.toBeInTheDocument();

@@ -91,6 +91,15 @@
   vertical-align: middle;
 }
 
+/* A need that excludes an ingredient: its icon is struck through, and the border says so in red
+   without touching the icon or its name. */
+.diet-tag--without {
+  border-color: var(--error);
+}
+.requirements .diet-option--without {
+  border-color: var(--error);
+}
+
 .diet-tag__icon {
   width: 13px;
   height: 13px;

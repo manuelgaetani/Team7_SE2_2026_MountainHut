@@ -361,22 +361,35 @@
   }
 }
 
-/* The time of a slot card: a button that opens the menu as hikers see it. */
-.schedule__time {
+/* The time of a slot card, with the icon that opens the menu as hikers see it next to it. */
+.schedule__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.schedule__menu-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border: 0;
-  border-bottom: 1px dashed currentColor;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   background: none;
   color: inherit;
-  font: inherit;
   cursor: pointer;
 }
-.schedule__time:hover {
+.schedule__menu-icon:hover {
+  border-color: var(--green);
   color: var(--green);
 }
-.schedule__time:focus-visible {
+.schedule__menu-icon:focus-visible {
   outline: 2px solid var(--green-dark);
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+.schedule__menu-icon-glyph {
+  width: 16px;
+  height: 16px;
 }
 
 /* The preview dialog: as wide as the card on Book a table. */

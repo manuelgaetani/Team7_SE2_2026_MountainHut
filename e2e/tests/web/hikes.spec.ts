@@ -27,6 +27,17 @@ const hutDate = (days: number): string =>
 // A day soon, so the calendar is only a few clicks away; each test has its own hiker.
 const soonDay = (): string => hutDate(2 + randomInt(20));
 
+// Registering asks first (MH-20): the question opens above the form, and its own button sends it.
+// A form that still needs a fix opens no question, so the helper serves both cases.
+async function register(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Register the hike' }).click();
+  const question = page.getByRole('alertdialog', { name: 'Register this hike?' });
+  await question.waitFor({ state: 'visible', timeout: 2000 }).catch(() => undefined);
+  if ((await question.count()) > 0) {
+    await question.getByRole('button', { name: 'Register the hike' }).click();
+  }
+}
+
 async function signIn(page: Page, user: TestUser): Promise<void> {
   await page.goto('/login');
   await page.getByLabel('Email').fill(user.email);
@@ -113,7 +124,7 @@ test.describe('MH-20 UI: Register a hike', () => {
     await expect(recap).toContainText('Forca di Presta → Rifugio Tito Zilioli');
     await expect(recap).toContainText('9 h');
 
-    await page.getByRole('button', { name: 'Register the hike' }).click();
+    await register(page);
     const [y, m, d] = day.split('-').map(Number) as [number, number, number];
     const shown = new Intl.DateTimeFormat('en-GB', {
       weekday: 'long',
@@ -182,7 +193,7 @@ test.describe('MH-20 UI: Register a hike', () => {
       await expect(question).toHaveCount(0);
       await expect(page.getByLabel('Passage point 2', { exact: true })).toHaveCount(0);
       await fillWhen(page, soonDay(), '07:30', '15:00');
-      await page.getByRole('button', { name: 'Register the hike' }).click();
+      await register(page);
       await expect(page.getByText(`Hike registered: ${destination},`)).toBeVisible();
 
       const [saved] = await myHikes(loggedInRequest);
@@ -197,6 +208,27 @@ test.describe('MH-20 UI: Register a hike', () => {
     }
   });
 
+  test('asks before registering and registers nothing when the hiker keeps editing', async ({
+    page,
+    registeredUser,
+    loggedInRequest,
+  }) => {
+    await signIn(page, registeredUser);
+    await page.goto('/hikes/new');
+    await page.getByLabel('Destination *').fill('Monte Vettore');
+    await page.getByLabel('Route *').fill('From Forca di Presta');
+    await fillWhen(page, soonDay(), '08:00', '17:00');
+
+    await page.getByRole('button', { name: 'Register the hike' }).click();
+    const question = page.getByRole('alertdialog', { name: 'Register this hike?' });
+    await expect(question).toBeVisible();
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+
+    await expect(question).toHaveCount(0);
+    await expect(page.getByLabel('Destination *')).toHaveValue('Monte Vettore');
+    expect(await myHikes(loggedInRequest)).toEqual([]);
+  });
+
   test('shows what is missing or wrong and registers nothing', async ({
     page,
     registeredUser,
@@ -207,7 +239,7 @@ test.describe('MH-20 UI: Register a hike', () => {
 
     const fixFields = page.getByText('Some fields need a fix: see the messages in the form.');
     await expect(fixFields).toHaveCount(0);
-    await page.getByRole('button', { name: 'Register the hike' }).click();
+    await register(page);
     // Under the button, and the first field to fix takes the focus.
     await expect(fixFields).toBeVisible();
     await expect(page.getByLabel('Destination *')).toBeFocused();
@@ -219,7 +251,7 @@ test.describe('MH-20 UI: Register a hike', () => {
     await page.getByLabel('Route *').fill('From Forca di Presta');
     await page.getByRole('button', { name: 'Add a passage point' }).click();
     await fillWhen(page, soonDay(), '17:00', '08:00');
-    await page.getByRole('button', { name: 'Register the hike' }).click();
+    await register(page);
 
     await expect(
       page.getByText('The expected return must be after the planned departure.'),
@@ -254,7 +286,7 @@ test.describe('MH-20 UI: Register a hike', () => {
     await page.getByLabel('Destination *').fill('Monte Vettore');
     await page.getByLabel('Route *').fill('From Forca di Presta');
     await fillWhen(page, day, '12:00', '19:00');
-    await page.getByRole('button', { name: 'Register the hike' }).click();
+    await register(page);
 
     await expect(
       page.getByText(`This hike overlaps your hike to ${first} (${day} 08:00 – ${day} 17:00)`),

@@ -4,6 +4,7 @@ import {
   emptyTablesChoice,
   nextTableNumber,
   seatsLabel,
+  scheduleErrorMessage,
   slotErrorMessage,
   tablesLabel,
   toTablesSource,
@@ -120,6 +121,29 @@ describe('slotErrorMessage', () => {
   it('shows a generic message for any other failure', () => {
     expect(slotErrorMessage(new ApiError(500, 'boom'))).toBe('Saving failed. Please try again.');
     expect(slotErrorMessage(new Error('network'))).toBe('Saving failed. Please try again.');
+  });
+});
+
+describe('scheduleErrorMessage', () => {
+  it('says that the day could not be read, not that saving failed', () => {
+    expect(scheduleErrorMessage(new ApiError(500, 'boom'))).toBe(
+      'The slots of this day could not be loaded. Please try again.',
+    );
+    expect(scheduleErrorMessage(new Error('network'))).toBe(
+      'The slots of this day could not be loaded. Please try again.',
+    );
+  });
+
+  it('asks to sign in again when the session has expired', () => {
+    expect(scheduleErrorMessage(new ApiError(401, 'Unauthorized'))).toBe(
+      'The session has expired. Please sign in again.',
+    );
+  });
+
+  it.each([403, 404, 422])('shows the message of the API for a %s', (status) => {
+    expect(scheduleErrorMessage(new ApiError(status, 'Explained by the API'))).toBe(
+      'Explained by the API',
+    );
   });
 });
 

@@ -49,6 +49,11 @@ const TEXT = {
   keepPoint: 'Keep passage point',
   remove: 'Remove',
   fixFields: 'Some fields need a fix: see the messages in the form.',
+  confirmTitle: 'Register this hike?',
+  confirmText: 'Monte Vettore, departure Friday 27 November 2026 at 08:00.',
+  keepEditing: 'Keep editing',
+  confirm: 'Register the hike',
+  registering: 'Registering…',
 } as const;
 
 const HIKES_URL = '/api/hikes';
@@ -134,7 +139,14 @@ function fillWhere(destination = 'Monte Vettore', route = 'From Forca di Presta'
   type(TEXT.route, route);
 }
 
-const submit = () => fireEvent.click(screen.getByRole('button', { name: TEXT.submit }));
+// Sending the form asks first (MH-20): the helper answers the question, as a hiker who means it.
+const send = () => fireEvent.click(screen.getByRole('button', { name: TEXT.submit }));
+const confirmQuestion = () => screen.getByRole('alertdialog', { name: TEXT.confirmTitle });
+const submit = () => {
+  send();
+  const question = screen.queryByRole('alertdialog', { name: TEXT.confirmTitle });
+  if (question) fireEvent.click(within(question).getByRole('button', { name: TEXT.confirm }));
+};
 
 // Removing a passage point asks first, in a popup above the page.
 const removeQuestion = () => screen.getByRole('alertdialog', { name: TEXT.removeTitle });
@@ -155,6 +167,76 @@ describe('RegisterHikePage (MH-20)', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  describe('registering asks first', () => {
+    it('asks before registering and sends nothing until the answer', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere();
+      fillWhen();
+
+      send();
+
+      expect(confirmQuestion()).toBeInTheDocument();
+      expect(within(confirmQuestion()).getByText(TEXT.confirmText)).toBeInTheDocument();
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('keeps the form as it is when the answer is Keep editing', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere();
+      fillWhen();
+
+      send();
+      fireEvent.click(within(confirmQuestion()).getByRole('button', { name: TEXT.keepEditing }));
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(screen.getByLabelText(TEXT.destination)).toHaveValue('Monte Vettore');
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('registers the hike once when the question is confirmed', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere();
+      fillWhen();
+
+      send();
+      fireEvent.click(within(confirmQuestion()).getByRole('button', { name: TEXT.confirm }));
+
+      expect(await screen.findByText(TEXT.registered)).toBeInTheDocument();
+      expect(posts(fetchMock)).toHaveLength(1);
+    });
+
+    it('asks once when the form is sent twice with Enter', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere();
+      fillWhen();
+
+      const form = screen.getByLabelText(TEXT.destination).closest('form')!;
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+
+      expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('does not ask while a field needs a fix', async () => {
+      const fetchMock = stub();
+      await openPage();
+      fillWhere('', 'From Forca di Presta');
+      fillWhen();
+
+      send();
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(screen.getByText(TEXT.destinationRequired)).toBeInTheDocument();
+      expect(document.activeElement).toBe(screen.getByLabelText(TEXT.destination));
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
   });
 
   describe('access', () => {
