@@ -27,8 +27,14 @@ export async function fetchSlotMenu(slotId: number): Promise<SlotMenu | null> {
 
 // The menus already written (each text once, with its latest slot), the latest slot first:
 // the ones the staff can start from. Staff only.
-export async function fetchPastMenus(): Promise<PastMenu[]> {
-  const menus = await apiGet<ApiPreviousMenu[]>('/menus');
+export async function fetchPastMenus(before?: {
+  date: string;
+  startTime: string;
+}): Promise<PastMenu[]> {
+  const path = before
+    ? `/menus?${new URLSearchParams({ beforeDate: before.date, beforeTime: before.startTime }).toString()}`
+    : '/menus';
+  const menus = await apiGet<ApiPreviousMenu[]>(path);
   return menus.map((m) => ({
     ...toSlotMenu(m),
     date: m.date,

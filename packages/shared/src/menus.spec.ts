@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_MENU_LENGTH, MENU_ERRORS, defineMenuSchema } from './menus.js';
+import {
+  MAX_MENU_LENGTH,
+  MENU_ERRORS,
+  defineMenuSchema,
+  previousMenusQuerySchema,
+} from './menus.js';
 
 // Spec MH-10: Define menus.
 // An employee writes the menu of a slot as free text. The text can use basic formatting
@@ -189,5 +194,22 @@ describe('MENU_ERRORS', () => {
   it('has a different message for each case', () => {
     const messages = Object.values(MENU_ERRORS);
     expect(new Set(messages).size).toBe(messages.length);
+  });
+});
+
+describe('previousMenusQuerySchema', () => {
+  it('accepts empty query or matching beforeDate and beforeTime', () => {
+    expect(previousMenusQuerySchema.safeParse({}).success).toBe(true);
+    expect(
+      previousMenusQuerySchema.safeParse({ beforeDate: '2026-12-07', beforeTime: '20:00' }).success,
+    ).toBe(true);
+  });
+
+  it('rejects partial or malformed cutoff parameters', () => {
+    expect(previousMenusQuerySchema.safeParse({ beforeDate: '2026-12-07' }).success).toBe(false);
+    expect(previousMenusQuerySchema.safeParse({ beforeTime: '20:00' }).success).toBe(false);
+    expect(
+      previousMenusQuerySchema.safeParse({ beforeDate: '2026-02-30', beforeTime: '20:00' }).success,
+    ).toBe(false);
   });
 });

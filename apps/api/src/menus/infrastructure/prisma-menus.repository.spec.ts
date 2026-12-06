@@ -229,5 +229,14 @@ describe('PrismaMenusRepository', () => {
       expect(sql).toContain("to_char(s.start_time, 'HH24:MI')");
       expect(sql).toContain("to_char(s.end_time, 'HH24:MI')");
     });
+
+    it('filters strictly before the cutoff date and start time when provided', async () => {
+      client.$queryRaw.mockResolvedValue([]);
+      await repository.findPrevious(50, { date: '2026-12-07', startTime: '20:00' });
+      const sql = queryText();
+      expect(sql).toContain('WHERE s.date < ?::date');
+      expect(sql).toContain('(s.date = ?::date AND s.start_time < ?::time)');
+      expect(queryValues()).toEqual(['2026-12-07', '2026-12-07', '20:00', 50]);
+    });
   });
 });

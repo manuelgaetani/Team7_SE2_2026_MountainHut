@@ -24,7 +24,7 @@ export function NotFoundPage() {
             <span aria-hidden="true">→</span>
           </Link>
           {offerBooking && (
-            <Link to="/book" className="pill">
+            <Link to="/book" className="pill pill--outline">
               Book a table
             </Link>
           )}

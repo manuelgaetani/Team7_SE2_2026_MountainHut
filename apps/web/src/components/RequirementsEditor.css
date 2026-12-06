@@ -91,10 +91,13 @@
   vertical-align: middle;
 }
 
-/* A need that excludes an ingredient: its icon is struck through, and the border says so in red
-   without touching the icon or its name. */
+/* A need that excludes an ingredient (or an Other allergy): its icon is struck through or marked,
+   and it wears the allergy tag colours (pink fill, red border and text). */
 .diet-tag--without {
   border-color: var(--error);
+  background: #f4dcd9;
+  color: var(--error);
+  font-weight: 700;
 }
 .requirements .diet-option--without {
   border-color: var(--error);

@@ -103,9 +103,13 @@ describe('MyBookingsPage', () => {
     expect(first).toHaveTextContent('Confirmed');
     const requirements = within(first).getAllByRole('listitem');
     expect(requirements.map((li) => li.textContent)).toEqual([
-      'Allergies1 vegan, peanut allergy',
+      '1 vegan, peanut allergy',
       '2 vegetarians',
     ]);
+    expect(requirements[0].querySelector('.diet-tag--without')).toHaveTextContent(
+      '1 vegan, peanut allergy',
+    );
+    expect(requirements[1].querySelector('.diet-tag--without')).toBeNull();
 
     const second = card('Sunday 6 December 2026');
     expect(second).toHaveTextContent('Dec06');

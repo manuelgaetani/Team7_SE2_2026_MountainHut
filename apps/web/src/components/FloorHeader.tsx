@@ -9,7 +9,7 @@ function BackLink() {
   const date = state?.date;
   const to = isIsoDate(date) ? `/staff/slots?date=${date}` : '/staff/slots';
   return (
-    <Link to={to} className="pill floor-header__back">
+    <Link to={to} className="pill pill--outline floor-header__back">
       Back to the time slots
     </Link>
   );

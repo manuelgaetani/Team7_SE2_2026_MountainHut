@@ -61,6 +61,10 @@ body {
   gap: 4px;
 }
 
+.nav-toggle {
+  display: none;
+}
+
 .nav-link {
   position: relative;
   padding: 10px 14px;
@@ -222,6 +226,7 @@ body {
    (Repeat weekly schedule, Define tables, Add a table, Add a dish). */
 .pill.pill--outline {
   border: 2px solid var(--green);
+  color: var(--green-dark);
   transition:
     background-color 120ms ease,
     color 120ms ease;
@@ -250,7 +255,8 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .pill--outline,
-  .pill--remove {
+  .pill--remove,
+  .pill--hero {
     transition: none;
   }
 }
@@ -261,14 +267,26 @@ body {
 }
 
 .pill--hero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 14px 24px;
-  border-color: #fff;
+  border: 2px solid rgb(255 255 255 / 0.85);
+  border-radius: 999px;
+  background: rgb(23 61 51 / 0.45);
   color: #fff;
   font-size: 0.9rem;
+  font-weight: 700;
   text-align: center;
+  backdrop-filter: blur(4px);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .pill--hero:hover {
+  border-color: #fff;
   background: #fff;
   color: var(--ink);
 }
@@ -517,13 +535,6 @@ a.button-primary {
   gap: 24px;
 }
 
-/* Staff home: the buttons stacked, all as wide as the longest one. */
-.home-hero__actions {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .home-section,
 .home-hero__content {
   width: min(100% - 40px, 1160px);
@@ -562,10 +573,16 @@ a.button-primary {
 }
 
 .home-hero__actions {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
+}
+
+.home-hero__actions .button-primary--inline {
+  margin-top: 0;
+  padding: 14px 24px;
+  border: 2px solid var(--ink);
 }
 
 .eyebrow {
@@ -685,30 +702,76 @@ a.button-primary {
   line-height: 1.7;
 }
 
-/* On phones the brand and the account buttons must fit on one line each */
+/* On phones the top bar stays on one row with a hamburger button opening the section links. */
 @media (max-width: 600px) {
   .site-header {
     padding: 8px 16px;
   }
 
-  .nav,
-  .nav-actions {
-    gap: 8px;
+  .nav {
+    position: relative;
+    flex-wrap: nowrap;
+    min-height: 54px;
+    gap: 10px;
   }
 
-  /* The links take their own row under the brand and the account. */
+  .nav-toggle {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .nav-toggle:hover,
+  .nav-toggle[aria-expanded='true'] {
+    border-color: var(--ink);
+  }
+
   .nav-links {
-    order: 3;
-    flex-basis: 100%;
+    display: none;
+  }
+
+  .nav-links.nav-links--open {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    left: 0;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 16px 40px rgb(20 28 22 / 0.18);
+  }
+
+  .nav-links--open .nav-link {
+    padding: 12px 14px;
+    font-size: 0.95rem;
+  }
+
+  .nav-links--open .nav-link--active {
+    background: var(--tab-bg);
+  }
+
+  .nav-links--open .nav-link--active::after {
+    display: none;
   }
 
   .nav-actions {
+    flex-wrap: nowrap;
+    gap: 8px;
     margin-left: auto;
-  }
-
-  .nav-link {
-    padding: 8px 10px;
-    font-size: 0.85rem;
   }
 
   .profile-menu__name {
@@ -860,22 +923,7 @@ a.button-primary {
   }
 }
 
-/* Party requirements with allergies: one mark and one checkbox colour on every page. */
-/* Same box as the need tags (.diet-tag): same border, height and alignment on one line. */
-.allergy-badge {
-  display: inline-flex;
-  align-items: center;
-  margin: 4px 6px 4px 0;
-  padding: 1px 8px;
-  border: 1px solid #f4dcd9;
-  border-radius: 999px;
-  background: #f4dcd9;
-  color: var(--error);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.6;
-  vertical-align: middle;
-}
+/* Party requirements with allergies: checkbox accent colour on every page. */
 .requirement__allergy input[type='checkbox'] {
   accent-color: var(--error);
 }

@@ -217,6 +217,22 @@ describe('MenusController', () => {
       expect(res.body).toEqual([]);
     });
 
+    it('forwards beforeDate and beforeTime to the service when provided', async () => {
+      menus.listPrevious.mockResolvedValue([]);
+      await request(app.getHttpServer())
+        .get('/menus?beforeDate=2026-12-07&beforeTime=20:00')
+        .expect(200);
+      expect(menus.listPrevious).toHaveBeenCalledWith({
+        date: '2026-12-07',
+        startTime: '20:00',
+      });
+    });
+
+    it('answers 400 when only one of beforeDate or beforeTime is given', async () => {
+      await request(app.getHttpServer()).get('/menus?beforeDate=2026-12-07').expect(400);
+      expect(menus.listPrevious).not.toHaveBeenCalled();
+    });
+
     it('answers 403 to a hiker without calling the service', async () => {
       role = 'HIKER';
       await request(app.getHttpServer()).get('/menus').expect(403);

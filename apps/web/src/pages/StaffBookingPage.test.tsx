@@ -363,8 +363,8 @@ describe('StaffBookingPage (MH-07)', () => {
     addRequirement(4, '', false, ['Soy-free', 'Vegan']);
 
     const recap = screen.getByRole('list', { name: 'Requirements of the party' });
-    expect(within(recap).getAllByText('Allergies')).toHaveLength(3);
-    expect(within(recap).getByText('Soy-free')).toHaveClass('diet-tag');
+    expect(recap.querySelectorAll('.diet-tag--without')).toHaveLength(3);
+    expect(within(recap).getByText('Soy-free')).toHaveClass('diet-tag', 'diet-tag--without');
 
     fireEvent.click(screen.getByRole('button', { name: TEXT.submit }));
 

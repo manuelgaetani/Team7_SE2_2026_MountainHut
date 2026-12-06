@@ -14,8 +14,11 @@ export function useSlotMenu(slotId: number | null) {
 }
 
 // The saved menus the staff can reuse (staff only: hikers get 403).
-export function usePastMenus() {
-  return useQuery({ queryKey: [...MENUS_KEY, 'past'] as const, queryFn: fetchPastMenus });
+export function usePastMenus(before?: { date: string; startTime: string }) {
+  return useQuery({
+    queryKey: [...MENUS_KEY, 'past', before?.date ?? null, before?.startTime ?? null] as const,
+    queryFn: () => fetchPastMenus(before),
+  });
 }
 
 export function useSaveSlotMenu() {

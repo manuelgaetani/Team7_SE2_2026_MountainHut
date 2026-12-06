@@ -249,6 +249,18 @@
   background: #d7ecd0;
   font-weight: 600;
 }
+.meals-chip--without {
+  border-color: var(--error);
+}
+.meals-chip--without:hover {
+  border-color: var(--error);
+  background: #faf0ee;
+}
+.meals-chip--without:has(.meals-chip__input:checked) {
+  border-color: var(--error);
+  background: #f4dcd9;
+  color: var(--error);
+}
 .meals-chip:has(.meals-chip__input:focus-visible) {
   outline: 2px solid var(--green-dark);
   outline-offset: 2px;
