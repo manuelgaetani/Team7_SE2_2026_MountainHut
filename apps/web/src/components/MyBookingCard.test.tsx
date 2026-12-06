@@ -14,7 +14,6 @@ const TEXT = {
   confirmChanges: 'Confirm changes',
   more: 'More guests',
   dietaryTitle: 'Dietary requirements',
-  allergiesBadge: 'Allergies',
   pendingNote: "We'll email you as soon as the request is confirmed.",
   lockedNotice:
     'This booking can no longer be changed: changes are admitted up to 48 hours before the booked date.',
@@ -83,7 +82,7 @@ describe('MyBookingCard', () => {
     expect(screen.getByRole('article')).toHaveTextContent('12:30 · 1 person');
   });
 
-  it('renders dietary requirements with the Allergies badge only on flagged items', () => {
+  it('renders dietary requirements with allergy tags only on flagged items', () => {
     renderCard({
       ...baseBooking,
       requirements: [
@@ -95,10 +94,14 @@ describe('MyBookingCard', () => {
     expect(screen.getByText(TEXT.dietaryTitle)).toBeVisible();
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(2);
-    expect(within(items[0]).getByText(TEXT.allergiesBadge)).toBeVisible();
-    expect(items[0]).toHaveTextContent('peanut allergy');
-    expect(within(items[1]).queryByText(TEXT.allergiesBadge)).not.toBeInTheDocument();
-    expect(items[1]).toHaveTextContent('2 vegetarians');
+    expect(within(items[0]).getByText('peanut allergy').closest('span')).toHaveClass(
+      'diet-tag',
+      'diet-tag--without',
+    );
+    expect(within(items[1]).getByText('2 vegetarians').closest('span')).toHaveClass('diet-tag');
+    expect(within(items[1]).getByText('2 vegetarians').closest('span')).not.toHaveClass(
+      'diet-tag--without',
+    );
   });
 
   it('shows pending note when PENDING booking has no requirements, and hides it when requirements exist', () => {

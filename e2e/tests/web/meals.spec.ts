@@ -275,10 +275,10 @@ test.describe('MH-11 UI: From the menu to a table', () => {
     );
     await expect(page).toHaveURL(booking);
 
-    // Not signed in: the link of the notice carries the booking page and its slot.
+    // Not signed in: the link of the guest card carries the booking page and its slot.
     await page
-      .locator('.notice', { hasText: 'to book a table' })
-      .getByRole('link', { name: 'Sign in', exact: true })
+      .locator('.booking-guest', { hasText: 'to book a table' })
+      .getByRole('link', { name: 'Sign in' })
       .click();
     await page.getByLabel('Email').fill(registeredUser.email);
     await page.getByLabel('Password', { exact: true }).fill(registeredUser.password);

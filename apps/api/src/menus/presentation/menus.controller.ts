@@ -7,11 +7,17 @@ import {
   Param,
   ParseIntPipe,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
-import type { DefineMenuInput, PreviousMenu, SlotMenu } from '@mountain-hut/shared';
-import { defineMenuSchema } from '@mountain-hut/shared';
+import type {
+  DefineMenuInput,
+  PreviousMenu,
+  PreviousMenusQuery,
+  SlotMenu,
+} from '@mountain-hut/shared';
+import { defineMenuSchema, previousMenusQuerySchema } from '@mountain-hut/shared';
 import { AuthGuard } from '../../auth/presentation/auth.guard.js';
 import { Roles } from '../../auth/presentation/roles.decorator.js';
 import { RolesGuard } from '../../auth/presentation/roles.guard.js';
@@ -56,7 +62,13 @@ export class MenusController {
 
   // The menus already written, to reuse (and change) one of them for another slot.
   @Get('menus')
-  listPrevious(): Promise<PreviousMenu[]> {
-    return this.menus.listPrevious();
+  listPrevious(
+    @Query(new ZodValidationPipe(previousMenusQuerySchema)) query: PreviousMenusQuery = {},
+  ): Promise<PreviousMenu[]> {
+    const before =
+      query.beforeDate && query.beforeTime
+        ? { date: query.beforeDate, startTime: query.beforeTime }
+        : undefined;
+    return before ? this.menus.listPrevious(before) : this.menus.listPrevious();
   }
 }

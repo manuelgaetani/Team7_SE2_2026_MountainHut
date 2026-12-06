@@ -535,3 +535,46 @@ body:has(.dialog-backdrop) {
     margin-left: auto;
   }
 }
+
+/* Guest prompt on Book a table when not signed in. */
+.booking-guest {
+  max-width: 640px;
+  padding: 24px 26px;
+}
+.booking-guest__title {
+  margin: 0 0 8px;
+  font: 400 22px/1.2 var(--font-serif);
+}
+.booking-guest__text {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.booking-guest__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.booking-guest__actions .button-primary--inline {
+  margin-top: 0;
+}
+.booking-guest__actions .pill {
+  padding: 13px 22px;
+  font-size: 0.9rem;
+}
+.booking-guest__explore {
+  display: grid;
+  gap: 10px;
+}
+.booking-guest__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.booking-guest__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}

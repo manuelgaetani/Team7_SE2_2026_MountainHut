@@ -160,7 +160,7 @@ function MenuForm({ slot, saved, onDone, onClose }: MenuEditorProps & { saved: S
   const remove = useDeleteSlotMenu();
   // While a request is on its way the dialog stays open and the menu as it is.
   const busy = save.isPending || remove.isPending;
-  const past = usePastMenus();
+  const past = usePastMenus({ date: slot.date, startTime: slot.startTime });
   const time = `${slot.startTime}–${slot.endTime}`;
   // The courses of this slot's menu; null without a menu, or for a free text sent straight to
   // the API, which the editor cannot open (saving replaces it).
@@ -206,7 +206,11 @@ function MenuForm({ slot, saved, onDone, onClose }: MenuEditorProps & { saved: S
   const focusAfterRender = useRef<string | null>(null);
   useEffect(() => {
     if (focusAfterRender.current === null) return;
-    document.getElementById(focusAfterRender.current)?.focus();
+    const el = document.getElementById(focusAfterRender.current);
+    if (el) {
+      el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      el.focus();
+    }
     focusAfterRender.current = null;
   });
 
@@ -331,8 +335,9 @@ function MenuForm({ slot, saved, onDone, onClose }: MenuEditorProps & { saved: S
     }
     setErrors(found);
     if (Object.keys(found).length > 0) {
-      // The focus goes to the first field to fix; a menu too long for the API has no field.
-      focusAfterRender.current = firstFieldToFix(courses, found);
+      // Scroll and focus directly on the first field to fix (or the top notice if form-level).
+      focusAfterRender.current =
+        firstFieldToFix(courses, found) ?? (found.form ? 'menu-form-error' : null);
       return;
     }
     save.mutate(
@@ -386,6 +391,21 @@ function MenuForm({ slot, saved, onDone, onClose }: MenuEditorProps & { saved: S
               : 'Pick a previous menu to reuse it, then change what you need.'}
           </p>
         </div>
+
+        <p className="notice notice--ok menu-editor__limits">
+          You can define at most {MAX_COURSES} courses, with up to {MAX_DISHES} dishes per course.
+        </p>
+
+        {errors.form && (
+          <p
+            id="menu-form-error"
+            role="alert"
+            className="notice notice--error menu-editor__form-error"
+            tabIndex={-1}
+          >
+            {errors.form}
+          </p>
+        )}
 
         {courses.map((course, c) => (
           <fieldset key={course.key} className="menu-course">
@@ -489,40 +509,32 @@ function MenuForm({ slot, saved, onDone, onClose }: MenuEditorProps & { saved: S
               );
             })}
 
-            <button
-              type="button"
-              className="pill pill--outline menu-course__add"
-              disabled={course.dishes.length >= MAX_DISHES}
-              onClick={() =>
-                updateCourse(course.key, { dishes: [...course.dishes, emptyDishDraft()] })
-              }
-            >
-              {course.dishes.length >= MAX_DISHES
-                ? `At most ${MAX_DISHES} dishes`
-                : `Add a dish to ${course.name || `course ${c + 1}`}`}
-            </button>
+            {course.dishes.length < MAX_DISHES ? (
+              <button
+                type="button"
+                className="pill pill--outline menu-course__add"
+                onClick={() =>
+                  updateCourse(course.key, { dishes: [...course.dishes, emptyDishDraft()] })
+                }
+              >
+                {`Add a dish to ${course.name || `course ${c + 1}`}`}
+              </button>
+            ) : (
+              <p className="field__hint">At most {MAX_DISHES} dishes in this course.</p>
+            )}
           </fieldset>
         ))}
 
-        <button
-          type="button"
-          className="pill pill--outline menu-editor__add-course"
-          disabled={courses.length >= MAX_COURSES}
-          onClick={() => edit([...courses, { key: nextKey(), name: '', dishes: [] }])}
-        >
-          {courses.length >= MAX_COURSES ? `At most ${MAX_COURSES} courses` : 'Add a course'}
-        </button>
+        {courses.length < MAX_COURSES && (
+          <button
+            type="button"
+            className="pill pill--outline menu-editor__add-course"
+            onClick={() => edit([...courses, { key: nextKey(), name: '', dishes: [] }])}
+          >
+            Add a course
+          </button>
+        )}
 
-        {errors.form && (
-          <p role="alert" className="field-error">
-            {errors.form}
-          </p>
-        )}
-        {Object.keys(errors).some((k) => k !== 'form') && (
-          <p role="alert" className="field-error">
-            Some fields need a fix: see the messages above.
-          </p>
-        )}
         {saveError && <ErrorNotice message={saveError} />}
 
         {saved && (

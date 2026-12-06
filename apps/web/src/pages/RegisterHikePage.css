@@ -86,17 +86,8 @@
   border-color: var(--green-dark);
 }
 .hike-presets__clear {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 11px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.hike-presets__clear:hover {
-  color: var(--green-dark);
+  padding: 6px 14px;
+  font-size: 12px;
 }
 
 /* Passage points: numbered rows, in the order they are passed. */

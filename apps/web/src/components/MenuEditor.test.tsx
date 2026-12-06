@@ -29,8 +29,8 @@ const TEXT = {
   description: 'Description',
   addDish: 'Add a dish to Antipasti',
   addCourse: 'Add a course',
-  maxCourses: 'At most 4 courses',
-  maxDishes: 'At most 4 dishes',
+  limitsNotice: 'You can define at most 4 courses, with up to 4 dishes per course.',
+  maxDishesHint: 'At most 4 dishes in this course.',
   save: 'Save menu',
   saving: 'Saving menu…',
   close: 'Close',
@@ -40,7 +40,6 @@ const TEXT = {
   undo: 'Undo',
   saved: 'Menu saved for 19:00–21:00.',
   noDish: 'Add at least one dish.',
-  fixFields: 'Some fields need a fix: see the messages above.',
   dishName: 'Enter the name of the dish.',
   englishName: 'Enter the English name.',
   priceAboveZero: 'Enter a price above 0, such as 12 or 9.50.',
@@ -133,7 +132,7 @@ function stubMenuApi({
     if (url === '/api/auth/me') return Promise.resolve(json(employeeUser));
     if (url === '/api/auth/refresh') return Promise.resolve(refresh());
     if (url.startsWith('/api/slots/schedule')) return Promise.resolve(json([slot]));
-    if (url === '/api/menus') return Promise.resolve(past());
+    if (url.startsWith('/api/menus')) return Promise.resolve(past());
     if (url === MENU_URL && init?.method === 'PUT') {
       return Promise.resolve(put(JSON.parse(init.body as string) as { text: string }));
     }
@@ -239,7 +238,7 @@ describe('MenuEditor (MH-10)', () => {
     });
 
     it('starts a slot without a menu from the four default courses (R1, R2)', async () => {
-      stubMenuApi();
+      const fetchMock = stubMenuApi();
       renderSlotsPage();
 
       const dialog = await openEditor();
@@ -251,8 +250,15 @@ describe('MenuEditor (MH-10)', () => {
       expect(within(dialog).getByLabelText(TEXT.startFrom)).toHaveValue('empty');
       expect(within(dialog).queryByRole('option', { name: TEXT.thisMenu })).not.toBeInTheDocument();
       expect(within(dialog).getByText(TEXT.reuseHint)).toBeInTheDocument();
-      // Four courses already: no fifth one.
-      expect(within(dialog).getByRole('button', { name: TEXT.maxCourses })).toBeDisabled();
+      // Limits notice sits at the top (not a button); Add a course is hidden at 4 courses.
+      expect(within(dialog).getByText(TEXT.limitsNotice).tagName).toBe('P');
+      expect(
+        within(dialog).queryByRole('button', { name: TEXT.addCourse }),
+      ).not.toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/menus?beforeDate=2026-11-04&beforeTime=19%3A00',
+        expect.anything(),
+      );
     });
 
     it('opens the saved menu of the slot with its dishes (R1)', async () => {
@@ -308,7 +314,9 @@ describe('MenuEditor (MH-10)', () => {
       expect(within(dish).getByText(TEXT.englishName)).toBeInTheDocument();
       expect(within(dish).getByText(TEXT.priceAboveZero)).toBeInTheDocument();
       expect(within(dish).getByLabelText(TEXT.name)).toHaveAttribute('aria-invalid', 'true');
-      expect(within(dialog).getByText(TEXT.fixFields)).toHaveAttribute('role', 'alert');
+      expect(
+        within(dialog).queryByText('Some fields need a fix: see the messages above.'),
+      ).not.toBeInTheDocument();
       expect(putCalls(fetchMock)).toHaveLength(0);
     });
 
@@ -412,8 +420,11 @@ describe('MenuEditor (MH-10)', () => {
       await within(dialog).findByRole('option', { name: TEXT.pastMenu });
       fireEvent.change(startFrom, { target: { value: '7' } });
 
-      // Four dishes in every course: no more can be added.
-      expect(within(dialog).getAllByRole('button', { name: TEXT.maxDishes })).toHaveLength(4);
+      // Four dishes in every course: no more can be added, shown as plain hints.
+      expect(within(dialog).getAllByText(TEXT.maxDishesHint)).toHaveLength(4);
+      expect(
+        within(dialog).queryByRole('button', { name: /^Add a dish to / }),
+      ).not.toBeInTheDocument();
       fireEvent.click(within(dialog).getByRole('button', { name: TEXT.save }));
 
       expect(await within(dialog).findByText(TEXT.tooLong)).toHaveAttribute('role', 'alert');

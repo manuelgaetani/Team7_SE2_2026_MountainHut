@@ -117,8 +117,34 @@ function ProfileMenu({ user }: { user: AuthUser }) {
 export function NavBar() {
   const { data: user, isPending } = useCurrentUser();
   const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  const navMenuId = useId();
   // The auth pages already have their own Sign in / Register tabs.
   const onAuthPage = pathname === '/login' || pathname === '/register';
+
+  // A new page closes the mobile navigation drawer.
+  const [shownFor, setShownFor] = useState(pathname);
+  if (shownFor !== pathname) {
+    setShownFor(pathname);
+    setMenuOpen(false);
+  }
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      if (!navRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
 
   let links = null;
   let account = null;
@@ -180,11 +206,45 @@ export function NavBar() {
   }
 
   return (
-    <nav className="nav">
+    <nav className="nav" ref={navRef}>
+      {links && (
+        <button
+          type="button"
+          className="nav-toggle"
+          aria-label="Navigation menu"
+          aria-expanded={menuOpen}
+          aria-controls={navMenuId}
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            {menuOpen ? (
+              <path
+                d="M6 6l12 12M18 6 6 18"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+            ) : (
+              <path
+                d="M4 7h16M4 12h16M4 17h16"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+            )}
+          </svg>
+        </button>
+      )}
       <Link to="/" className="brand">
         Mountain Hut
       </Link>
-      <div className="nav-links">{links}</div>
+      <div
+        id={navMenuId}
+        className={menuOpen ? 'nav-links nav-links--open' : 'nav-links'}
+        onClick={() => setMenuOpen(false)}
+      >
+        {links}
+      </div>
       <div className="nav-actions">{account}</div>
     </nav>
   );

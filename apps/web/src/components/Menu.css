@@ -199,6 +199,32 @@
   font-style: italic;
 }
 
+/* On Book a table, the menu sits in the right sidebar below BookingSummary as a single column. */
+.layout__side .menu-card {
+  margin-top: 0;
+}
+.layout__side .menu-card__head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 20px 20px 8px;
+}
+.layout__side .menu-card__title {
+  font-size: 1.65rem;
+}
+.layout__side .menu-card__courses {
+  columns: 1;
+  padding: 8px 20px 20px;
+}
+.layout__side .menu-card__state,
+.layout__side .menu-card__free {
+  margin: 8px 20px 20px;
+}
+.layout__side .menu-legend {
+  justify-content: flex-start;
+  padding: 10px 20px;
+}
+
 @media (max-width: 600px) {
   .menu-card__head,
   .menu-card__courses {
@@ -402,6 +428,19 @@
 .menu-editor__add-course {
   justify-self: start;
 }
+.menu-editor__limits,
+.menu-editor__form-error {
+  margin: 0;
+}
+.menu-editor .field input[aria-invalid='true'],
+.menu-editor .field textarea[aria-invalid='true'] {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
+}
+.menu-editor .field input[aria-invalid='true']:focus,
+.menu-editor .field textarea[aria-invalid='true']:focus {
+  outline-color: var(--error);
+}
 
 /* The buttons of the menu dialog stay at its bottom edge while the dishes scroll. */
 .menu-editor__footer {
@@ -421,6 +460,7 @@
 .menu-editor__delete {
   justify-self: start;
 }
+
 @media (max-width: 600px) {
   .menu-editor__footer {
     bottom: -20px;

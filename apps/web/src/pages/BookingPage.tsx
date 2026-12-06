@@ -161,6 +161,7 @@ function BookingFlow() {
             tables={book.isSuccess ? book.data.tables : null}
             requirements={filledRequirements(requirements)}
           />
+          {slot && <SlotMenuCard slotId={slot.id} time={`${slot.startTime}–${slot.endTime}`} />}
         </div>
 
         {sent && (
@@ -175,7 +176,6 @@ function BookingFlow() {
           />
         )}
       </div>
-      {slot && <SlotMenuCard slotId={slot.id} time={`${slot.startTime}–${slot.endTime}`} />}
     </>
   );
 }
@@ -188,10 +188,40 @@ export function BookingPage() {
   if (!isPending) {
     if (!user) {
       content = (
-        <p className="notice notice--ok">
-          {/* Back here after signing in, with the date and time chosen elsewhere (MH-04, MH-11). */}
-          <Link to={authPath('/login', pathname + search)}>Sign in</Link> to book a table.
-        </p>
+        <section className="summary booking-guest" aria-labelledby="booking-guest-title">
+          <h3 id="booking-guest-title" className="booking-guest__title">
+            Sign in to reserve your table
+          </h3>
+          <p className="booking-guest__text">
+            Sign in to book a table. With a hiker account you can reserve up to 2 hours before
+            service, add dietary needs, and change or cancel anytime from My bookings.
+          </p>
+          <div className="booking-guest__actions">
+            {/* Back here after signing in or registering, with any chosen date/time (MH-04, MH-11). */}
+            <Link
+              to={authPath('/login', pathname + search)}
+              className="button-primary button-primary--inline"
+            >
+              <span>Sign in</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+            <Link to={authPath('/register', pathname + search)} className="pill pill--outline">
+              Register
+            </Link>
+          </div>
+          <hr className="summary__rule" />
+          <div className="booking-guest__explore">
+            <p className="booking-guest__hint">Just looking around? No account needed:</p>
+            <div className="booking-guest__links">
+              <Link to="/availability" className="pill pill--outline">
+                Check availability
+              </Link>
+              <Link to="/meals" className="pill pill--outline">
+                Meal times &amp; menu
+              </Link>
+            </div>
+          </div>
+        </section>
       );
     } else if (isStaff(user)) {
       content = <p className="notice notice--ok">Staff accounts cannot book a table.</p>;

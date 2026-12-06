@@ -255,6 +255,15 @@ describe('MenusService', () => {
       expect(repo.findPrevious).toHaveBeenCalledWith(PREVIOUS_MENUS_LIMIT);
     });
 
+    it('forwards the cutoff to the repository when given', async () => {
+      repo.findPrevious.mockResolvedValue([]);
+      await service.listPrevious({ date: '2026-12-07', startTime: '20:00' });
+      expect(repo.findPrevious).toHaveBeenCalledWith(PREVIOUS_MENUS_LIMIT, {
+        date: '2026-12-07',
+        startTime: '20:00',
+      });
+    });
+
     it('answers an empty list when no menu was written yet', async () => {
       repo.findPrevious.mockResolvedValue([]);
       await expect(service.listPrevious()).resolves.toEqual([]);

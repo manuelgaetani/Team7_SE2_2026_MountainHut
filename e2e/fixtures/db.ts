@@ -190,3 +190,30 @@ export function setUserRole(email: string, role: 'EMPLOYEE' | 'WARDEN' | 'HIKER'
   const quoted = email.replaceAll("'", "''");
   sql(`UPDATE users SET role = '${role}' WHERE email = '${quoted}';`);
 }
+
+// Removes a test user and all rows referencing them so E2E runs leave no test accounts behind.
+export function deleteUserByEmail(email: string): void {
+  const q = quote(email);
+  sql(`DELETE FROM notifications
+       WHERE user_id IN (SELECT id FROM users WHERE email = ${q})
+          OR booking_id IN (
+            SELECT b.id FROM bookings b
+            JOIN hikers h ON h.id = b.hiker_id
+            JOIN users u ON u.id = h.user_id
+            WHERE u.email = ${q}
+          );
+       DELETE FROM booking_tables
+       WHERE booking_id IN (
+         SELECT b.id FROM bookings b
+         JOIN hikers h ON h.id = b.hiker_id
+         JOIN users u ON u.id = h.user_id
+         WHERE u.email = ${q}
+       );
+       DELETE FROM bookings
+       WHERE hiker_id IN (
+         SELECT h.id FROM hikers h
+         JOIN users u ON u.id = h.user_id
+         WHERE u.email = ${q}
+       );
+       DELETE FROM users WHERE email = ${q};`);
+}

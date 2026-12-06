@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { localDateSchema, localTimeSchema } from './primitives.js';
 
 // MH-10: the menu of a slot is free text with basic formatting, written as a small Markdown
 // subset that the web app renders: **bold**, *italic*, "- item" and "  - sub item".
@@ -20,6 +21,18 @@ export const defineMenuSchema = z.object({
     .refine(hasNoNulByte, 'Invalid character'),
 });
 export type DefineMenuInput = z.infer<typeof defineMenuSchema>;
+
+// Optional cutoff so the staff only see menus from slots before the one being edited.
+export const previousMenusQuerySchema = z
+  .object({
+    beforeDate: localDateSchema.optional(),
+    beforeTime: localTimeSchema.optional(),
+  })
+  .refine(
+    (q) => (q.beforeDate === undefined) === (q.beforeTime === undefined),
+    'beforeDate and beforeTime must be provided together',
+  );
+export type PreviousMenusQuery = z.infer<typeof previousMenusQuerySchema>;
 
 // The messages of the menu endpoints that the web app and the tests tell apart.
 export const MENU_ERRORS = {

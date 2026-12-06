@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test as base } from '@playwright/test';
 import type { APIRequestContext } from '@playwright/test';
-import { setUserRole } from './db.js';
+import { deleteUserByEmail, setUserRole } from './db.js';
 
 export interface TestUser {
   email: string;
@@ -32,12 +32,17 @@ export const test = base.extend<AuthFixtures>({
   // Playwright requires the first argument to be a destructured object, even when empty.
   // eslint-disable-next-line no-empty-pattern
   newUser: async ({}, use) => {
-    await use({
+    const user: TestUser = {
       email: `e2e-${randomUUID()}@example.test`,
       password: randomUUID(),
       fullName: 'E2E User',
       phone: '+39 333 1234567',
-    });
+    };
+    try {
+      await use(user);
+    } finally {
+      deleteUserByEmail(user.email);
+    }
   },
 
   registeredUser: async ({ request, newUser }, use) => {
@@ -63,10 +68,14 @@ export const test = base.extend<AuthFixtures>({
       fullName: 'E2E Employee',
       phone: '+39 333 0000001',
     };
-    const regRes = await request.post('/api/auth/register', { data: user });
-    expect(regRes.status()).toBe(201);
-    setUserRole(user.email, 'EMPLOYEE');
-    await use(user);
+    try {
+      const regRes = await request.post('/api/auth/register', { data: user });
+      expect(regRes.status()).toBe(201);
+      setUserRole(user.email, 'EMPLOYEE');
+      await use(user);
+    } finally {
+      deleteUserByEmail(user.email);
+    }
   },
 
   wardenUser: async ({ request }, use) => {
@@ -76,10 +85,14 @@ export const test = base.extend<AuthFixtures>({
       fullName: 'E2E Warden',
       phone: '+39 333 0000002',
     };
-    const regRes = await request.post('/api/auth/register', { data: user });
-    expect(regRes.status()).toBe(201);
-    setUserRole(user.email, 'WARDEN');
-    await use(user);
+    try {
+      const regRes = await request.post('/api/auth/register', { data: user });
+      expect(regRes.status()).toBe(201);
+      setUserRole(user.email, 'WARDEN');
+      await use(user);
+    } finally {
+      deleteUserByEmail(user.email);
+    }
   },
 
   employeeRequest: async ({ playwright, baseURL, employeeUser }, use) => {

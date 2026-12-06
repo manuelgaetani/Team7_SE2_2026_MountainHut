@@ -173,7 +173,7 @@ test.describe('MH-10 UI: Define menus', () => {
     await expect(dialog.getByText('Enter the name of the dish.')).toBeVisible();
     await expect(dialog.getByText('Enter the English name.')).toBeVisible();
     await expect(dialog.getByText('Enter a price above 0, such as 12 or 9.50.')).toBeVisible();
-    await expect(dialog.getByText('Some fields need a fix: see the messages above.')).toBeVisible();
+    await expect(dialog.getByLabel('Name (Italian)')).toBeFocused();
 
     await expect(dialog).toBeVisible();
     expect(await savedText(page.request, slotId)).toBeNull();
@@ -223,8 +223,11 @@ test.describe('MH-10 UI: Define menus', () => {
     employeeUser,
     employeeRequest,
   }) => {
-    const source = newSlot();
-    const target = newSlot();
+    const first = newSlot();
+    const second = newSlot();
+    // Ensure source slot is chronologically earlier than target slot regardless of random dates.
+    const [source, target] =
+      slotStart(first).date <= slotStart(second).date ? [first, second] : [second, first];
     const menu = editorMenu();
     await writeMenu(employeeRequest, source, menu);
 
