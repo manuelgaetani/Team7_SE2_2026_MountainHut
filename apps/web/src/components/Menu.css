@@ -396,18 +396,23 @@
 .schedule__menu-icon {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--green);
   border-radius: 8px;
-  background: none;
-  color: inherit;
+  background: var(--surface);
+  color: var(--green-dark);
   cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
 }
 .schedule__menu-icon:hover {
   border-color: var(--green);
-  color: var(--green);
+  background: var(--green);
+  color: #fff;
 }
 .schedule__menu-icon:focus-visible {
   outline: 2px solid var(--green-dark);
