@@ -5,7 +5,7 @@ import { useCurrentUser } from '../api/useAuth.ts';
 import { useMyBookings, useSendCancellation } from '../api/useBookings.ts';
 import { CancelBookingDialog } from '../components/CancelBookingDialog.tsx';
 import { MyBookingCard } from '../components/MyBookingCard.tsx';
-import { useToast } from '../components/Toast.tsx';
+import { useToast } from '../components/useToast.ts';
 import './MyBookingsPage.css';
 import { apiErrorMessage } from '../lib/errors.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';

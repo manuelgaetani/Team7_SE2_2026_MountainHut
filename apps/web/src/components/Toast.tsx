@@ -1,51 +1,13 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import './Toast.css';
-
-export type ToastKind = 'ok' | 'error';
+import { ToastContext, type ToastAction, type ToastInput, type ToastKind } from './useToast.ts';
 
 export const TOAST_MS = 5000;
 // A toast with an action (e.g. Undo) stays longer, so there is time to press it.
 export const ACTION_TOAST_MS = 8000;
 
-export interface ToastAction {
-  label: string;
-  onClick: () => void;
-}
-
-export interface ToastInput {
-  kind?: ToastKind;
-  message: string;
-  /** A button in the toast, e.g. Undo. Pressing it closes the toast without calling onExpire. */
-  action?: ToastAction;
-  /** Called when the toast goes away for any other reason: timeout, × button, dismiss, page left. */
-  onExpire?: () => void;
-}
-
 type ToastItem = { id: number; kind: ToastKind; message: string; actionLabel?: string };
-type ToastApi = {
-  /** Shows a toast and returns its id. */
-  show: (t: ToastInput) => number;
-  /** Closes a toast as if it had timed out. */
-  dismiss: (id: number) => void;
-};
-
-const ToastContext = createContext<ToastApi | null>(null);
-
-export function useToast(): ToastApi {
-  const api = useContext(ToastContext);
-  if (!api) throw new Error('useToast must be used inside a ToastProvider');
-  return api;
-}
 
 interface ToastViewProps {
   toast: ToastItem;

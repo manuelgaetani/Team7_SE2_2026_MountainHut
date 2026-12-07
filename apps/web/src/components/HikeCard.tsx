@@ -5,7 +5,7 @@ import { apiErrorMessage } from '../lib/errors.ts';
 import { HIKE_STATE_LABEL, returnCountdown, type HikeState } from '../lib/hikeState.ts';
 import '../pages/MyBookingsPage.css';
 import { CompleteHikeAction } from './CompleteHikeAction.tsx';
-import { useToast } from './Toast.tsx';
+import { useToast } from './useToast.ts';
 import './HikeCard.css';
 
 interface HikeCardProps {

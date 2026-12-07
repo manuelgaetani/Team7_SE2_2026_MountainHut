@@ -8,7 +8,7 @@ import { BookingSummary } from '../components/BookingSummary.tsx';
 import { DayPicker } from '../components/DayPicker.tsx';
 import { GuestStepper, MIN_GUESTS } from '../components/GuestStepper.tsx';
 import { HutHero } from '../components/HutHero.tsx';
-import { isBookable, TimeSlotPicker } from '../components/TimeSlotPicker.tsx';
+import { TimeSlotPicker } from '../components/TimeSlotPicker.tsx';
 import { RequirementsEditor } from '../components/RequirementsEditor.tsx';
 import { MenuPreviewDialog } from '../components/MenuPreviewDialog.tsx';
 import {
@@ -17,6 +17,7 @@ import {
   toRequirement,
   type RequirementDraft,
 } from '../lib/requirements.ts';
+import { isBookable } from '../lib/availability.ts';
 import { authPath, draftFromSearch } from '../lib/bookingRedirect.ts';
 import { dateShort, fromIsoDate } from '../lib/dates.ts';
 import { BookingSentDialog } from '../components/BookingSentDialog.tsx';

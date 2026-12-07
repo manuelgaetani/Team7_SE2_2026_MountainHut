@@ -18,7 +18,7 @@ import { scheduleErrorMessage } from '../lib/slotTables.ts';
 import './BookingPage.css';
 import './SlotsPage.css';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
-import { useToast } from '../components/Toast.tsx';
+import { useToast } from '../components/useToast.ts';
 
 function SlotsManager() {
   // The day comes from ?date= when the staff return from a floor plan; otherwise it is today.

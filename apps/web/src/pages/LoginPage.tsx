@@ -6,7 +6,7 @@ import { ApiError } from '../api/client.ts';
 import { useLogin } from '../api/useAuth.ts';
 import { AuthTabs } from '../components/AuthTabs.tsx';
 import { FormField } from '../components/FormField.tsx';
-import { useToast } from '../components/Toast.tsx';
+import { useToast } from '../components/useToast.ts';
 import { authPath, safeNext } from '../lib/bookingRedirect.ts';
 
 export function LoginPage() {

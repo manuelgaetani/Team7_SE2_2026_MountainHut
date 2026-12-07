@@ -1,5 +1,6 @@
 import { dietaryOption, type PartyRequirement } from '@mountain-hut/shared';
-import { DietaryIcon, isWithoutCode, OtherNeedIcon } from './DietaryIcons.tsx';
+import { DietaryIcon, OtherNeedIcon } from './DietaryIcons.tsx';
+import { isWithoutCode } from '../lib/dietary.ts';
 
 // One requirement as every page lists it: the needs of the list with their icon and name, then
 // the free-text "Other" need in a rounded pill.

@@ -4,14 +4,7 @@ import { expect, test } from '../../fixtures/auth.js';
 import type { TestUser } from '../../fixtures/auth.js';
 import { createSlot, deleteSlot } from '../../fixtures/db.js';
 import { SLOT } from '../../fixtures/slots.js';
-
-// The party size is a stepper that starts at 2.
-async function partyStepper(page: Page, size: number) {
-  const form = page.locator('.availability-form');
-  for (let current = 2; current < size; current += 1) {
-    await form.getByRole('button', { name: 'More guests' }).click();
-  }
-}
+import { calendarDate, checkAvailability } from '../../fixtures/availability.js';
 
 // The overlap rule (MH-02) refuses two overlapping slots on the same day, so MH-04 uses its own
 // range of years (3000-8000): far from createSlot (2031-2131) and MH-09 (2200-2580), and wide
@@ -61,10 +54,8 @@ async function chooseDay(page: Page, slots: ListedSlot[], date: string): Promise
 const dateOf = (slots: ListedSlot[], slotId: number): string =>
   slots.find((s) => s.id === slotId)!.date;
 
-// TODO(MH-04): the public availability page (/availability, no login, story R1, R4 and R5) is not
-// built yet in apps/web: the check is only in the API. Remove .skip once the page exists, and
-// replace the guessed labels and selectors with the real ones of the page.
-test.describe.skip('MH-04 Black-Box Web UI: Check availability', () => {
+// The public availability page (/availability, no login): story R1, R4, R5 and R7.
+test.describe('MH-04 Black-Box Web UI: Check availability', () => {
   // Every slot a test creates, deleted after the test: the tests share the database.
   let slotIds: number[] = [];
 
@@ -86,7 +77,7 @@ test.describe.skip('MH-04 Black-Box Web UI: Check availability', () => {
     page,
     employeeUser,
   }) => {
-    const testDate = uniqueDate();
+    const testDate = calendarDate();
 
     // 1. Staff creates a slot with Table 1 (4 seats) via UI
     await signIn(page, employeeUser);
@@ -110,26 +101,24 @@ test.describe.skip('MH-04 Black-Box Web UI: Check availability', () => {
     await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
 
     // 3. Anonymous visitor navigates to the availability check page
-    await page.goto('/availability');
-    await page.getByLabel(/Date|Day/i).fill(testDate);
-    await page.getByLabel(/Time/i).fill('12:00');
-    await partyStepper(page, 3);
-    await page.getByRole('button', { name: /Check availability/i }).click();
+    await checkAvailability(page, { date: testDate, time: '12:00', partySize: 3 });
 
     // 4. Verify available status and table layout detail
-    const result = page.locator(
-      '.availability-result, [role="region"][aria-label*="availability"]',
+    const result = page.locator('.availability-result');
+    await expect(result.locator('.availability-result__status')).toHaveText('Available');
+    await expect(result).toContainText('Table layout: 3 seats');
+    await expect(result.getByRole('list', { name: 'Tables for the party' })).toHaveText(
+      'Table 1 · 3 seats',
     );
-    await expect(result).toBeVisible();
-    await expect(result).toContainText(/Available/i);
-    await expect(result).toContainText(/Table 1|4 seats|3 seats/i);
+    // An anonymous visitor is offered to register, or to sign in, to book.
+    await expect(result.getByRole('link', { name: 'Register to book a table' })).toBeVisible();
   });
 
   test('R4: Anonymous visitor checks availability for party split across multiple tables', async ({
     page,
     employeeRequest,
   }) => {
-    const testDate = uniqueDate();
+    const testDate = calendarDate();
 
     // 1. Setup slot with 3 tables of 2 seats via API
     await createSlotThroughApi(employeeRequest, {
@@ -144,26 +133,22 @@ test.describe.skip('MH-04 Black-Box Web UI: Check availability', () => {
     });
 
     // 2. Public visitor opens availability check
-    await page.goto('/availability');
-    await page.getByLabel(/Date|Day/i).fill(testDate);
-    await page.getByLabel(/Time/i).fill('13:00');
-    await partyStepper(page, 6);
-    await page.getByRole('button', { name: /Check availability/i }).click();
+    await checkAvailability(page, { date: testDate, time: '13:00', partySize: 6 });
 
-    // 3. Verify multi-table breakdown detail is visible (e.g. 2 + 2 + 2 seats)
-    const result = page.locator(
-      '.availability-result, [role="region"][aria-label*="availability"]',
-    );
-    await expect(result).toBeVisible();
-    await expect(result).toContainText(/Available/i);
-    await expect(result).toContainText(/2 \+ 2 \+ 2|3 tables/i);
+    // 3. Verify multi-table breakdown detail is visible (2 + 2 + 2 seats)
+    const result = page.locator('.availability-result');
+    await expect(result.locator('.availability-result__status')).toHaveText('Available');
+    await expect(result).toContainText('Table layout: 2 + 2 + 2 seats');
+    await expect(
+      result.getByRole('list', { name: 'Tables for the party' }).getByRole('listitem'),
+    ).toHaveText(['Table 1 · 2 seats', 'Table 2 · 2 seats', 'Table 3 · 2 seats']);
   });
 
   test('R5 & R7: Responds with unavailable notice and does not suggest alternative slots', async ({
     page,
     employeeRequest,
   }) => {
-    const testDate = uniqueDate();
+    const testDate = calendarDate();
 
     // Setup slot with 4 seats
     await createSlotThroughApi(employeeRequest, {
@@ -174,16 +159,13 @@ test.describe.skip('MH-04 Black-Box Web UI: Check availability', () => {
     });
 
     // Visitor checks for 8 people (exceeds capacity)
-    await page.goto('/availability');
-    await page.getByLabel(/Date|Day/i).fill(testDate);
-    await page.getByLabel(/Time/i).fill('18:00');
-    await partyStepper(page, 8);
-    await page.getByRole('button', { name: /Check availability/i }).click();
+    await checkAvailability(page, { date: testDate, time: '18:00', partySize: 8 });
 
     // Verify unavailable notice
-    const result = page.locator('.availability-result, [role="alert"]');
-    await expect(result).toBeVisible();
-    await expect(result).toContainText(/Not available|Insufficient seats/i);
+    const result = page.locator('.availability-result');
+    await expect(result).toHaveAttribute('role', 'alert');
+    await expect(result.locator('.availability-result__status')).toHaveText('Not available');
+    await expect(result).toContainText('Insufficient seats: the slot has only 4 free seats.');
 
     // Clarification requirement: No alternative slots suggested
     await expect(page.locator('.alternative-slots, .suggested-slots')).toHaveCount(0);

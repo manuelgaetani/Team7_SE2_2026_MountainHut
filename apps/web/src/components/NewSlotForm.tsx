@@ -13,7 +13,7 @@ import { normalizeTime } from '../lib/time.ts';
 import { TimeField } from './TimeField.tsx';
 import { TablesChooser } from './TablesChooser.tsx';
 import { ErrorNotice } from './ErrorNotice.tsx';
-import { useToast } from './Toast.tsx';
+import { useToast } from './useToast.ts';
 
 interface NewSlotFormProps {
   date: string;

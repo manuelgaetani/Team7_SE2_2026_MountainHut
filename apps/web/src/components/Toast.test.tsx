@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACTION_TOAST_MS, TOAST_MS, ToastProvider, useToast } from './Toast.tsx';
+import { ACTION_TOAST_MS, TOAST_MS, ToastProvider } from './Toast.tsx';
+import { useToast } from './useToast.ts';
 
 const TEXT = {
   ok: 'Slot created.',

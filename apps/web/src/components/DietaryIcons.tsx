@@ -70,18 +70,6 @@ const ICONS: Record<DietaryCode, ComponentType<IconProps>> = {
   VEGETARIAN: SaladIcon,
 };
 
-// The needs whose icon carries a strikethrough: they say what a dish must not contain, and the
-// pages that list them put a red border around them.
-const WITHOUT: ReadonlySet<DietaryCode> = new Set([
-  'GLUTEN_FREE',
-  'LACTOSE_FREE',
-  'EGG_FREE',
-  'NUT_FREE',
-  'SOY_FREE',
-]);
-
-export const isWithoutCode = (code: DietaryCode): boolean => WITHOUT.has(code);
-
 // The icon of a need of the list.
 export function DietaryIcon({ code, ...props }: IconProps & { code: DietaryCode }) {
   const Icon = ICONS[code];

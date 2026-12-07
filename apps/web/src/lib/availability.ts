@@ -1,6 +1,10 @@
-import type { AvailabilityResult } from '@mountain-hut/shared';
+import type { AvailabilityResult, SlotSummary } from '@mountain-hut/shared';
 import { ApiError } from '../api/client.ts';
 import { dateShort, fromIsoDate } from './dates.ts';
+
+// A slot the party can book now: open online and with a seat for each guest.
+export const isBookable = (slot: SlotSummary, guests: number): boolean =>
+  slot.availability === 'AVAILABLE' && slot.freeSeats >= guests;
 
 export const peopleLabel = (n: number): string => (n === 1 ? '1 person' : `${n} people`);
 

@@ -7,6 +7,7 @@ import {
   createSlot,
   deleteSlot,
   partyRequirements,
+  slotStart,
 } from '../../fixtures/db.js';
 
 interface PartyRequirementItem {
@@ -22,6 +23,13 @@ interface BookingResponse {
   status: string;
   tables: { tableNumber: number; assignedSeats: number }[];
   requirements: PartyRequirementItem[];
+}
+
+// The answer of GET /api/availability (MH-04), the fields these tests read.
+interface AvailabilityResponse {
+  available: boolean;
+  totalFreeSeats?: number;
+  reason?: 'NO_SLOT' | 'INSUFFICIENT_SEATS' | 'TOO_LATE';
 }
 
 interface MailpitMessage {
@@ -730,6 +738,42 @@ test.describe('MH-05 Black-Box API: Planned Future Scenarios (TODOs)', () => {
     expect(body.requirements).toEqual(updatedRequirements);
   });
 
-  // TODO(MH-04): When merged with story MH-04 (Check availability), verify capacity reduction after booking with party requirements
-  test.skip('When merged with MH-04: Availability check reflects capacity reduction after booking with party requirements', async () => {});
+  // MH-04 x MH-05: a booking with party requirements takes its seats like any other, so the public
+  // availability check sees them gone as soon as the booking is made (still PENDING).
+  test('MH-04: Availability check reflects capacity reduction after booking with party requirements', async ({
+    loggedInRequest,
+    request,
+  }) => {
+    const slotId = slot([4, 4]);
+    const { date, time } = slotStart(slotId);
+    const check = async (partySize: number): Promise<AvailabilityResponse> => {
+      const res = await request.get(
+        `/api/availability?date=${date}&time=${time}&partySize=${partySize}`,
+      );
+      expect(res.status()).toBe(200);
+      return (await res.json()) as AvailabilityResponse;
+    };
+
+    const before = await check(6);
+    expect(before.available).toBe(true);
+    expect(before.totalFreeSeats).toBe(8);
+
+    const requirements: PartyRequirementItem[] = [
+      { restrictions: [], allergies: true, description: '1 peanut allergy' },
+      { restrictions: [], allergies: false, description: '2 vegetarians' },
+    ];
+    const booking = await loggedInRequest.post('/api/bookings', {
+      data: { slotId, partySize: 3, requirements },
+    });
+    expect(booking.status()).toBe(201);
+    expect(((await booking.json()) as BookingResponse).status).toBe('PENDING');
+
+    const fits = await check(5);
+    expect(fits.available).toBe(true);
+    expect(fits.totalFreeSeats).toBe(5);
+
+    const tooMany = await check(6);
+    expect(tooMany.available).toBe(false);
+    expect(tooMany.reason).toBe('INSUFFICIENT_SEATS');
+  });
 });
