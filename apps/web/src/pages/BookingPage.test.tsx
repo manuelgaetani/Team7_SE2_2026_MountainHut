@@ -563,7 +563,7 @@ describe('BookingPage', () => {
     expect(within(dialog).getByText('Time slot menu')).toBeVisible();
     expect(await within(dialog).findByText('Polenta concia')).toBeVisible();
 
-    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

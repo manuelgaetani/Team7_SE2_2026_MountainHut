@@ -402,7 +402,24 @@
   width: min(100%, 980px);
 }
 .menu-preview .menu-card {
-  margin: 8px 0 20px;
+  margin: 8px 0 0;
+}
+.menu-preview .dialog__close {
+  top: 16px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid var(--border);
+  color: var(--ink);
+}
+.menu-preview .dialog__close svg {
+  width: 22px;
+  height: 22px;
+}
+.menu-preview .dialog__close:hover {
+  border-color: var(--green);
+  background: var(--tint);
+  color: var(--green-dark);
 }
 .menu-editor__add-course {
   justify-self: start;

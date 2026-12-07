@@ -1025,7 +1025,7 @@ describe('MenuEditor (MH-10)', () => {
       fireEvent.click(await screen.findByRole('button', { name: TEXT.previewIcon }));
       let dialog = await screen.findByRole('dialog', { name: '19:00–21:00, Wed 4 Nov' });
       expect(await within(dialog).findByText(TEXT.notOut)).toBeInTheDocument();
-      fireEvent.click(within(dialog).getAllByRole('button', { name: TEXT.close })[1]!);
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.close }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: TEXT.previewIcon }));

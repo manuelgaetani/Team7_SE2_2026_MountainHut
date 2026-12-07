@@ -32,11 +32,6 @@ export function MenuPreviewDialog({
         {slot.startTime}–{slot.endTime}, {dateShort(fromIsoDate(slot.date))}
       </h2>
       <SlotMenuCard slotId={slot.id} time={`${slot.startTime}–${slot.endTime}`} />
-      <div className="modify-dialog__actions menu-dialog__actions--single">
-        <button type="button" className="modify-dialog__secondary" onClick={onClose}>
-          Close
-        </button>
-      </div>
     </FormDialog>
   );
 }
