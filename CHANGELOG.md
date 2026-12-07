@@ -15,6 +15,10 @@ Detailed notes for each release are in [docs/release-notes](docs/release-notes/)
 - Confirm safe arrival (MH-22): `POST /api/hikes/:id/complete` (hikers only, own hikes) marks a hike as safely completed, also after its expected return; before the planned departure (hut local time) it cancels the hike. `404` for an unknown or another hiker's hike, `409` for a hike already completed or cancelled. The hikes of `POST /api/hikes`, `GET /api/hikes/mine` and `GET /api/staff/hikes` carry `completedAt` (ISO timestamp or `null`) and `cancelled`. A completed or cancelled hike no longer blocks registering another hike in its period. New columns `hikes.completed_at` and `hikes.cancelled` (migration `complete_a_hike`).
 - Web app, menus only before the slot (MH-10): on Time slots a slot that has started shows **See menu** (the preview) instead of **Define menu** or **Edit menu**, or no menu button without a menu. **Delete menu** in the editor deletes the menu of a future slot, after asking. Removing a course or a dish, discarding changes and deleting the menu ask in a popup above the editor (`ConfirmDialog`), which cannot be used until the question is answered. The editor shows the API's `422` message when the slot starts while it is open. The web API client sends `DELETE` requests (`apiDelete`).
 
+### Fixed
+
+- Docker image for Apple Silicon: the CD publishes the image for `linux/amd64` and `linux/arm64` under the same tag, so `docker compose -f docker-compose.release.yml up` works on arm64 computers too. The images up to `release-1` exist only for `linux/amd64`.
+
 ## [release-1] - 2026-11-23
 
 Details in [docs/release-notes/release-1.md](docs/release-notes/release-1.md).
