@@ -146,34 +146,36 @@ export function NavBar() {
     };
   }, [menuOpen]);
 
+  const closeMenu = () => setMenuOpen(false);
+
   let links = null;
   let account = null;
   if (!isPending) {
     if (user) {
       links = isStaff(user) ? (
         <>
-          <NavLink to="/staff/slots" className={navClass}>
+          <NavLink to="/staff/slots" className={navClass} onClick={closeMenu}>
             Time slots
           </NavLink>
-          <NavLink to="/staff/bookings/new" className={navClass}>
+          <NavLink to="/staff/bookings/new" className={navClass} onClick={closeMenu}>
             New booking
           </NavLink>
-          <NavLink to="/staff/hikes" className={navClass}>
+          <NavLink to="/staff/hikes" className={navClass} onClick={closeMenu}>
             Hikes
           </NavLink>
         </>
       ) : (
         <>
-          <NavLink to="/book" className={navClass}>
+          <NavLink to="/book" className={navClass} onClick={closeMenu}>
             Book a table
           </NavLink>
-          <NavLink to="/availability" className={navClass}>
+          <NavLink to="/availability" className={navClass} onClick={closeMenu}>
             Availability
           </NavLink>
-          <NavLink to="/meals" className={navClass}>
+          <NavLink to="/meals" className={navClass} onClick={closeMenu}>
             Meal times &amp; menu
           </NavLink>
-          <NavLink to="/hikes/new" className={navClass}>
+          <NavLink to="/hikes/new" className={navClass} onClick={closeMenu}>
             Register a hike
           </NavLink>
         </>
@@ -182,10 +184,10 @@ export function NavBar() {
     } else {
       links = (
         <>
-          <NavLink to="/availability" className={navClass}>
+          <NavLink to="/availability" className={navClass} onClick={closeMenu}>
             Availability
           </NavLink>
-          <NavLink to="/meals" className={navClass}>
+          <NavLink to="/meals" className={navClass} onClick={closeMenu}>
             Meal times &amp; menu
           </NavLink>
         </>
@@ -238,11 +240,7 @@ export function NavBar() {
       <Link to="/" className="brand">
         Mountain Hut
       </Link>
-      <div
-        id={navMenuId}
-        className={menuOpen ? 'nav-links nav-links--open' : 'nav-links'}
-        onClick={() => setMenuOpen(false)}
-      >
+      <div id={navMenuId} className={menuOpen ? 'nav-links nav-links--open' : 'nav-links'}>
         {links}
       </div>
       <div className="nav-actions">{account}</div>
