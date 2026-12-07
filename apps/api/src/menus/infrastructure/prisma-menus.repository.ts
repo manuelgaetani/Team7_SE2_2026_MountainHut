@@ -3,7 +3,11 @@ import { MAX_DB_INT } from '@mountain-hut/shared';
 import { isForeignKeyViolation } from '../../infrastructure/prisma/prisma-errors.js';
 import { TransactionContext } from '../../infrastructure/prisma/transaction-context.js';
 import { MenusRepository } from '../application/menus.repository.port.js';
-import type { StoredMenu, StoredMenuWithSlot } from '../application/menus.repository.port.js';
+import type {
+  PreviousMenuCutoff,
+  StoredMenu,
+  StoredMenuWithSlot,
+} from '../application/menus.repository.port.js';
 
 // Range of a Postgres INTEGER key: an id outside it cannot exist, and Prisma would fail on it.
 const isDbId = (id: number): boolean => Number.isInteger(id) && id >= 1 && id <= MAX_DB_INT;
@@ -63,17 +67,35 @@ export class PrismaMenusRepository extends MenusRepository {
     return count > 0;
   }
 
-  async findPrevious(limit: number): Promise<StoredMenuWithSlot[]> {
-    const rows = await this.db().$queryRaw<
-      {
-        slot_id: number;
-        text: string;
-        updated_at: Date;
-        date: string;
-        start_time: string;
-        end_time: string;
-      }[]
-    >`
+  async findPrevious(limit: number, before?: PreviousMenuCutoff): Promise<StoredMenuWithSlot[]> {
+    type Row = {
+      slot_id: number;
+      text: string;
+      updated_at: Date;
+      date: string;
+      start_time: string;
+      end_time: string;
+    };
+    const rows = before
+      ? await this.db().$queryRaw<Row[]>`
+      SELECT * FROM (
+        -- The same text used for several slots counts once, with its latest slot before the target.
+        SELECT DISTINCT ON (m.text)
+               m.slot_id,
+               m.text,
+               m.updated_at,
+               to_char(s.date, 'YYYY-MM-DD') AS date,
+               to_char(s.start_time, 'HH24:MI') AS start_time,
+               to_char(s.end_time, 'HH24:MI') AS end_time
+        FROM menus m
+        JOIN slots s ON s.id = m.slot_id
+        WHERE s.date < ${before.date}::date
+           OR (s.date = ${before.date}::date AND s.start_time < ${before.startTime}::time)
+        ORDER BY m.text, s.date DESC, s.start_time DESC, m.slot_id DESC
+      ) latest
+      ORDER BY date DESC, start_time DESC, slot_id DESC
+      LIMIT ${limit}`
+      : await this.db().$queryRaw<Row[]>`
       SELECT * FROM (
         -- The same text used for several slots counts once, with its latest slot.
         SELECT DISTINCT ON (m.text)

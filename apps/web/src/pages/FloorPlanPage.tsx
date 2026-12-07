@@ -91,7 +91,7 @@ function FloorPlanContent({ plan }: { plan: FloorPlan }) {
         {groups.length > 0 && (
           <button
             type="button"
-            className="pill floor-page__all"
+            className="pill pill--outline floor-page__all"
             aria-pressed={showAll}
             onClick={() => {
               setShowAll(!showAll);

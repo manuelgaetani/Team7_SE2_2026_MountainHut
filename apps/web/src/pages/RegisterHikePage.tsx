@@ -89,7 +89,11 @@ function PredefinedChooser({ chosenId, onChoose, onClear }: PredefinedChooserPro
           Start from a popular hike
         </h3>
         {chosenId !== null && (
-          <button type="button" className="hike-presets__clear" onClick={onClear}>
+          <button
+            type="button"
+            className="pill pill--outline hike-presets__clear"
+            onClick={onClear}
+          >
             Start from scratch
           </button>
         )}

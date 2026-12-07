@@ -15,7 +15,7 @@ const SEED_USERS = [
     email: 'employee@mountainhut.com',
     password: 'Password123!',
     role: 'EMPLOYEE',
-    fullName: 'Hut Employee',
+    fullName: 'Matteo Gallo',
     phone: '+39 012 3456789',
     emergencyContact: null,
   },
@@ -23,7 +23,7 @@ const SEED_USERS = [
     email: 'employee2@mountainhut.com',
     password: 'Password123!',
     role: 'EMPLOYEE',
-    fullName: 'Hut Employee Two',
+    fullName: 'Francesca Rizzo',
     phone: '+39 012 3456780',
     emergencyContact: null,
   },
@@ -31,7 +31,7 @@ const SEED_USERS = [
     email: 'warden@mountainhut.com',
     password: 'Password123!',
     role: 'WARDEN',
-    fullName: 'Hut Warden',
+    fullName: 'Lorenzo Conti',
     phone: '+39 012 3456781',
     emergencyContact: null,
   },
@@ -39,7 +39,7 @@ const SEED_USERS = [
     email: 'hiker@mountainhut.com',
     password: 'Password123!',
     role: 'HIKER',
-    fullName: 'Demo Hiker',
+    fullName: 'Giulia Verdi',
     phone: '+39 333 1234567',
     emergencyContact: 'Maria Rossi (+39 333 9876543)',
   },
@@ -622,11 +622,11 @@ async function seedSlotsAndMenus(): Promise<Map<string, number>> {
   const slotIds = new Map<string, number>();
   let menuCount = 0;
 
-  for (let day = 0; day < DAYS; day++) {
+  for (let day = -1; day < DAYS; day++) {
     const date = dayAt(day);
     for (const [start, end] of TIMES) {
-      // Seed lunch menus on 12:00/13:00/14:00 and dinner menus on 18:00/19:00 for the first 7
-      // days; leave 20:00-21:00 without a menu so staff can demonstrate MH-10 (create / reuse).
+      // Seed lunch menus on 12:00/13:00/14:00 and dinner menus on 18:00/19:00 from yesterday
+      // through the next 7 days; leave 20:00-21:00 without a menu so staff can demonstrate MH-10.
       let menuText: string | null = null;
       if (day < 7) {
         if (start === '12:00' || start === '13:00' || start === '14:00') {
@@ -652,7 +652,7 @@ async function seedSlotsAndMenus(): Promise<Map<string, number>> {
   }
 
   console.log(
-    `Seeded ${DAYS * TIMES.length} slots with ${TABLES.length} tables each and ${menuCount} menus`,
+    `Seeded ${(DAYS + 1) * TIMES.length} slots with ${TABLES.length} tables each and ${menuCount} menus`,
   );
   return slotIds;
 }

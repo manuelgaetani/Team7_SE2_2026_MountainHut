@@ -49,11 +49,11 @@ describe('BookingSentDialog', () => {
       />,
     );
     const items = screen.getAllByRole('listitem');
-    expect(items.map((li) => li.textContent)).toEqual([
-      'Allergies1 vegan, peanut allergy',
-      '2 vegetarians',
-    ]);
-    expect(screen.getAllByText('Allergies')).toHaveLength(1);
+    expect(items.map((li) => li.textContent)).toEqual(['1 vegan, peanut allergy', '2 vegetarians']);
+    expect(items[0].querySelector('.diet-tag--without')).toHaveTextContent(
+      '1 vegan, peanut allergy',
+    );
+    expect(items[1].querySelector('.diet-tag--without')).toBeNull();
   });
 
   it('calls onClose when close button or Done button is clicked', () => {

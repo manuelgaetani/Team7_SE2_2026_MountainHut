@@ -205,7 +205,8 @@ test.describe('MH-05 Black-Box Web UI: Party Requirements and Allergies', () => 
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Booking request sent');
-    await expect(dialog.getByRole('listitem')).toHaveText('AllergiesGluten-freeVegan');
+    await expect(dialog.getByRole('listitem')).toHaveText('Gluten-freeVegan');
+    await expect(dialog.locator('.diet-tag--without')).toHaveText('Gluten-free');
   });
 
   test('R4: Hiker can remove a requirement row before submitting booking', async ({

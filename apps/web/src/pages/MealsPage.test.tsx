@@ -216,6 +216,21 @@ describe('MealsPage', () => {
     );
   });
 
+  it('uses strikethrough exclusion icons and allergy styling on Leave out chips', async () => {
+    stubMeals();
+    renderAt('/meals');
+    await screen.findByRole('heading', { name: TEXT.lunchMenu });
+
+    const leaveOut = aside().getByRole('group', { name: 'Leave out' });
+    const chips = [...leaveOut.querySelectorAll('label.meals-chip')];
+    expect(chips).toHaveLength(5);
+    chips.forEach((chip) => {
+      expect(chip).toHaveClass('meals-chip--without');
+      // Strikethrough dietary icons all include the diagonal slash path "M2 2l20 20" or "m2 2l20 20".
+      expect(chip.querySelector('svg path[d*="20 20"]')).not.toBeNull();
+    });
+  });
+
   it('keeps the meal listed when no dish suits the filter', async () => {
     stubMeals({
       meals: (url) =>
@@ -345,8 +360,9 @@ describe('MealsPage', () => {
     await waitFor(() =>
       expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(booking),
     );
-    const signIn = within(await screen.findByText(/to book a table/)).getByRole('link', {
-      name: 'Sign in',
+    const guest = await screen.findByRole('region', { name: 'Sign in to reserve your table' });
+    const signIn = within(guest).getByRole('link', {
+      name: /Sign in/,
     });
     expect(signIn).toHaveAttribute('href', authPath('/login', booking));
   });
