@@ -31,7 +31,7 @@ export function MenuPreviewDialog({
       <h2 id={titleId} className="dialog__title">
         {slot.startTime}–{slot.endTime}, {dateShort(fromIsoDate(slot.date))}
       </h2>
-      <SlotMenuCard slotId={slot.id} time={`${slot.startTime}–${slot.endTime}`} />
+      <SlotMenuCard slotId={slot.id} />
     </FormDialog>
   );
 }
