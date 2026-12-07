@@ -423,8 +423,10 @@ test.describe('MH-10 UI: Hikers read the menu', () => {
     await signIn(page, registeredUser);
     await chooseSlot(page, slotId);
 
-    const menu = page.getByRole('region', { name: 'Menu' });
-    await expect(menu).toContainText(`Served ${TIME}`);
+    await page.getByRole('button', { name: 'See the menu' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(TIME);
+    const menu = dialog.getByRole('region', { name: 'Menu' });
     await expect(menu.getByRole('heading', { name: 'Primi' })).toBeVisible();
     await expect(menu).toContainText('Polenta concia');
     await expect(menu).toContainText('€ 12');
@@ -441,7 +443,8 @@ test.describe('MH-10 UI: Hikers read the menu', () => {
     await signIn(page, registeredUser);
     await chooseSlot(page, slotId);
 
-    const menu = page.getByRole('region', { name: 'Menu' });
+    await page.getByRole('button', { name: 'See the menu' }).click();
+    const menu = page.getByRole('dialog').getByRole('region', { name: 'Menu' });
     await expect(menu).toContainText('The menu of this slot is not out yet.');
     await expect(menu.getByRole('list', { name: 'Legend' })).toHaveCount(0);
   });

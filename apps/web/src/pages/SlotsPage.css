@@ -28,9 +28,9 @@
 }
 
 .schedule__tables {
-  /* Never squeezed into a column by the buttons: below 260px the buttons go to the next line. */
-  flex: 1 1 260px;
-  min-width: 0;
+  /* Keep room for two table pills side-by-side before actions wrap below. */
+  flex: 1 1 280px;
+  min-width: min(100%, 280px);
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -43,6 +43,7 @@
   background: var(--tint);
   border-radius: 999px;
   font-size: 13px;
+  white-space: nowrap;
 }
 
 /* Fill of a table: free, partly taken, full. Dark text keeps the contrast above 4.5:1. */
@@ -77,7 +78,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
 }
 .schedule__actions {
   display: flex;
@@ -87,13 +88,14 @@
   margin-left: auto;
 }
 
-/* "Floor plan" has the colour of "Create the slot" (.cta), with rounder corners and only as
-   wide as its text: one line, never squeezed by the table chips. */
+/* Slot card action pills ("Floor plan", "Edit menu", "Define menu", "See menu"): one line,
+   sharing .pill--outline styling without getting squeezed by the table chips. */
 .schedule__floor {
   flex-shrink: 0;
   width: auto;
-  padding: 12px 24px;
-  border-radius: 14px;
+  padding: 10px 18px;
+  font-size: 13px;
+  text-align: center;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -262,6 +264,7 @@
   }
   .schedule__tables {
     flex: none;
+    min-width: 0;
     gap: 8px;
   }
   .schedule__table {
@@ -282,12 +285,6 @@
   .slot-form__times {
     grid-template-columns: 1fr;
   }
-}
-
-.schedule__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 /* Narrow screens: the new slot and tables forms open in a dialog from a bar at the bottom. */

@@ -22,7 +22,7 @@ import { ErrorNotice } from './ErrorNotice.tsx';
 import { GuestStepper } from './GuestStepper.tsx';
 import { RequirementsEditor } from './RequirementsEditor.tsx';
 import { TimeSlotPicker } from './TimeSlotPicker.tsx';
-import { useToast } from './Toast.tsx';
+import { useToast } from './useToast.ts';
 
 interface ModifyBookingDialogProps {
   booking: MyBooking;

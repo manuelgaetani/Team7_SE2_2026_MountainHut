@@ -7,7 +7,7 @@ import { apiErrorMessage } from '../lib/errors.ts';
 import type { HikeState } from '../lib/hikeState.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { ErrorNotice } from './ErrorNotice.tsx';
-import { useToast } from './Toast.tsx';
+import { useToast } from './useToast.ts';
 import './CompleteHikeAction.css';
 
 interface CompleteHikeActionProps {

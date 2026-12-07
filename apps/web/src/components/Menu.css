@@ -199,32 +199,6 @@
   font-style: italic;
 }
 
-/* On Book a table, the menu sits in the right sidebar below BookingSummary as a single column. */
-.layout__side .menu-card {
-  margin-top: 0;
-}
-.layout__side .menu-card__head {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 20px 20px 8px;
-}
-.layout__side .menu-card__title {
-  font-size: 1.65rem;
-}
-.layout__side .menu-card__courses {
-  columns: 1;
-  padding: 8px 20px 20px;
-}
-.layout__side .menu-card__state,
-.layout__side .menu-card__free {
-  margin: 8px 20px 20px;
-}
-.layout__side .menu-legend {
-  justify-content: flex-start;
-  padding: 10px 20px;
-}
-
 @media (max-width: 600px) {
   .menu-card__head,
   .menu-card__courses {
@@ -396,18 +370,23 @@
 .schedule__menu-icon {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--green);
   border-radius: 8px;
-  background: none;
-  color: inherit;
+  background: var(--surface);
+  color: var(--green-dark);
   cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
 }
 .schedule__menu-icon:hover {
   border-color: var(--green);
-  color: var(--green);
+  background: var(--green);
+  color: #fff;
 }
 .schedule__menu-icon:focus-visible {
   outline: 2px solid var(--green-dark);
@@ -423,7 +402,24 @@
   width: min(100%, 980px);
 }
 .menu-preview .menu-card {
-  margin: 8px 0 20px;
+  margin: 8px 0 0;
+}
+.menu-preview .dialog__close {
+  top: 16px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid var(--border);
+  color: var(--ink);
+}
+.menu-preview .dialog__close svg {
+  width: 22px;
+  height: 22px;
+}
+.menu-preview .dialog__close:hover {
+  border-color: var(--green);
+  background: var(--tint);
+  color: var(--green-dark);
 }
 .menu-editor__add-course {
   justify-self: start;

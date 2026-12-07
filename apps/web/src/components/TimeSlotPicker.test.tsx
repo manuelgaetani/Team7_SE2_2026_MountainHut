@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { SlotSummary } from '@mountain-hut/shared';
-import { isBookable, TimeSlotPicker } from './TimeSlotPicker.tsx';
+import { isBookable } from '../lib/availability.ts';
+import { TimeSlotPicker } from './TimeSlotPicker.tsx';
 
 const sampleSlots: SlotSummary[] = [
   {

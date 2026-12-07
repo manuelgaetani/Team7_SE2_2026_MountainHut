@@ -5,7 +5,7 @@ import { ApiError } from '../api/client.ts';
 import { useChangePassword, useCurrentUser } from '../api/useAuth.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { FormField } from '../components/FormField.tsx';
-import { useToast } from '../components/Toast.tsx';
+import { useToast } from '../components/useToast.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
 import { PASSWORD_HINT } from '../lib/passwordRules.ts';
 

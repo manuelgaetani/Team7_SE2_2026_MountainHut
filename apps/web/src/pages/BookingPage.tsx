@@ -8,15 +8,16 @@ import { BookingSummary } from '../components/BookingSummary.tsx';
 import { DayPicker } from '../components/DayPicker.tsx';
 import { GuestStepper, MIN_GUESTS } from '../components/GuestStepper.tsx';
 import { HutHero } from '../components/HutHero.tsx';
-import { isBookable, TimeSlotPicker } from '../components/TimeSlotPicker.tsx';
+import { TimeSlotPicker } from '../components/TimeSlotPicker.tsx';
 import { RequirementsEditor } from '../components/RequirementsEditor.tsx';
-import { SlotMenuCard } from '../components/SlotMenuCard.tsx';
+import { MenuPreviewDialog } from '../components/MenuPreviewDialog.tsx';
 import {
   draftErrors,
   isFilled,
   toRequirement,
   type RequirementDraft,
 } from '../lib/requirements.ts';
+import { isBookable } from '../lib/availability.ts';
 import { authPath, draftFromSearch } from '../lib/bookingRedirect.ts';
 import { dateShort, fromIsoDate } from '../lib/dates.ts';
 import { BookingSentDialog } from '../components/BookingSentDialog.tsx';
@@ -47,6 +48,7 @@ function BookingFlow() {
   const [requirements, setRequirements] = useState<RequirementDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [requirementErrors, setRequirementErrors] = useState<Partial<Record<number, string>>>({});
+  const [showingMenu, setShowingMenu] = useState(false);
   const [sent, setSent] = useState<{
     summary: string;
     requirements: RequirementDraft[];
@@ -139,18 +141,6 @@ function BookingFlow() {
             onChange={handle(setRequirements)}
             errors={requirementErrors}
           />
-
-          {error && <ErrorNotice message={error} />}
-
-          <button
-            type="button"
-            className="cta"
-            disabled={!slot || book.isPending}
-            onClick={handleSubmit}
-          >
-            {book.isPending ? 'Booking in progress…' : 'Book your table'}
-            <span aria-hidden="true">→</span>
-          </button>
         </div>
 
         <div className="layout__side">
@@ -160,9 +150,28 @@ function BookingFlow() {
             guests={guests}
             tables={book.isSuccess ? book.data.tables : null}
             requirements={filledRequirements(requirements)}
-          />
-          {slot && <SlotMenuCard slotId={slot.id} time={`${slot.startTime}–${slot.endTime}`} />}
+            onShowMenu={slot ? () => setShowingMenu(true) : undefined}
+          >
+            {error && <ErrorNotice message={error} />}
+            <button
+              type="button"
+              className="cta"
+              disabled={!slot || book.isPending}
+              onClick={handleSubmit}
+            >
+              {book.isPending ? 'Booking in progress…' : 'Book your table'}
+              <span aria-hidden="true">→</span>
+            </button>
+          </BookingSummary>
         </div>
+
+        {showingMenu && slot && (
+          <MenuPreviewDialog
+            slot={slot}
+            eyebrow="Time slot menu"
+            onClose={() => setShowingMenu(false)}
+          />
+        )}
 
         {sent && (
           <BookingSentDialog

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_HIKE_PASSAGE_POINT_LENGTH, MAX_HIKE_PASSAGE_POINTS } from '@mountain-hut/shared';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
-import { useToast } from './Toast.tsx';
+import { useToast } from './useToast.ts';
 
 // One row of the editor: the key stays the same while the text and the order change.
 export interface PassagePointDraft {

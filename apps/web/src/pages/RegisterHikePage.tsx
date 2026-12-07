@@ -19,7 +19,7 @@ import { FormField } from '../components/FormField.tsx';
 import { HutHero } from '../components/HutHero.tsx';
 import { PassagePointsEditor, type PassagePointDraft } from '../components/PassagePointsEditor.tsx';
 import { TimeField } from '../components/TimeField.tsx';
-import { useToast } from '../components/Toast.tsx';
+import { useToast } from '../components/useToast.ts';
 import { dateFull, fromIsoDate, toIsoDate } from '../lib/dates.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
 import { hikeDuration } from '../lib/hikeDuration.ts';
