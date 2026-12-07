@@ -14,7 +14,7 @@ sections:
 
 - Number of stories committed vs done : 6/6
 - Total points committed vs done : 31/31
-- Nr of hours planned vs spent (as a team) : 80h/ xx
+- Nr of hours planned vs spent (as a team) : 80h/81h 15m
 
 **Remember** a story is done ONLY if it fits the Definition of Done:
 
@@ -29,12 +29,12 @@ sections:
 
 | Story | # Tasks | Points | Hours est. | Hours actual |
 | ----- | ------- | ------ | ---------- | ------------ |
-| _#0_  | 9       | -      | 33h 30m    |              |
+| _#0_  | 9       | -      | 33h 30m    | 33h 40m      |
 | 10    | 6       | 5      | 8h 30m     | 9h 30m       |
-| 11    | 6       | 5      | 8h         | 8h30m        |
+| 11    | 6       | 5      | 8h         | 8h 30m       |
 | 12    | 5       | 5      | 4h 30m     | 4h 10m       |
 | 20    | 6       | 8      | 9h         | 9h           |
-| 21    | 6       | 5      | 8h 30m     |              |
+| 21    | 6       | 5      | 8h 30m     | 8h 05m       |
 | 22    | 6       | 3      | 8h         | 8h 20m       |
 
 > place technical tasks corresponding to story `#0` and leave out story points (not applicable in this case)
@@ -43,13 +43,13 @@ sections:
 
   | Team Member          | # Tasks | Total Hours | Avg: Hours/Task | Std Dev |
   | -------------------- | ------- | ----------- | --------------- | ------- |
-  | Giuseppe A. Calvello | 9       |             |                 |         |
+  | Giuseppe A. Calvello | 9       | 15h 55m     | 1.77h           | 0.37h   |
   | Fabiana Fimiani      | 12      | 16h 15m     | 1.35h           | 0.53h   |
   | Manuel Gaetani       | 11      | 15h 45m     | 1.43h           | 0.48h   |
   | Kiara Kapllani       | 12      | 16h 45m     | 1.40h           | 0.64h   |
   | Peyman Rivandi       | 12      | 16h 35m     | 1.38h           | 0.66h   |
 
-- Total task estimation error ratio: sum of total hours estimation / sum of total hours spent -1 = 80h / xxxxxxxxx - 1 = -0.00xx (-0.xx%)
+- Total task estimation error ratio: sum of total hours estimation / sum of total hours spent -1 = 80h / 81h 15m - 1 = -0.0154 (-1.54%)
 
 ## QUALITY MEASURES
 
@@ -65,8 +65,8 @@ sections:
   - Total hours estimated: 5h 30m
   - Total hours spent: 5h 30m
 - Code review:
-  - Total hours estimated: 0h (no dedicated task in this sprint)
-  - Total hours spent: 0h (changes were checked on each PR by its author through the CI pipeline and SonarCloud, within the story tasks)
+  - Total hours estimated: 10h
+  - Total hours spent: 9h 45m
 - Technical Debt management:
   - Strategy adopted (summary): SonarCloud has run in our GitHub CI workflow since sprint 1, on every pull request and every merge on master. Until this sprint we had no precise strategy: whoever had the Codebase Hygiene task fixed the issues SonarCloud reported. In this sprint we wrote the rules down in [TD_strategy.md](../../TD_strategy.md):
     - order of work: first the SonarCloud issues by severity (critical, major, medium, minor), then test coverage, then SOLID principles, then clean architecture;
