@@ -1,13 +1,13 @@
 import { useId, useState, type ComponentType } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import type { DietaryCode } from '@mountain-hut/shared';
 import { isStaff } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
 import { useMeals } from '../api/useMeals.ts';
 import { DateField } from '../components/DateField.tsx';
-import { SaladIcon, VeganIcon } from '../components/DietaryIcons.tsx';
+import { DietaryIcon, SaladIcon, VeganIcon } from '../components/DietaryIcons.tsx';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { MenuCourses } from '../components/MenuCourses.tsx';
-import { MenuMarkIcon } from '../components/MenuIcons.tsx';
 import { MenuText } from '../components/MenuText.tsx';
 import { bookingPath } from '../lib/bookingRedirect.ts';
 import { toIsoDate } from '../lib/dates.ts';
@@ -38,6 +38,14 @@ const DIETS: { value: MenuDiet | null; label: string; Icon?: ComponentType<IconP
   { value: 'VEGETARIAN', label: 'Vegetarian', Icon: SaladIcon },
   { value: 'VEGAN', label: 'Vegan', Icon: VeganIcon },
 ];
+
+const ALLERGEN_CODE: Record<MenuAllergen, DietaryCode> = {
+  GLUTEN: 'GLUTEN_FREE',
+  DAIRY: 'LACTOSE_FREE',
+  EGG: 'EGG_FREE',
+  NUTS: 'NUT_FREE',
+  SOY: 'SOY_FREE',
+};
 
 interface FilterProps {
   diet: MenuDiet | null;
@@ -74,14 +82,14 @@ function MealFilter({ diet, exclude, onDiet, onToggle, count }: FilterProps) {
         <legend>Leave out</legend>
         <div className="meals-chips">
           {MENU_ALLERGENS.map((allergen) => (
-            <label key={allergen} className="meals-chip">
+            <label key={allergen} className="meals-chip meals-chip--without">
               <input
                 type="checkbox"
                 className="meals-chip__input"
                 checked={exclude.includes(allergen)}
                 onChange={() => onToggle(allergen)}
               />
-              <MenuMarkIcon mark={allergen} className="meals-chip__icon" />
+              <DietaryIcon code={ALLERGEN_CODE[allergen]} className="meals-chip__icon" />
               {markLabel(allergen)}
             </label>
           ))}

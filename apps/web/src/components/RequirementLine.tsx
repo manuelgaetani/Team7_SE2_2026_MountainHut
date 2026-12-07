@@ -1,13 +1,11 @@
-import { dietaryOption, hasAllergy, type PartyRequirement } from '@mountain-hut/shared';
-import { AllergyBadge } from './AllergyBadge.tsx';
-import { DietaryIcon, isWithoutCode } from './DietaryIcons.tsx';
+import { dietaryOption, type PartyRequirement } from '@mountain-hut/shared';
+import { DietaryIcon, isWithoutCode, OtherNeedIcon } from './DietaryIcons.tsx';
 
-// One requirement as every page lists it: the allergy mark, the needs of the list with their
-// icon and name, then the free text.
+// One requirement as every page lists it: the needs of the list with their icon and name, then
+// the free-text "Other" need in a rounded pill.
 export function RequirementLine({ requirement }: { requirement: PartyRequirement }) {
   return (
     <>
-      {hasAllergy(requirement) && <AllergyBadge />}
       {requirement.restrictions.map((code) => (
         <span
           key={code}
@@ -17,7 +15,12 @@ export function RequirementLine({ requirement }: { requirement: PartyRequirement
           {dietaryOption(code).label}
         </span>
       ))}
-      {requirement.description}
+      {requirement.description && (
+        <span className={requirement.allergies ? 'diet-tag diet-tag--without' : 'diet-tag'}>
+          <OtherNeedIcon className="diet-tag__icon" />
+          {requirement.description}
+        </span>
+      )}
     </>
   );
 }

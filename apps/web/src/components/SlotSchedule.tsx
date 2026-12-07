@@ -165,7 +165,7 @@ function FloorPlanLink({ slot }: { slot: SlotDetails }) {
     <Link
       to={`/staff/slots/${slot.id}/floor`}
       state={{ date: slot.date }}
-      className="cta schedule__floor"
+      className="pill pill--outline schedule__floor"
       aria-label={`Floor plan of ${slot.startTime}–${slot.endTime}`}
     >
       Floor plan
@@ -203,7 +203,7 @@ function MenuAction({
     return (
       <button
         type="button"
-        className="cta schedule__floor"
+        className="pill pill--outline schedule__floor"
         aria-haspopup="dialog"
         aria-label={`See the menu of ${time}`}
         title="The slot has started: its menu cannot be changed"
@@ -216,7 +216,7 @@ function MenuAction({
   return (
     <button
       type="button"
-      className="cta schedule__floor"
+      className="pill pill--outline schedule__floor"
       disabled={menu.isPending}
       aria-label={`${written ? 'Edit' : 'Define'} the menu of ${time}`}
       onClick={() => onDefineMenu(slot)}

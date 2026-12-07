@@ -64,7 +64,7 @@ export function RequirementsEditor({ value, onChange, errors }: RequirementsEdit
   const addButton = (
     <button
       type="button"
-      className="pill"
+      className="pill pill--outline"
       disabled={value.length >= MAX_REQUIREMENTS_COUNT}
       onClick={() => onChange([...value, emptyDraft(nextKey(value))])}
     >
