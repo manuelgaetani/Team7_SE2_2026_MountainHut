@@ -207,11 +207,11 @@ docker compose up --build -d --wait && npm run test:e2e
 
 ### 7.3 Where the codebase stands (`npm run test:cov`, 2026-12-06)
 
-| Workspace         | Test files | Tests | Statements | Branches | Gaps                                                                                                                      |
-| ----------------- | ---------- | ----- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `packages/shared` | 11         | 602   | **100 %**  | 98.46 %  | one branch in `menu-format.ts:113`                                                                                        |
-| `apps/api`        | 91         | 1531  | 92.71 %    | 91.16 %  | `src/seed.ts` (846 lines, 0 %); one statement in `check-in-hike.ts:37`; one branch in `hike-registration-policy.ts:15`     |
-| `apps/web`        | 74         | 1129  | 98.60 %    | 95.40 %  | small branch gaps, mostly in form controls and dialogs (`TimeField`, `StaffBookingPage`, `ModifyBookingDialog`)           |
+| Workspace         | Test files | Tests | Statements | Branches | Gaps                                                                                                                   |
+| ----------------- | ---------- | ----- | ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared` | 11         | 602   | **100 %**  | 98.46 %  | one branch in `menu-format.ts:113`                                                                                     |
+| `apps/api`        | 91         | 1531  | 92.71 %    | 91.16 %  | `src/seed.ts` (846 lines, 0 %); one statement in `check-in-hike.ts:37`; one branch in `hike-registration-policy.ts:15` |
+| `apps/web`        | 74         | 1129  | 98.60 %    | 95.40 %  | small branch gaps, mostly in form controls and dialogs (`TimeField`, `StaffBookingPage`, `ModifyBookingDialog`)        |
 
 Beyond unit tests: 14 PostgreSQL integration suites (`apps/api/test/*.int-spec.ts`) and 31 Playwright suites (17 API, 14 browser).
 
