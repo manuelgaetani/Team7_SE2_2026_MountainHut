@@ -541,7 +541,7 @@ const DEMO_BOOKINGS: SeedBooking[] = [
   // Day + 2 — Demo Hiker's modifiable booking (for Modify Booking calendar & allergies demo)
   {
     dayOffset: 2,
-    startTime: '12:00',
+    startTime: '20:00',
     email: 'hiker@mountainhut.com',
     partySize: 3,
     tables: [{ tableNumber: 3, assignedSeats: 3 }],
