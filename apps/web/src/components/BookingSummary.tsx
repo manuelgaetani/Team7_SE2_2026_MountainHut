@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { BookingResult } from '@mountain-hut/shared';
 import { UtensilsIcon } from './MenuIcons.tsx';
 import { RequirementLine } from './RequirementLine.tsx';
@@ -10,6 +11,7 @@ interface BookingSummaryProps {
   tables: BookingResult['tables'] | null;
   requirements?: RequirementDraft[];
   onShowMenu?: (() => void) | undefined;
+  children?: ReactNode;
 }
 
 const POLICY = 'You can book up to 2 hours before the slot starts';
@@ -21,6 +23,7 @@ export function BookingSummary({
   tables,
   requirements = [],
   onShowMenu,
+  children,
 }: BookingSummaryProps) {
   return (
     <aside className="summary" aria-label="Booking Summary">
@@ -82,6 +85,7 @@ export function BookingSummary({
           </ul>
         </div>
       )}
+      {children && <div className="summary__footer">{children}</div>}
     </aside>
   );
 }
