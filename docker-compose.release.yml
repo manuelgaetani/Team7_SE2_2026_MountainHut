@@ -1,6 +1,6 @@
 services:
   app:
-    image: ghcr.io/manuelgaetani/team7_se2_2026_mountainhut:${RELEASE_TAG:-release-1}
+    image: ghcr.io/manuelgaetani/team7_se2_2026_mountainhut:${RELEASE_TAG:-release-2}
     ports:
       - '3000:3000'
     environment:
