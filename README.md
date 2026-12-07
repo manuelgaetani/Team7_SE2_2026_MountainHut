@@ -26,7 +26,7 @@ docs/
 
 ## Run a release without the repository
 
-Each release is published as a Docker image on GitHub Container Registry, e.g. `ghcr.io/manuelgaetani/team7_se2_2026_mountainhut:release-1`. To run it you need only Docker with Docker Compose: no repository, no Node.js and no seed command.
+Each release is published as a Docker image on GitHub Container Registry, e.g. `ghcr.io/manuelgaetani/team7_se2_2026_mountainhut:release-1`. To run it you need only Docker with Docker Compose: no repository, no Node.js and no seed command. From `release-2` the image is built for `linux/amd64` and `linux/arm64`, so Docker pulls the one of the computer, Apple Silicon Macs included. `release-1` exists only for `linux/amd64`: on an arm64 computer, run it with `DOCKER_DEFAULT_PLATFORM=linux/amd64`, under the emulation of Docker Desktop.
 
 1. Put these two files in one empty folder:
    - [`docker-compose.release.yml`](docker-compose.release.yml), also attached to the GitHub Release;
