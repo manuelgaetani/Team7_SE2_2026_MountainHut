@@ -24,7 +24,7 @@ export function UnauthorizedPage() {
                 <span>Sign in</span>
                 <span aria-hidden="true">→</span>
               </Link>
-              <Link to="/" className="pill">
+              <Link to="/" className="pill pill--outline">
                 Back to home
               </Link>
             </>
@@ -35,11 +35,11 @@ export function UnauthorizedPage() {
                 <span aria-hidden="true">→</span>
               </Link>
               {staff ? (
-                <Link to="/staff/slots" className="pill">
+                <Link to="/staff/slots" className="pill pill--outline">
                   Manage slots
                 </Link>
               ) : (
-                <Link to="/book" className="pill">
+                <Link to="/book" className="pill pill--outline">
                   Book a table
                 </Link>
               )}

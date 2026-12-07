@@ -113,14 +113,11 @@
   gap: 8px 16px;
   justify-self: stretch;
 }
-/* Filled in light green with a green border: seen at once, but quieter than the booking action. */
+/* Same outline pill style as Book a table / Register to book a table, with space for the icon. */
 .availability-result .pill.availability-result__menu {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #d7ecd0;
-  color: var(--green-dark);
-  font-weight: 700;
 }
 .availability-result__menu-icon {
   width: 16px;

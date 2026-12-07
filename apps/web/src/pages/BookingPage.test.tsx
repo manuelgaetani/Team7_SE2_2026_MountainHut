@@ -52,21 +52,23 @@ interface Api {
   me?: () => Response;
   slots?: () => Response;
   book?: () => Response;
+  menu?: () => Response;
 }
 
 function stubApi({
   me = () => json(user),
   slots = () => json([slot]),
   book = () => json(booking, 201),
+  menu = () => json({ message: 'This slot has no menu' }, 404),
 }: Api) {
   const fetchMock = vi.fn((url: string) => {
     if (url === '/api/auth/me') return Promise.resolve(me());
     if (url === '/api/auth/refresh') return Promise.resolve(json({}, 401));
     if (url === '/api/slots') return Promise.resolve(slots());
     if (url === '/api/bookings') return Promise.resolve(book());
-    // MH-10: the menu card of the chosen slot; these slots have no menu.
+    // MH-10: the menu of the chosen slot; empty by default.
     if (/^\/api\/slots\/\d+\/menu$/.test(url)) {
-      return Promise.resolve(json({ message: 'This slot has no menu' }, 404));
+      return Promise.resolve(menu());
     }
     return Promise.reject(new Error(`Unexpected request ${url}`));
   });
@@ -120,12 +122,24 @@ describe('BookingPage', () => {
     stubApi({ me: () => json({}, 401) });
     renderPage();
     expect(await screen.findByText(TEXT.signInPrompt)).toBeInTheDocument();
-    const notice = screen.getByText(/to book a table/);
-    expect(notice).toHaveTextContent('Sign in to book a table.');
-    // Signing in comes back to the booking page.
-    expect(within(notice).getByRole('link', { name: TEXT.signInLink })).toHaveAttribute(
+    const guest = screen.getByRole('region', { name: 'Sign in to reserve your table' });
+    expect(guest).toHaveTextContent('Sign in to book a table.');
+    // Signing in and registering come back to the booking page.
+    expect(within(guest).getByRole('link', { name: /Sign in/ })).toHaveAttribute(
       'href',
       '/login?next=%2Fbook',
+    );
+    expect(within(guest).getByRole('link', { name: 'Register' })).toHaveAttribute(
+      'href',
+      '/register?next=%2Fbook',
+    );
+    expect(within(guest).getByRole('link', { name: 'Check availability' })).toHaveAttribute(
+      'href',
+      '/availability',
+    );
+    expect(within(guest).getByRole('link', { name: 'Meal times & menu' })).toHaveAttribute(
+      'href',
+      '/meals',
     );
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
   });
@@ -134,10 +148,15 @@ describe('BookingPage', () => {
     stubApi({ me: () => json({}, 401) });
     const booking = '/book?date=2026-11-28&time=12%3A00&partySize=2';
     renderPage(booking);
-    const notice = await screen.findByText(/to book a table/);
-    expect(within(notice).getByRole('link', { name: TEXT.signInLink })).toHaveAttribute(
+    const guest = await screen.findByRole('region', { name: 'Sign in to reserve your table' });
+    const next = new URLSearchParams({ next: booking }).toString();
+    expect(within(guest).getByRole('link', { name: /Sign in/ })).toHaveAttribute(
       'href',
-      `/login?${new URLSearchParams({ next: booking }).toString()}`,
+      `/login?${next}`,
+    );
+    expect(within(guest).getByRole('link', { name: 'Register' })).toHaveAttribute(
+      'href',
+      `/register?${next}`,
     );
   });
 
@@ -398,12 +417,15 @@ describe('BookingPage', () => {
     expect(JSON.parse(call[1].body).requirements).toEqual([
       { restrictions: ['GLUTEN_FREE', 'VEGAN'], allergies: false, description: '' },
     ]);
-    // Gluten-free is an allergen: the kitchen sees the allergy mark.
+    // Gluten-free is an allergen: the kitchen sees its tag marked with allergy colours.
     expect(
       within(dialog)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['AllergiesGluten-freeVegan']);
+    ).toEqual(['Gluten-freeVegan']);
+    expect(within(dialog).getByText('Gluten-free').closest('span')).toHaveClass(
+      'diet-tag--without',
+    );
   });
 
   it('summarises the requirements in the side panel', async () => {
@@ -415,8 +437,8 @@ describe('BookingPage', () => {
     tickAllergies(1);
     const summary = within(screen.getByRole('complementary', { name: 'Booking Summary' }));
     expect(summary.getByText('Requirements:')).toBeInTheDocument();
-    expect(summary.getByText('1 shellfish allergy', { exact: false })).toBeInTheDocument();
-    expect(summary.getByText('Allergies')).toHaveClass('allergy-badge');
+    const tag = summary.getByText('1 shellfish allergy').closest('span');
+    expect(tag).toHaveClass('diet-tag', 'diet-tag--without');
   });
 
   it('does not send the booking when a requirement is empty', async () => {
@@ -459,11 +481,10 @@ describe('BookingPage', () => {
     typeRequirement(2, '2 vegetarians');
     submit();
     const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(['Allergies1 shellfish allergy', '2 vegetarians']);
+    const items = within(dialog).getAllByRole('listitem');
+    expect(items.map((li) => li.textContent)).toEqual(['1 shellfish allergy', '2 vegetarians']);
+    expect(items[0].querySelector('.diet-tag--without')).toHaveTextContent('1 shellfish allergy');
+    expect(items[1].querySelector('.diet-tag--without')).toBeNull();
   });
 
   it('does not send the booking when a requirement is too long', async () => {
@@ -518,5 +539,31 @@ describe('BookingPage', () => {
     const slotRadio = await screen.findByRole('radio', { name: /^19:00–/ });
     expect(slotRadio).not.toBeChecked();
     expect(screen.getByRole('button', { name: TEXT.submit })).toBeDisabled();
+  });
+
+  it('opens the slot menu in a modal from the See the menu button once a slot is chosen', async () => {
+    stubApi({
+      menu: () =>
+        json({
+          slotId: 1,
+          text: '## Primi\n\n### Polenta concia · € 12\n*Polenta with cheese*\nMarks: Dairy',
+          updatedAt: '2030-01-10T09:00:00.000Z',
+        }),
+    });
+    renderPage();
+    await screen.findByRole('radio', { name: /^19:00–/ });
+
+    // No slot chosen yet: the button is not shown.
+    expect(screen.queryByRole('button', { name: 'See the menu' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /^19:00–/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'See the menu' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Time slot menu')).toBeVisible();
+    expect(await within(dialog).findByText('Polenta concia')).toBeVisible();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

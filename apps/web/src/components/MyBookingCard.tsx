@@ -79,7 +79,7 @@ export function MyBookingCard({ booking, onCancel }: MyBookingCardProps) {
           <div className="booking-card__actions">
             <button
               type="button"
-              className="pill"
+              className="pill pill--outline"
               aria-label={`Modify booking of ${title}`}
               disabled={!changeable}
               onClick={() => setModifying(true)}

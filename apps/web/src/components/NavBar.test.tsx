@@ -206,4 +206,31 @@ describe('NavBar', () => {
       'You have signed out. See you soon!',
     );
   });
+
+  it('toggles the mobile navigation menu and closes on Escape, outside click, or link click', async () => {
+    stubApi({ '/api/auth/me': () => json(user) });
+    const router = renderAt('/');
+    const toggle = await screen.findByRole('button', { name: 'Navigation menu' });
+    const navLinks = document.getElementById(toggle.getAttribute('aria-controls') ?? '')!;
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(navLinks).not.toHaveClass('nav-links--open');
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(navLinks).toHaveClass('nav-links--open');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(navLinks).not.toHaveClass('nav-links--open');
+
+    fireEvent.click(toggle);
+    fireEvent.pointerDown(document.body);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(toggle);
+    fireEvent.click(within(navLinks).getByRole('link', { name: 'Availability' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/availability'));
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(navLinks).not.toHaveClass('nav-links--open');
+  });
 });

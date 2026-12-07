@@ -153,13 +153,12 @@
   cursor: pointer;
   border-color: transparent;
 }
-/* A seat of the slot whose group is not selected. */
+/* A seat of the slot whose group is not selected: grey diagonal stripes so it clearly looks occupied. */
 .floor-seat--booked {
-  background: var(--surface);
-  border-color: var(--muted);
+  background: repeating-linear-gradient(-45deg, #cfd5cf 0 4px, #e8ebe8 4px 8px);
+  border-color: #7c877f;
   cursor: pointer;
 }
-/* A seat taken by an overlapping slot: hatched, so it never looks like a group of the slot. */
 .floor-seat--selected {
   outline: 2px solid var(--ink);
   outline-offset: 2px;

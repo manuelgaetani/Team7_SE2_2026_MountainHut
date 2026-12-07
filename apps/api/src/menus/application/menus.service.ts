@@ -5,7 +5,7 @@ import { AppConfig, DEFAULT_BOOKING_TIMEZONE } from '../../config/app-config.js'
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import { isMenuEditable } from '../domain/menu-policy.js';
 import { MenusRepository } from './menus.repository.port.js';
-import type { StoredMenu } from './menus.repository.port.js';
+import type { PreviousMenuCutoff, StoredMenu } from './menus.repository.port.js';
 
 // How many previous menus the staff can choose from when they reuse one.
 export const PREVIOUS_MENUS_LIMIT = 50;
@@ -59,8 +59,10 @@ export class MenusService {
   }
 
   // The menus already written, without repeating the same text: the latest slot first.
-  async listPrevious(): Promise<PreviousMenu[]> {
-    const menus = await this.repo.findPrevious(PREVIOUS_MENUS_LIMIT);
+  async listPrevious(before?: PreviousMenuCutoff): Promise<PreviousMenu[]> {
+    const menus = before
+      ? await this.repo.findPrevious(PREVIOUS_MENUS_LIMIT, before)
+      : await this.repo.findPrevious(PREVIOUS_MENUS_LIMIT);
     return menus.map((m) => ({
       ...toSlotMenu(m),
       date: m.date,

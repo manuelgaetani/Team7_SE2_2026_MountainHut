@@ -7,12 +7,10 @@ import './Menu.css';
 
 interface SlotMenuCardProps {
   slotId: number;
-  // "12:00–14:00", shown next to the title.
-  time: string;
 }
 
-// MH-10: the menu of the chosen slot, as the hiker reads it before booking.
-export function SlotMenuCard({ slotId, time }: SlotMenuCardProps) {
+// MH-10: the menu of the chosen slot, as the hiker reads it in the preview dialog.
+export function SlotMenuCard({ slotId }: SlotMenuCardProps) {
   const titleId = useId();
   const menu = useSlotMenu(slotId);
 
@@ -22,7 +20,6 @@ export function SlotMenuCard({ slotId, time }: SlotMenuCardProps) {
         <h2 id={titleId} className="menu-card__title">
           Menu
         </h2>
-        <span className="menu-card__time">Served {time}</span>
       </header>
 
       {menu.isPending && (

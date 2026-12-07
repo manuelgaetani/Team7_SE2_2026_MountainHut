@@ -70,12 +70,12 @@ function Result({ result }: { result: AvailabilityResult }) {
         </ul>
       )}
       {user ? (
-        <Link to={booking} className="pill">
+        <Link to={booking} className="pill pill--outline">
           Book a table
         </Link>
       ) : (
         <p className="availability-result__actions">
-          <Link to={authPath('/register', booking)} className="pill">
+          <Link to={authPath('/register', booking)} className="pill pill--outline">
             Register to book a table
           </Link>
           <span>
