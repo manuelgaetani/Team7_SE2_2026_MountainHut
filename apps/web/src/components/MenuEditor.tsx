@@ -26,7 +26,7 @@ import { FormField } from './FormField.tsx';
 import { FormDialog } from './FormDialog.tsx';
 import { MenuMarkIcon } from './MenuIcons.tsx';
 import { MenuTextField } from './MenuTextField.tsx';
-import { useToast } from './Toast.tsx';
+import { useToast } from './useToast.ts';
 import './Menu.css';
 import './RequirementsEditor.css';
 import './ModifyBookingDialog.css';

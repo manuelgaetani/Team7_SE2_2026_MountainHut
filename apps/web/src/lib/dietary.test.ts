@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIETARY_OPTIONS } from '@mountain-hut/shared';
-import { isWithoutCode } from './DietaryIcons.tsx';
+import { isWithoutCode } from './dietary.ts';
 
 // The needs drawn with a strikethrough say what a dish must not contain: they are marked in red.
 describe('isWithoutCode', () => {

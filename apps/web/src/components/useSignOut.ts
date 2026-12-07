@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 import { useLogout } from '../api/useAuth.ts';
-import { useToast } from './Toast.tsx';
+import { useToast } from './useToast.ts';
 
 // Signs out from anywhere (navigation bar, profile menu) and says so with a toast.
 export function useSignOut() {

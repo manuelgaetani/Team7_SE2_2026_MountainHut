@@ -6,8 +6,9 @@ import {
   type DietaryCode,
 } from '@mountain-hut/shared';
 import { emptyDraft, toRequirement, type RequirementDraft } from '../lib/requirements.ts';
-import { DietaryIcon, isWithoutCode, OtherNeedIcon } from './DietaryIcons.tsx';
-import { useToast } from './Toast.tsx';
+import { DietaryIcon, OtherNeedIcon } from './DietaryIcons.tsx';
+import { isWithoutCode } from '../lib/dietary.ts';
+import { useToast } from './useToast.ts';
 import './RequirementsEditor.css';
 
 interface RequirementsEditorProps {

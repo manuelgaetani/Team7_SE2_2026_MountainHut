@@ -1,8 +1,10 @@
+import { randomInt } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.js';
 import type { TestUser } from '../../fixtures/auth.js';
-import { createSlot, deleteSlot } from '../../fixtures/db.js';
+import { createSlot, createSlotOn, deleteSlot } from '../../fixtures/db.js';
 import { SLOT } from '../../fixtures/slots.js';
+import { checkAvailability as checkAvailabilityOf } from '../../fixtures/availability.js';
 
 interface ListedSlot {
   id: number;
@@ -473,6 +475,60 @@ test.describe('MH-05 Black-Box Web UI: Planned Future Scenarios (TODOs)', () => 
     expect(dialogAppeared).toBe(true);
   });
 
-  // TODO(MH-04): When merged with story MH-04 (Check availability), add full E2E flow from availability check to booking with party requirements
-  test.skip('When merged with MH-04: Hiker checks availability first, then proceeds to booking and specifies party requirements and allergies', async () => {});
+  // MH-04 x MH-05: from the availability check the hiker goes on to the booking already filled in,
+  // adds the party requirements, and a new check sees the seats taken.
+  test('MH-04: Hiker checks availability first, then proceeds to booking and specifies party requirements and allergies', async ({
+    page,
+    registeredUser,
+  }) => {
+    // The date field is a calendar: a day in 2031 (inside the years of createSlot) is a few dozen
+    // months away, and a random start minute keeps the slot apart from the other suites' slots.
+    const date = new Date(Date.UTC(2031, 0, 1) + randomInt(365) * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const time = `18:${String(randomInt(59)).padStart(2, '0')}`;
+    slotIds.push(createSlotOn(date, time, '18:59')); // one table of 4
+    await signIn(page, registeredUser);
+
+    const checkAvailability = (partySize: number) =>
+      checkAvailabilityOf(page, { date, time, partySize });
+
+    // 1. The check finds a table for 3.
+    await checkAvailability(3);
+    const result = page.locator('.availability-result');
+    await expect(result).toContainText('Available');
+    await expect(result.getByRole('list', { name: 'Tables for the party' })).toContainText(
+      'Table 1 · 3 seats',
+    );
+
+    // 2. The booking page opens with the day, the time and the party of the check.
+    await result.getByRole('link', { name: 'Book a table' }).click();
+    await expect(page).toHaveURL(/\/book\?/);
+    await expect(page.getByRole('radio', { name: SLOT(time) })).toBeChecked();
+    await expect(page.locator('.stepper__value')).toHaveText('3');
+
+    // 3. The party requirements, one of them an allergy.
+    const addRequirement = page.getByRole('button', { name: /Add.*requirement|Add dietary/i });
+    const rows = page.locator('.party-requirement-item, [data-testid="requirement-row"]');
+    await addRequirement.click();
+    await rows.nth(0).getByRole('checkbox', { name: 'Other', exact: true }).check();
+    await rows.nth(0).getByLabel('Other need').fill('1 peanut allergy');
+    await rows.nth(0).getByLabel('Allergy or intolerance').check();
+    await addRequirement.click();
+    await rows.nth(1).getByRole('checkbox', { name: 'Other', exact: true }).check();
+    await rows.nth(1).getByLabel('Other need').fill('2 vegetarians');
+
+    await page.getByRole('button', { name: 'Book your table' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Booking request sent');
+    await expect(dialog).toContainText('1 peanut allergy');
+    await expect(dialog).toContainText('2 vegetarians');
+    await dialog.getByRole('button', { name: 'Done' }).click();
+
+    // 4. The 3 seats are taken: 1 is left, so a party of 2 no longer fits.
+    await checkAvailability(2);
+    await expect(page.getByRole('alert')).toContainText('Not available');
+    await checkAvailability(1);
+    await expect(page.locator('.availability-result')).toContainText('Available');
+  });
 });
