@@ -5,12 +5,17 @@ import { FormDialog } from './FormDialog.tsx';
 import { SlotMenuCard } from './SlotMenuCard.tsx';
 
 interface MenuPreviewDialogProps {
-  slot: SlotDetails;
+  slot: Pick<SlotDetails, 'id' | 'date' | 'startTime' | 'endTime'>;
+  eyebrow?: string;
   onClose: () => void;
 }
 
 // MH-10: the staff see the menu of a slot exactly as hikers see it on Book a table.
-export function MenuPreviewDialog({ slot, onClose }: MenuPreviewDialogProps) {
+export function MenuPreviewDialog({
+  slot,
+  eyebrow = 'As hikers see it',
+  onClose,
+}: MenuPreviewDialogProps) {
   const titleId = useId();
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -22,7 +27,7 @@ export function MenuPreviewDialog({ slot, onClose }: MenuPreviewDialogProps) {
 
   return (
     <FormDialog onClose={onClose} labelledBy={titleId} className="menu-dialog menu-preview">
-      <p className="modify-dialog__eyebrow">As hikers see it</p>
+      <p className="modify-dialog__eyebrow">{eyebrow}</p>
       <h2 id={titleId} className="dialog__title">
         {slot.startTime}–{slot.endTime}, {dateShort(fromIsoDate(slot.date))}
       </h2>

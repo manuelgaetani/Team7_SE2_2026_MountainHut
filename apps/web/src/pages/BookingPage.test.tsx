@@ -52,21 +52,23 @@ interface Api {
   me?: () => Response;
   slots?: () => Response;
   book?: () => Response;
+  menu?: () => Response;
 }
 
 function stubApi({
   me = () => json(user),
   slots = () => json([slot]),
   book = () => json(booking, 201),
+  menu = () => json({ message: 'This slot has no menu' }, 404),
 }: Api) {
   const fetchMock = vi.fn((url: string) => {
     if (url === '/api/auth/me') return Promise.resolve(me());
     if (url === '/api/auth/refresh') return Promise.resolve(json({}, 401));
     if (url === '/api/slots') return Promise.resolve(slots());
     if (url === '/api/bookings') return Promise.resolve(book());
-    // MH-10: the menu card of the chosen slot; these slots have no menu.
+    // MH-10: the menu of the chosen slot; empty by default.
     if (/^\/api\/slots\/\d+\/menu$/.test(url)) {
-      return Promise.resolve(json({ message: 'This slot has no menu' }, 404));
+      return Promise.resolve(menu());
     }
     return Promise.reject(new Error(`Unexpected request ${url}`));
   });
@@ -537,5 +539,31 @@ describe('BookingPage', () => {
     const slotRadio = await screen.findByRole('radio', { name: /^19:00–/ });
     expect(slotRadio).not.toBeChecked();
     expect(screen.getByRole('button', { name: TEXT.submit })).toBeDisabled();
+  });
+
+  it('opens the slot menu in a modal from the See the menu button once a slot is chosen', async () => {
+    stubApi({
+      menu: () =>
+        json({
+          slotId: 1,
+          text: '## Primi\n\n### Polenta concia · € 12\n*Polenta with cheese*\nMarks: Dairy',
+          updatedAt: '2030-01-10T09:00:00.000Z',
+        }),
+    });
+    renderPage();
+    await screen.findByRole('radio', { name: /^19:00–/ });
+
+    // No slot chosen yet: the button is not shown.
+    expect(screen.queryByRole('button', { name: 'See the menu' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /^19:00–/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'See the menu' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Time slot menu')).toBeVisible();
+    expect(await within(dialog).findByText('Polenta concia')).toBeVisible();
+
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

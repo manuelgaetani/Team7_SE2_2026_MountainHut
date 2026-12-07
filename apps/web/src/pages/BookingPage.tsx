@@ -10,7 +10,7 @@ import { GuestStepper, MIN_GUESTS } from '../components/GuestStepper.tsx';
 import { HutHero } from '../components/HutHero.tsx';
 import { isBookable, TimeSlotPicker } from '../components/TimeSlotPicker.tsx';
 import { RequirementsEditor } from '../components/RequirementsEditor.tsx';
-import { SlotMenuCard } from '../components/SlotMenuCard.tsx';
+import { MenuPreviewDialog } from '../components/MenuPreviewDialog.tsx';
 import {
   draftErrors,
   isFilled,
@@ -47,6 +47,7 @@ function BookingFlow() {
   const [requirements, setRequirements] = useState<RequirementDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [requirementErrors, setRequirementErrors] = useState<Partial<Record<number, string>>>({});
+  const [showingMenu, setShowingMenu] = useState(false);
   const [sent, setSent] = useState<{
     summary: string;
     requirements: RequirementDraft[];
@@ -160,9 +161,17 @@ function BookingFlow() {
             guests={guests}
             tables={book.isSuccess ? book.data.tables : null}
             requirements={filledRequirements(requirements)}
+            onShowMenu={slot ? () => setShowingMenu(true) : undefined}
           />
-          {slot && <SlotMenuCard slotId={slot.id} time={`${slot.startTime}–${slot.endTime}`} />}
         </div>
+
+        {showingMenu && slot && (
+          <MenuPreviewDialog
+            slot={slot}
+            eyebrow="Time slot menu"
+            onClose={() => setShowingMenu(false)}
+          />
+        )}
 
         {sent && (
           <BookingSentDialog
