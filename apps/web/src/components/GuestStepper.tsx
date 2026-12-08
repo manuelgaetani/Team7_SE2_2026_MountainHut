@@ -4,6 +4,8 @@ export const MIN_GUESTS = 1;
 
 interface GuestStepperProps {
   value: number;
+  /** Lower bound, MIN_GUESTS by default. */
+  min?: number;
   /** Upper bound; undefined means no limit. */
   max?: number;
   onChange: (guests: number) => void;
@@ -14,6 +16,7 @@ interface GuestStepperProps {
 
 export function GuestStepper({
   value,
+  min = MIN_GUESTS,
   max,
   onChange,
   label = 'How many people are in your party?',
@@ -35,7 +38,7 @@ export function GuestStepper({
           type="button"
           className="stepper__btn"
           aria-label="Fewer guests"
-          disabled={value <= MIN_GUESTS}
+          disabled={value <= min}
           onClick={() => onChange(value - 1)}
         >
           −
