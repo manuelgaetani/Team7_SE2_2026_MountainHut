@@ -5,6 +5,8 @@ import { Mailer } from './mailer.js';
 import type { EmailContent } from './templates/booking-confirmation.js';
 import { bookingChangeEmail, bookingConfirmationEmail } from './templates/booking-confirmation.js';
 import type { BookingConfirmationData } from './templates/booking-confirmation.js';
+import { hikeAlertEmail } from './templates/hike-alert.js';
+import type { HikeAlertData } from './templates/hike-alert.js';
 import { passwordResetEmail } from './templates/password-reset.js';
 import type { PasswordResetData } from './templates/password-reset.js';
 
@@ -71,11 +73,27 @@ export class NotificationService {
     );
   }
 
+  // MH-24: a hike alert to one staff member; the attempt is recorded with the alert.
+  sendHikeAlert(
+    recipient: Recipient,
+    alertId: number,
+    data: HikeAlertData,
+  ): Promise<DeliveryStatus> {
+    return this.deliver(
+      data.kind === 'OVERDUE' ? 'HIKE_OVERDUE' : 'HIKE_RETURNED',
+      recipient,
+      hikeAlertEmail(data),
+      null,
+      alertId,
+    );
+  }
+
   private async deliver(
     type: NotificationType,
     recipient: Recipient,
     content: EmailContent,
     bookingId: number | null,
+    hikeAlertId?: number,
   ): Promise<DeliveryStatus> {
     if (!recipient.email) return 'SKIPPED';
 
@@ -99,6 +117,7 @@ export class NotificationService {
           error,
           userId: recipient.userId,
           bookingId,
+          ...(hikeAlertId === undefined ? {} : { hikeAlertId }),
         },
       });
     } catch (err) {

@@ -21,6 +21,8 @@ export abstract class AppConfig {
   abstract readonly mailFrom: string;
   // Address of the web app, used in the links sent by email (MH-07 password reset).
   abstract readonly webUrl: string;
+  // MH-24: whether the overdue hikes check runs every minute (OVERDUE_HIKES_JOB, on by default).
+  abstract readonly overdueHikesJob: boolean;
 }
 
 type Env = Record<string, string | undefined>;
@@ -45,6 +47,9 @@ const configSchema = z.object({
   databaseUrl: z.string().min(1, 'DATABASE_URL is not defined'),
   mailFrom: z.string(),
   webUrl: z.url('WEB_URL must be a URL').transform(trimTrailingSlashes),
+  overdueHikesJob: z
+    .enum(['on', 'off'], { error: 'OVERDUE_HIKES_JOB must be on or off' })
+    .transform((value) => value === 'on'),
 });
 
 // SMTP connection read from the environment. Without configuration every email goes to
@@ -83,6 +88,7 @@ export function loadAppConfig(env: Env): AppConfig {
     mailFrom: env.MAIL_FROM || DEFAULT_MAIL_FROM,
     // The API serves the web app on the same address (docker compose up).
     webUrl: env.WEB_URL || 'http://localhost:3000',
+    overdueHikesJob: env.OVERDUE_HIKES_JOB || 'on',
   });
   if (!parsed.success) throw new Error(parsed.error.issues[0].message);
   return { ...parsed.data, smtp: smtpOptions(env) };
