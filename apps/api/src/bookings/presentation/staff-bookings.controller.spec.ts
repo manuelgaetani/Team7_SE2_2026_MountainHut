@@ -4,16 +4,24 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Role, StaffBookingResult } from '@mountain-hut/shared';
+import type {
+  BookingResult,
+  Role,
+  StaffBookingResult,
+  StaffReservation,
+} from '@mountain-hut/shared';
 import { AuthGuard } from '../../auth/presentation/auth.guard.js';
 import { RolesGuard } from '../../auth/presentation/roles.guard.js';
 import { DomainExceptionFilter } from '../../presentation/domain-exception.filter.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import type { DomainErrorCode } from '../../shared-kernel/domain-error.js';
+import { ChangeStaffBooking } from '../application/change-staff-booking.js';
 import { CreateStaffBooking } from '../application/create-staff-booking.js';
+import { GetStaffBooking } from '../application/get-staff-booking.js';
 import { StaffBookingsController } from './staff-bookings.controller.js';
 
 // MH-07 black box: POST /staff/bookings, the HTTP contract of the story (API and Errors).
+// MH-13 black box: GET and PATCH /staff/bookings/:id.
 
 const result: StaffBookingResult = {
   id: 42,
@@ -44,13 +52,19 @@ describe('StaffBookingsController', () => {
   let app: INestApplication<App>;
   let role: Role;
   const createStaffBooking = { execute: vi.fn() };
+  const getStaffBooking = { execute: vi.fn() };
+  const changeStaffBooking = { execute: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
     role = 'EMPLOYEE';
     const module = await Test.createTestingModule({
       controllers: [StaffBookingsController],
-      providers: [{ provide: CreateStaffBooking, useValue: createStaffBooking }],
+      providers: [
+        { provide: CreateStaffBooking, useValue: createStaffBooking },
+        { provide: GetStaffBooking, useValue: getStaffBooking },
+        { provide: ChangeStaffBooking, useValue: changeStaffBooking },
+      ],
     })
       .overrideGuard(AuthGuard)
       .useValue({
@@ -173,6 +187,158 @@ describe('StaffBookingsController', () => {
       createStaffBooking.execute.mockRejectedValue(new DomainError(code, message));
       const res = await post(quickEntry).expect(status);
       expect(res.body.message).toBe(message);
+    });
+  });
+
+  // ---------------------------------------------------------------------------------------
+  // MH-13: change a reservation.
+  // ---------------------------------------------------------------------------------------
+  describe('GET /staff/bookings/:id (MH-13)', () => {
+    const reservation: StaffReservation = {
+      id: 42,
+      slotId: 7,
+      date: '2026-12-10',
+      startTime: '12:00',
+      endTime: '14:00',
+      partySize: 4,
+      status: 'CONFIRMED',
+      requirements: [],
+      tables: [{ tableNumber: 2, assignedSeats: 4 }],
+      hiker: { id: 15, fullName: 'Mario Rossi', email: null, phone: null },
+    };
+    const get = (id: string) => request(app.getHttpServer()).get(`/staff/bookings/${id}`);
+
+    it.each(['EMPLOYEE', 'WARDEN'] as const)('answers 200 to a %s', async (staffRole) => {
+      role = staffRole;
+      getStaffBooking.execute.mockResolvedValue(reservation);
+      const res = await get('42').expect(200);
+      expect(res.body).toEqual(reservation);
+      expect(getStaffBooking.execute).toHaveBeenCalledWith(42);
+    });
+
+    it('answers 403 to a hiker without reading the booking', async () => {
+      role = 'HIKER';
+      await get('42').expect(403);
+      expect(getStaffBooking.execute).not.toHaveBeenCalled();
+    });
+
+    it('answers 400 to an id that is not a number', async () => {
+      await get('abc').expect(400);
+      expect(getStaffBooking.execute).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 for a booking that does not exist', async () => {
+      getStaffBooking.execute.mockRejectedValue(new DomainError('NOT_FOUND', 'Booking not found'));
+      const res = await get('999').expect(404);
+      expect(res.body.message).toBe('Booking not found');
+    });
+  });
+
+  describe('PATCH /staff/bookings/:id (MH-13)', () => {
+    const changed: BookingResult = {
+      id: 42,
+      slotId: 7,
+      partySize: 5,
+      status: 'CONFIRMED',
+      requirements: [],
+      tables: [
+        { tableNumber: 1, assignedSeats: 3 },
+        { tableNumber: 2, assignedSeats: 2 },
+      ],
+    };
+    const patch = (body: unknown, id = '42') =>
+      request(app.getHttpServer())
+        .patch(`/staff/bookings/${id}`)
+        .send(body as object);
+
+    describe('roles (R1)', () => {
+      it.each(['EMPLOYEE', 'WARDEN'] as const)('answers 200 to a %s', async (staffRole) => {
+        role = staffRole;
+        changeStaffBooking.execute.mockResolvedValue(changed);
+        const res = await patch({ partySize: 5 }).expect(200);
+        expect(res.body).toEqual(changed);
+      });
+
+      it('answers 403 to a hiker without changing the booking', async () => {
+        role = 'HIKER';
+        const res = await patch({ partySize: 5 }).expect(403);
+        expect(res.body.message).toBe('Operation not allowed for your role');
+        expect(changeStaffBooking.execute).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('valid requests', () => {
+      it.each([
+        ['the tables', { tables: [{ tableNumber: 1, assignedSeats: 4 }] }],
+        ['the party size', { partySize: 6 }],
+        [
+          'the requirements',
+          { requirements: [{ restrictions: ['NUT_FREE'], allergies: false, description: '' }] },
+        ],
+        [
+          'party size and tables together',
+          {
+            partySize: 5,
+            tables: [
+              { tableNumber: 1, assignedSeats: 3 },
+              { tableNumber: 2, assignedSeats: 2 },
+            ],
+          },
+        ],
+      ])('passes %s with the booking id', async (_case, body) => {
+        changeStaffBooking.execute.mockResolvedValue(changed);
+        await patch(body).expect(200);
+        expect(changeStaffBooking.execute).toHaveBeenCalledWith(42, body);
+      });
+    });
+
+    describe('invalid requests: 400 without changing the booking', () => {
+      it.each([
+        ['an empty body', {}],
+        ['only a new slot', { slotId: 9 }],
+        ['an empty list of tables', { tables: [] }],
+        [
+          'the same table twice',
+          {
+            tables: [
+              { tableNumber: 1, assignedSeats: 2 },
+              { tableNumber: 1, assignedSeats: 2 },
+            ],
+          },
+        ],
+        [
+          'seats that do not add up to the party size',
+          { partySize: 5, tables: [{ tableNumber: 1, assignedSeats: 4 }] },
+        ],
+        ['a party of 0', { partySize: 0 }],
+        ['requirements as free text', { requirements: 'no nuts' }],
+      ])('%s', async (_case, body) => {
+        const res = await patch(body).expect(400);
+        expect(res.body.message).toBe('Invalid data');
+        expect(changeStaffBooking.execute).not.toHaveBeenCalled();
+      });
+
+      it('an id that is not a number', async () => {
+        await patch({ partySize: 2 }, 'abc').expect(400);
+        expect(changeStaffBooking.execute).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('refused changes: the errors of the story', () => {
+      it.each<[number, DomainErrorCode, string]>([
+        [404, 'NOT_FOUND', 'Booking not found'],
+        [409, 'CONFLICT', 'A cancelled booking cannot be changed'],
+        [409, 'CONFLICT', 'A rejected booking cannot be changed'],
+        [409, 'CONFLICT', 'Not enough free seats at table 1'],
+        [409, 'CONFLICT', 'Insufficient seats available for the updated booking'],
+        [422, 'UNPROCESSABLE', 'The slot has already started'],
+        [422, 'UNPROCESSABLE', 'The assigned seats must add up to the party size'],
+        [422, 'UNPROCESSABLE', 'Table 9 is not in the slot'],
+      ])('answers %i "%s: %s"', async (status, code, message) => {
+        changeStaffBooking.execute.mockRejectedValue(new DomainError(code, message));
+        const res = await patch({ partySize: 5 }).expect(status);
+        expect(res.body.message).toBe(message);
+      });
     });
   });
 });

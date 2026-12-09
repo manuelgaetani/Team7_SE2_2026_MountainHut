@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { MAX_DB_INT } from '@mountain-hut/shared';
-import type { CancelledBooking, MyBooking, PartyRequirement } from '@mountain-hut/shared';
+import type {
+  CancelledBooking,
+  MyBooking,
+  PartyRequirement,
+  StaffReservation,
+} from '@mountain-hut/shared';
 import { Prisma } from '../../generated/prisma/client.js';
+import { fromDbDate, fromDbTime } from '../../infrastructure/prisma/db-time.js';
 import { TransactionContext } from '../../infrastructure/prisma/transaction-context.js';
 import { BookingsRepository } from '../application/bookings.repository.port.js';
 import type {
@@ -325,6 +331,62 @@ export class PrismaBookingsRepository extends BookingsRepository {
     await this.db().partyRequirement.createMany({
       data: requirements.map((r) => ({ bookingId, ...r })),
     });
+  }
+
+  // MH-13: the tables where the party sits, by table number.
+  async findBookingTables(bookingId: number): Promise<SeatAllocation[]> {
+    return this.db().bookingTable.findMany({
+      where: { bookingId },
+      select: { tableNumber: true, assignedSeats: true },
+      orderBy: { tableNumber: 'asc' },
+    });
+  }
+
+  // MH-13: the booking as the staff see it before changing it. null if it does not exist.
+  async findStaffReservation(bookingId: number): Promise<StaffReservation | null> {
+    if (!Number.isInteger(bookingId) || bookingId < 1 || bookingId > MAX_DB_INT) return null;
+    const row = await this.db().booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        id: true,
+        slotId: true,
+        partySize: true,
+        status: true,
+        slot: { select: { date: true, startTime: true, endTime: true } },
+        // In the order the hiker entered them, as in findRequirements.
+        requirements: {
+          select: { restrictions: true, allergies: true, description: true },
+          orderBy: { id: 'asc' },
+        },
+        tables: {
+          select: { tableNumber: true, assignedSeats: true },
+          orderBy: { tableNumber: 'asc' },
+        },
+        hiker: {
+          select: { id: true, fullName: true, phone: true, user: { select: { email: true } } },
+        },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      slotId: row.slotId,
+      date: fromDbDate(row.slot.date),
+      startTime: fromDbTime(row.slot.startTime),
+      endTime: fromDbTime(row.slot.endTime),
+      partySize: row.partySize,
+      status: row.status,
+      // Only codes of DIETARY_OPTIONS are stored: the schema checks them before the insert.
+      requirements: row.requirements as PartyRequirement[],
+      tables: row.tables,
+      hiker: {
+        id: row.hiker.id,
+        fullName: row.hiker.fullName,
+        // A temporary hiker has no account, so no email.
+        email: row.hiker.user?.email ?? null,
+        phone: row.hiker.phone,
+      },
+    };
   }
 
   // The booking_tables rows stay as history: only CONFIRMED and PENDING bookings occupy seats.

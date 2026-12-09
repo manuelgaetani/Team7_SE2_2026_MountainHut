@@ -7,13 +7,38 @@ Detailed notes for each release are in [docs/release-notes](docs/release-notes/)
 
 ## [Unreleased]
 
+## [release-2] - 2026-12-07
+
+Details in [docs/release-notes/release-2.md](docs/release-notes/release-2.md).
+
 ### Added
 
 - Menus of the slots (MH-10): `PUT /api/slots/:id/menu` (staff only) creates or replaces the menu of a slot, a free text of 1 to 5000 characters with basic formatting as a small Markdown subset (`**bold**`, `*italic*`, `- item`, `  - sub item`), stored as written. `GET /api/slots/:id/menu` (any logged-in role) returns it, `404` if the slot has no menu. `GET /api/menus` (staff only) lists the menus already written, each text once with its latest slot, to reuse and change one. New table `menus` (migration `slot_menus`): one menu per slot, deleted with its slot.
 - Menu changes only before the slot (MH-10, new clarifications): `PUT /api/slots/:id/menu` answers `422` once the slot has started (its date and start time in the hut time zone), so the menus of past slots stay fixed. New `DELETE /api/slots/:id/menu` (staff only) deletes the menu of a slot that has not started (`204`; `422` once started; `404` if the slot has no menu). Each slot keeps its own copy of a reused menu, so changing or deleting it affects only that slot. The messages are in `MENU_ERRORS` of the shared package.
 - Web app (MH-10): the menu editor on Time slots and the menu card on Book a table use the menu endpoints instead of the browser storage. The courses and dishes are written into the menu text in a fixed Markdown layout (`## course`, `### dish · € price`, English name, `Marks:`, description) and read back; any other text is shown as formatted free text. The editor checks the 5000-character limit before saving.
-- Web app, menus only before the slot (MH-10): on Time slots a slot that has started shows **See menu** (the preview) instead of **Define menu** or **Edit menu**, or no menu button without a menu. **Delete menu** in the editor deletes the menu of a future slot, after asking. Removing a course or a dish, discarding changes and deleting the menu ask in a popup above the editor (`ConfirmDialog`), which cannot be used until the question is answered. The editor shows the API's `422` message when the slot starts while it is open. The web API client sends `DELETE` requests (`apiDelete`).
 - Confirm safe arrival (MH-22): `POST /api/hikes/:id/complete` (hikers only, own hikes) marks a hike as safely completed, also after its expected return; before the planned departure (hut local time) it cancels the hike. `404` for an unknown or another hiker's hike, `409` for a hike already completed or cancelled. The hikes of `POST /api/hikes`, `GET /api/hikes/mine` and `GET /api/staff/hikes` carry `completedAt` (ISO timestamp or `null`) and `cancelled`. A completed or cancelled hike no longer blocks registering another hike in its period. New columns `hikes.completed_at` and `hikes.cancelled` (migration `complete_a_hike`).
+- Web app, menus only before the slot (MH-10): on Time slots a slot that has started shows **See menu** (the preview) instead of **Define menu** or **Edit menu**, or no menu button without a menu. **Delete menu** in the editor deletes the menu of a future slot, after asking. Removing a course or a dish, discarding changes and deleting the menu ask in a popup above the editor (`ConfirmDialog`), which cannot be used until the question is answered. The editor shows the API's `422` message when the slot starts while it is open. The web API client sends `DELETE` requests (`apiDelete`).
+- Meal times and menus (MH-11): public endpoint `GET /api/meals?date=&exclude=&diet=`, no login required. It lists the meals of a day (or, without `date`, every meal not over yet) with their menus; `exclude` leaves out the dishes with some allergens (`GLUTEN`, `DAIRY`, `EGG`, `NUTS`, `SOY`, comma-separated) and `diet` keeps only `VEGETARIAN` or `VEGAN` dishes, from the marks the staff give each dish. A free-text menu is always given whole.
+- Web app (MH-11): public page `/meals` (**Meal times & menu**) with the meals of a day, the menu of the chosen meal and the diet and allergen filters.
+- Register a hike (MH-20): `POST /api/hikes` (hikers only) registers a hike with destination, route, up to 10 passage points, planned departure and expected return (hut local time). The departure must be in the future (`422`) and the hike cannot overlap another hike of the same hiker (`409`). `GET /api/hikes/predefined` lists the hut's predefined hikes to start from, `GET /api/hikes/mine` the hiker's own hikes, `GET /api/staff/hikes` (employees and warden) every hike with the hiker's contacts. New tables `hikes` and `predefined_hikes` (migration `register_a_hike`).
+- Web app (MH-20): the hiker registers a hike at `/hikes/new`, optionally starting from a predefined hike, and confirms it from a recap; `/hikes` lists the hiker's hikes.
+- Active hikes (MH-21): `POST /api/hikes/:id/check-in` (the hiker for an own hike, employees and warden for any hike) confirms that a hike has started, from its planned departure until its expected return (`409` otherwise, and for a closed hike). The hikes carry `checkedInAt`. New column `hikes.checked_in_at` (migration `hike_check_in`).
+- Web app (MH-21): `/staff/hikes` with the tabs **Active**, **Planned** and **Past**. Active hikes show the time left until the expected return; a started hike without a check-in is flagged **No check-in**, listed first, and has a **Check in** button, also on the hiker's `/hikes`.
+- Web app (MH-22): on `/hikes` the hiker closes a hike with **Confirm safe arrival** once it has started (also when late) or **Cancel hike** before its departure. Closed hikes move to Past, also on `/staff/hikes`, with no actions.
+- Occupancy of a slot (MH-12): end-to-end tests, through the API and the web app, of the seats taken and the floor plan of a slot.
+- Predefined dietary needs: a party requirement has a list of `restrictions` picked from the hut's list (`GLUTEN_FREE`, `LACTOSE_FREE`, `EGG_FREE`, `NUT_FREE`, `SOY_FREE`, `VEGAN`, `VEGETARIAN`), and its description keeps only what is not in the list. New column `party_requirements.restrictions` (migration `party_requirement_restrictions`).
+- Web app: profile page (`/profile`), role-based navigation links and toast notifications; a change of a booking can be undone from its toast.
+
+### Changed
+
+- The demo data is richer and fixed in time: besides the four accounts of release 1 it has five more hikers, bookings, menus and hikes in every state, around Monday 7 December 2026 (slots from 6 to 20 December 2026). The demo hiker `hiker@mountainhut.com` is now named Giulia Verdi.
+- Web app: the booking, staff and authentication pages share pickers, steppers, dialogs and toasts, and ask before leaving unsaved changes.
+
+### Fixed
+
+- Web app: an expired session is renewed once, through one shared request, and the request is sent again, instead of signing the user out.
+- Web app: signing out no longer leaves the previous user on screen.
+- Docker image for Apple Silicon: the CD publishes the image for `linux/amd64` and `linux/arm64` under the same tag, so `docker compose -f docker-compose.release.yml up` works on arm64 computers too. The images up to `release-1` exist only for `linux/amd64`.
 
 ## [release-1] - 2026-11-23
 

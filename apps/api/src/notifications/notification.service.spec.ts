@@ -18,6 +18,7 @@ describe('NotificationService', () => {
     endTime: '13:30',
     partySize: 4,
     requirements: [],
+    tables: [{ tableNumber: 2, assignedSeats: 4 }],
   };
   const recipient = { userId: 7, email: 'anna@example.com' };
 

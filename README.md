@@ -26,7 +26,7 @@ docs/
 
 ## Run a release without the repository
 
-Each release is published as a Docker image on GitHub Container Registry, e.g. `ghcr.io/manuelgaetani/team7_se2_2026_mountainhut:release-1`. To run it you need only Docker with Docker Compose: no repository, no Node.js and no seed command.
+Each release is published as a Docker image on GitHub Container Registry, e.g. `ghcr.io/manuelgaetani/team7_se2_2026_mountainhut:release-2`. To run it you need only Docker with Docker Compose: no repository, no Node.js and no seed command. From `release-2` the image is built for `linux/amd64` and `linux/arm64`, so Docker pulls the one of the computer, Apple Silicon Macs included. `release-1` exists only for `linux/amd64`: on an arm64 computer, run it with `DOCKER_DEFAULT_PLATFORM=linux/amd64`, under the emulation of Docker Desktop.
 
 1. Put these two files in one empty folder:
    - [`docker-compose.release.yml`](docker-compose.release.yml), also attached to the GitHub Release;
@@ -39,7 +39,7 @@ Each release is published as a Docker image on GitHub Container Registry, e.g. `
 
 3. Open the web app at http://localhost:3000 and sign in with one of the [demo accounts](#demo-accounts).
 
-The first start applies the database migrations and creates the demo data: the demo accounts and 14 days of slots, from the day of the first start. Later starts keep the data. To delete all data and start again:
+The first start applies the database migrations and creates the demo data: the demo accounts, and slots, menus, bookings and hikes around Monday 7 December 2026 (slots from 6 to 20 December 2026). Later starts keep the data. To delete all data and start again:
 
 ```bash
 docker compose -f docker-compose.release.yml down -v
@@ -54,7 +54,9 @@ docker compose -f docker-compose.release.yml down -v
 | `EMPLOYEE` | `employee@mountainhut.com`  | `Password123!` | Hut Employee     |
 | `EMPLOYEE` | `employee2@mountainhut.com` | `Password123!` | Hut Employee Two |
 | `WARDEN`   | `warden@mountainhut.com`    | `Password123!` | Hut Warden       |
-| `HIKER`    | `hiker@mountainhut.com`     | `Password123!` | Demo Hiker       |
+| `HIKER`    | `hiker@mountainhut.com`     | `Password123!` | Giulia Verdi     |
+
+The seed also creates five more hikers with bookings and hikes, with the same password: `marco.rossi@mountainhut.com`, `elena.bianchi@mountainhut.com`, `luca.ferrari@mountainhut.com`, `sara.conti@mountainhut.com` and `chiara.moretti@mountainhut.com`.
 
 They are for demos only, and their addresses are made up, so they do not receive emails. To try the emails, register a hiker with a real mailbox.
 
@@ -86,7 +88,7 @@ The session is kept in `httpOnly` cookies. To call protected endpoints, first ca
 
 ### Seeded development accounts
 
-In development the database starts empty. The seed script creates the [demo accounts](#demo-accounts) and 14 days of slots, six a day, each with 6 tables and 24 seats:
+In development the database starts empty. The seed script creates the [demo data](#demo-accounts): the demo accounts, and slots, menus, bookings and hikes around Monday 7 December 2026:
 
 ```bash
 npm run prisma:seed -w @mountain-hut/api
