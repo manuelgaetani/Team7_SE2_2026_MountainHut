@@ -15,4 +15,7 @@ export const toRegisteredHike = (hike: Hike): RegisteredHike => ({
   checkedInAt: hike.checkedInAt ? hike.checkedInAt.toISOString() : null,
   completedAt: hike.completedAt,
   cancelled: hike.cancelled,
+  // MH-23: always sent, null and empty when the hiker gave nothing.
+  partySize: hike.partySize ?? null,
+  partyMembers: (hike.partyMembers ?? []).map(({ name, phone }) => ({ name, phone })),
 });

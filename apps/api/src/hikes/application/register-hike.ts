@@ -61,6 +61,12 @@ export class RegisterHike {
         passagePoints: input.passagePoints,
         departureAt,
         returnAt,
+        // MH-23: both optional (clarifications): a missing detail is stored as null.
+        partySize: input.partySize ?? null,
+        partyMembers: (input.partyMembers ?? []).map((m) => ({
+          name: m.name ?? null,
+          phone: m.phone ?? null,
+        })),
       });
     });
 

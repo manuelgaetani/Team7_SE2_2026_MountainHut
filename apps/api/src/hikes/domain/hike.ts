@@ -2,6 +2,12 @@
 // Two moments compare as strings.
 export type LocalMoment = string;
 
+// MH-23: one of the other people of the party; the hiker may know only the name or the phone.
+export interface PartyMember {
+  name: string | null;
+  phone: string | null;
+}
+
 export interface NewHike {
   hikerId: number;
   predefinedHikeId: number | null;
@@ -10,6 +16,11 @@ export interface NewHike {
   passagePoints: string[];
   departureAt: LocalMoment;
   returnAt: LocalMoment;
+  // MH-23: how many people take part, the hiker included; null when not given. Optional, like
+  // the members, so the hikes built before MH-23 (test fixtures included) still type-check.
+  partySize?: number | null;
+  // MH-23: the other people the hiker gave, in their order; missing or empty when none.
+  partyMembers?: PartyMember[];
 }
 
 export interface Hike extends NewHike {
