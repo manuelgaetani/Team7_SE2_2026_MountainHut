@@ -6,12 +6,17 @@ interface GuestStepperProps {
   value: number;
   /** Lower bound, MIN_GUESTS by default. */
   min?: number;
+  /** Lower bound, MIN_GUESTS by default. */
+  min?: number;
   /** Upper bound; undefined means no limit. */
   max?: number;
   onChange: (guests: number) => void;
   label?: string;
   hint?: string | null;
   id?: string;
+  /** Accessible names of the two buttons. */
+  fewerLabel?: string;
+  moreLabel?: string;
 }
 
 export function GuestStepper({
@@ -22,6 +27,8 @@ export function GuestStepper({
   label = 'How many people are in your party?',
   hint = 'Children included',
   id,
+  fewerLabel = 'Fewer guests',
+  moreLabel = 'More guests',
 }: GuestStepperProps) {
   const generated = useId();
   const labelId = `${id ?? generated}-label`;
@@ -37,7 +44,7 @@ export function GuestStepper({
         <button
           type="button"
           className="stepper__btn"
-          aria-label="Fewer guests"
+          aria-label={fewerLabel}
           disabled={value <= min}
           onClick={() => onChange(value - 1)}
         >
@@ -49,7 +56,7 @@ export function GuestStepper({
         <button
           type="button"
           className="stepper__btn"
-          aria-label="More guests"
+          aria-label={moreLabel}
           disabled={max !== undefined && value >= max}
           onClick={() => onChange(value + 1)}
         >

@@ -9,6 +9,10 @@ Detailed notes for each release are in [docs/release-notes](docs/release-notes/)
 
 ### Added
 
+- Change a reservation (MH-13), in the web app: from the floor plan the staff change the number of people, the tables and the dietary requirements of a reservation.
+
+### Added
+
 - Party members of a hike (MH-23), in the web app: "Who is coming" section when registering a hike, and the party on the hike cards of the hiker and the staff.
 - Party members of a hike (MH-23): `POST /api/hikes` takes an optional `partySize` (1 to 20, the hiker included) and optional `partyMembers` (at most 19, each with a name, a phone or both, fewer than the party size when it is given). Every hike returned by the hike endpoints carries `partySize` (`null` when not given) and `partyMembers` (empty when none), in the order given. New column `hikes.party_size` and table `hike_party_members` (migration `hike_party_members`), with CHECKs on the size and on a member having at least one detail.
 

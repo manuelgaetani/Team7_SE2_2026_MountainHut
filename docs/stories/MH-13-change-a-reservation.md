@@ -2,7 +2,7 @@
 
 |                |                                                                                                                                          |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Status**     | API complete; web app and E2E tests pending                                                                                              |
+| **Status**     | API and web app complete; web and E2E tests pending                                                                                      |
 | **Depends on** | MH-01 (seat allocation), MH-02 (staff roles, tables of a slot), MH-03 (change email), MH-05 (party requirements), MH-07 (staff bookings) |
 
 ## User story
@@ -48,7 +48,7 @@ Team assumptions:
 | R7  | A refused change changes nothing; two changes on the same tables cannot overbook them                      | Done   | `ChangeStaffBooking` (one unit of work, booking and slot locks)          |
 | R8  | The hiker receives the change by email, with the new tables, when they have an email                       | Done   | `ChangeStaffBooking`, `ConfirmationSender.sendChange` (MH-06)            |
 | R9  | The staff read a reservation (slot, party, requirements, tables, hiker) before changing it                 | Done   | `GET /api/staff/bookings/:id`, `GetStaffBooking`, `findStaffReservation` |
-| R10 | Web app: change a reservation from the staff pages                                                         | To do  |                                                                          |
+| R10 | Web app: change a reservation from the staff pages                                                         | Done   | `FloorPlanPage`, `ChangeReservationDialog`                               |
 
 ### Decisions
 
@@ -173,7 +173,10 @@ Response `200 OK`, the reservation after the change:
 
 ## Web app
 
-To do. The floor plan (`GET /api/slots/:id/floor`) gives the `bookingId` of each group, so the change can start from it.
+- **Route**: `/staff/slots/:id/floor`. Open a group in the side list, then "Change reservation". Once the slot has started the button is disabled and says why.
+- **Dialog** (`ChangeReservationDialog`): hiker, phone and slot; "Number of people" up to the free seats of the slot plus the party's own; "Tables", either "Keep or assign automatically" (default) or "Choose the tables", with a stepper per table and the count of seated people; the dietary requirements (`RequirementsEditor`).
+- **Saving**: only what changed is sent. A seating that does not add up to the party is reported inline. On success a toast says "Reservation updated." and the floor plan reloads. A refusal of the API is shown in the dialog, with the edits kept and the plan reloaded.
+- **Leaving**: "Close", `Escape` and the backdrop ask "Discard your changes?" when something changed.
 
 ## Data model
 
@@ -183,6 +186,11 @@ No change. Tables used: `bookings` (`party_size`), `booking_tables` (replaced on
 
 | Path                                                                        | Content                                                                                            |
 | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/ChangeReservationDialog.tsx` / `.css`              | The dialog                                                                                         |
+| `apps/web/src/pages/FloorPlanPage.tsx`, `components/FloorGroups.tsx`        | Entry from the floor plan                                                                          |
+| `apps/web/src/api/staffBookings.ts`, `useStaffBookings.ts`                  | Read and change of a reservation                                                                   |
+| `apps/web/src/components/GuestStepper.tsx`                                  | Optional `min` and button names                                                                    |
+| `apps/web/src/lib/slotStart.ts`                                             | `hasSlotStarted`                                                                                   |
 | `packages/shared/src/staff-bookings.ts`                                     | `tableAssignmentSchema`, `changeStaffBookingSchema`, `ChangeStaffBookingInput`, `StaffReservation` |
 | `apps/api/src/bookings/domain/staff-change-policy.ts`                       | `decideStaffChange`: time limit, tables given by hand, tables left to the system                   |
 | `apps/api/src/bookings/application/change-staff-booking.ts`                 | `ChangeStaffBooking`: locks, decision, storage, change email after the commit                      |
@@ -234,6 +242,5 @@ npm run test:int
 
 ## Open points
 
-- **Web app.** The staff page to change a reservation (from the floor plan or the slot list) is still to do (R10).
 - **E2E tests.** `e2e/tests/api` and `e2e/tests/web` specs for MH-13 are still to write.
 - **Swaps in one request.** Two parties that swap tables in a full slot need a free table in between, since each request moves one reservation. If the hut asks for swaps, a request that rearranges several reservations of a slot at once would be needed.

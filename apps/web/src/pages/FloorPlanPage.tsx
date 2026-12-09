@@ -4,11 +4,13 @@ import { Link, useParams } from 'react-router';
 import { isStaff } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
 import { useFloorPlan } from '../api/useSlots.ts';
+import { ChangeReservationDialog } from '../components/ChangeReservationDialog.tsx';
 import { FloorGroups } from '../components/FloorGroups.tsx';
 import { FloorHeader } from '../components/FloorHeader.tsx';
 import { FloorTables } from '../components/FloorTables.tsx';
 import { floorErrorMessage, groupMarks, seatsTakenLabel } from '../lib/floorLabels.ts';
 import { parseSlotId } from '../lib/slotId.ts';
+import { hasSlotStarted } from '../lib/slotStart.ts';
 import { tablesLabel } from '../lib/slotTables.ts';
 import './BookingPage.css';
 import './SlotsPage.css';
@@ -36,8 +38,10 @@ function FloorPlanContent({ plan }: { plan: FloorPlan }) {
   // Any number of groups can be selected, to see where some of them sit together.
   const [selected, setSelected] = useState<string[]>([]);
   const [showAll, setShowAll] = useState(false);
+  // MH-13: the booking whose reservation is being changed.
+  const [changing, setChanging] = useState<number | null>(null);
 
-  const { tables, groups, totals } = plan;
+  const { slot, tables, groups, totals } = plan;
   if (tables.length === 0) {
     return <p className="notice notice--ok">No tables yet: hikers cannot book this slot.</p>;
   }
@@ -88,7 +92,16 @@ function FloorPlanContent({ plan }: { plan: FloorPlan }) {
             {guests === 1 ? '1 guest' : `${guests} guests`}
           </p>
         )}
-        <FloorGroups groups={groups} selected={selected} marks={marks} onToggle={toggle} />
+        <FloorGroups
+          groups={groups}
+          selected={selected}
+          marks={marks}
+          onToggle={toggle}
+          onChange={setChanging}
+          changeBlocked={
+            hasSlotStarted(slot.date, slot.startTime) ? 'The slot has already started.' : null
+          }
+        />
         {groups.length > 0 && (
           <button
             type="button"
@@ -103,6 +116,13 @@ function FloorPlanContent({ plan }: { plan: FloorPlan }) {
           </button>
         )}
       </section>
+      {changing !== null && (
+        <ChangeReservationDialog
+          bookingId={changing}
+          tables={tables}
+          onClose={() => setChanging(null)}
+        />
+      )}
     </div>
   );
 }
