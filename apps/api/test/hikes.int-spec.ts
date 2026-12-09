@@ -77,6 +77,8 @@ describe('Hikes with PostgreSQL (integration) - MH-20', () => {
         checkedInAt: null,
         completedAt: null,
         cancelled: false,
+        partySize: null,
+        partyMembers: [],
       });
       const row = await prisma.hike.findUniqueOrThrow({ where: { id: hike.id } });
       expect(row.hikerId).toBe(hikerId);

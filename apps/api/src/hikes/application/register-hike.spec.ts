@@ -112,6 +112,8 @@ describe('RegisterHike', () => {
         returnTime: '17:00',
         predefinedHikeId: null,
         checkedInAt: null,
+        partySize: null,
+        partyMembers: [],
       });
     });
 
@@ -126,6 +128,8 @@ describe('RegisterHike', () => {
         passagePoints: ['Forca di Presta', 'Rifugio Tito Zilioli'],
         departureAt: '2026-11-28T08:00',
         returnAt: '2026-11-28T17:00',
+        partySize: null,
+        partyMembers: [],
       });
     });
 
