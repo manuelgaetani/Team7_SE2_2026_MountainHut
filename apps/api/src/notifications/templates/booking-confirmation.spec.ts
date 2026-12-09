@@ -11,6 +11,7 @@ const booking: BookingConfirmationData = {
   endTime: '13:30',
   partySize: 4,
   requirements: [],
+  tables: [{ tableNumber: 2, assignedSeats: 4 }],
 };
 
 // The HTML version is full of inline styles: the tests look at its content.
@@ -247,5 +248,38 @@ describe('bookingChangeEmail', () => {
     });
     expect(html).toContain('&lt;b&gt;nuts&lt;/b&gt;');
     expect(html).not.toContain('<b>nuts</b>');
+  });
+});
+
+describe('tables of the party (MH-13)', () => {
+  const split = [
+    { tableNumber: 1, assignedSeats: 3 },
+    { tableNumber: 4, assignedSeats: 1 },
+  ];
+
+  it.each([
+    ['the confirmation', bookingConfirmationEmail],
+    ['the change', bookingChangeEmail],
+  ])('shows the table of a party seated together in %s email', (_name, build) => {
+    const email = build(booking);
+    expect(email.text).toContain('Table: 2');
+    expect(withoutStyles(email.html)).toContain('>Table</th><td>2</td>');
+  });
+
+  it('shows each table with its people for a split party', () => {
+    const { text, html } = bookingChangeEmail({ ...booking, tables: split });
+    expect(text).toContain('Tables: 1 (3 people), 4 (1 person)');
+    expect(withoutStyles(html)).toContain('>Tables</th><td>1 (3 people), 4 (1 person)</td>');
+  });
+
+  it('puts the tables after the people', () => {
+    const { text } = bookingChangeEmail(booking);
+    expect(text.indexOf('People:')).toBeLessThan(text.indexOf('Table:'));
+  });
+
+  it('omits the tables when the party has none', () => {
+    const { text, html } = bookingConfirmationEmail({ ...booking, tables: [] });
+    expect(text).not.toContain('Table');
+    expect(withoutStyles(html)).not.toContain('>Table');
   });
 });

@@ -14,6 +14,8 @@ export interface BookingConfirmationData {
   partySize: number;
   // Needs of the subsets of the party; empty when there are none.
   requirements: PartyRequirement[];
+  // Where the party sits, by table number; empty when it has no table yet.
+  tables: { tableNumber: number; assignedSeats: number }[];
 }
 
 // Marks a requirement that needs special care during the preparation.
@@ -41,6 +43,15 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', {
 });
 
 const formatTime = (time: string): string => timeFormat.format(new Date(`1970-01-01T${time}:00Z`));
+
+const peopleText = (n: number): string => (n === 1 ? '1 person' : `${n} people`);
+
+// The table number when the whole party sits at one table, e.g. "2"; otherwise each table with
+// its people, e.g. "1 (3 people), 4 (1 person)".
+const tablesText = (tables: BookingConfirmationData['tables']): string =>
+  tables.length === 1
+    ? String(tables[0]!.tableNumber)
+    : tables.map((t) => `${t.tableNumber} (${peopleText(t.assignedSeats)})`).join(', ');
 
 // nest-cli.json copies the assets folder next to the compiled template.
 const HEADER_IMAGE: MailAttachment = {
@@ -147,7 +158,7 @@ export function bookingChangeEmail(booking: BookingConfirmationData): EmailConte
 function bookingEmail(booking: BookingConfirmationData, wording: Wording): EmailContent {
   const day = dateFormat.format(new Date(`${booking.date}T00:00:00Z`));
   const time = `${formatTime(booking.startTime)} - ${formatTime(booking.endTime)}`;
-  const people = booking.partySize === 1 ? '1 person' : `${booking.partySize} people`;
+  const people = peopleText(booking.partySize);
   const subject = `Booking n. ${booking.bookingId} ${wording.event} - ${day}`;
   // One line per requirement: the ones with allergies are marked for the kitchen.
   const requirements = booking.requirements
@@ -167,6 +178,12 @@ function bookingEmail(booking: BookingConfirmationData, wording: Wording): Email
     ['Date', day],
     ['Time', time],
     ['People', people],
+    ...(booking.tables.length > 0
+      ? ([[booking.tables.length === 1 ? 'Table' : 'Tables', tablesText(booking.tables)]] as [
+          string,
+          string,
+        ][])
+      : []),
     ...(requirements ? ([['Requirements', requirements]] as [string, string][]) : []),
   ];
 

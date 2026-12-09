@@ -50,6 +50,11 @@ export class BookingConfirmationAdapter extends BookingConfirmationNotifier {
           select: { fullName: true, userId: true, user: { select: { email: true } } },
         },
         slot: { select: { date: true, startTime: true, endTime: true } },
+        // Read when the email is sent, so a change email shows the tables after the change.
+        tables: {
+          select: { tableNumber: true, assignedSeats: true },
+          orderBy: { tableNumber: 'asc' },
+        },
       },
     });
     if (!row || row.status === 'CANCELLED' || row.status === 'REJECTED') return null;
@@ -65,6 +70,7 @@ export class BookingConfirmationAdapter extends BookingConfirmationNotifier {
         partySize: row.partySize,
         // Only codes of DIETARY_OPTIONS are stored: the schema checks them before the insert.
         requirements: row.requirements as PartyRequirement[],
+        tables: row.tables,
       },
     };
   }
