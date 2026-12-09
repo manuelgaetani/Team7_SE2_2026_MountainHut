@@ -11,11 +11,22 @@ interface FloorGroupsProps {
   marks: Record<string, string>;
   // Called with the label of a group to add it to the selection, or to take it out.
   onToggle: (label: string) => void;
+  // MH-13: called with the booking of a group to change its reservation.
+  onChange?: (bookingId: number) => void;
+  // Why the reservations of this slot cannot be changed; null when they can.
+  changeBlocked?: string | null;
 }
 
 // The side list of the groups that booked the slot. Rows can be selected, more than one at a
 // time: each selected row shows where its people sit.
-export function FloorGroups({ groups, selected, marks, onToggle }: FloorGroupsProps) {
+export function FloorGroups({
+  groups,
+  selected,
+  marks,
+  onToggle,
+  onChange,
+  changeBlocked = null,
+}: FloorGroupsProps) {
   if (groups.length === 0) {
     return <p className="field__hint">Nobody has booked this slot yet.</p>;
   }
@@ -64,6 +75,19 @@ export function FloorGroups({ groups, selected, marks, onToggle }: FloorGroupsPr
                     </div>
                   ))}
                 </dl>
+                {onChange && (
+                  <>
+                    <button
+                      type="button"
+                      className="pill pill--outline"
+                      disabled={changeBlocked !== null}
+                      onClick={() => onChange(group.bookingId)}
+                    >
+                      Change reservation
+                    </button>
+                    {changeBlocked && <p className="field__hint">{changeBlocked}</p>}
+                  </>
+                )}
               </div>
             )}
           </li>

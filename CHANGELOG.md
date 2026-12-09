@@ -7,6 +7,10 @@ Detailed notes for each release are in [docs/release-notes](docs/release-notes/)
 
 ## [Unreleased]
 
+### Added
+
+- Change a reservation (MH-13), in the web app: from the floor plan the staff change the number of people, the tables and the dietary requirements of a reservation.
+
 ## [release-2] - 2026-12-07
 
 Details in [docs/release-notes/release-2.md](docs/release-notes/release-2.md).
