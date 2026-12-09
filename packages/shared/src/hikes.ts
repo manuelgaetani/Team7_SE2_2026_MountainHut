@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { registerSchema } from './auth.js';
 import { MAX_DB_INT, localDateSchema, localTimeSchema } from './primitives.js';
 
 // MH-20: a hiker registers a planned hike before departure, so the hut knows where to look if
@@ -8,6 +9,10 @@ export const MAX_HIKE_DESTINATION_LENGTH = 100;
 export const MAX_HIKE_ROUTE_LENGTH = 500;
 export const MAX_HIKE_PASSAGE_POINT_LENGTH = 100;
 export const MAX_HIKE_PASSAGE_POINTS = 10;
+// MH-23: the party size counts the registering hiker, the members are the other people.
+export const MAX_HIKE_PARTY_SIZE = 20;
+export const MAX_HIKE_PARTY_MEMBERS = MAX_HIKE_PARTY_SIZE - 1;
+export const MAX_HIKE_MEMBER_NAME_LENGTH = 100;
 
 const hasNoNulByte = (s: string): boolean => !s.includes('\u0000');
 
@@ -21,6 +26,16 @@ const text = (max: number, label: string) =>
 
 // Local date and time of the hut as one sortable string, e.g. "2026-11-25T08:30".
 export const hikeMoment = (date: string, time: string): string => `${date}T${time}`;
+
+// MH-23: details may be partial, but a member without any of them says nothing.
+const partyMemberSchema = z
+  .object({
+    name: registerSchema.shape.fullName.max(MAX_HIKE_MEMBER_NAME_LENGTH).optional(),
+    phone: registerSchema.shape.phone.optional(),
+  })
+  .refine((m) => m.name !== undefined || m.phone !== undefined, {
+    message: 'A member needs a name or a phone number',
+  });
 
 export const registerHikeSchema = z
   .object({
@@ -38,6 +53,9 @@ export const registerHikeSchema = z
     // The hike of the hut's list the hiker started from, if any. The fields above are still
     // required: the hiker may have changed them.
     predefinedHikeId: z.number().int().positive().max(MAX_DB_INT).optional(),
+    // MH-23: both optional, and independent: members can be given without the party size.
+    partySize: z.number().int().min(1).max(MAX_HIKE_PARTY_SIZE).optional(),
+    partyMembers: z.array(partyMemberSchema).max(MAX_HIKE_PARTY_MEMBERS).optional(),
   })
   .refine(
     (h) => hikeMoment(h.returnDate, h.returnTime) > hikeMoment(h.departureDate, h.departureTime),
@@ -45,7 +63,11 @@ export const registerHikeSchema = z
       message: 'The expected return must be after the planned departure',
       path: ['returnTime'],
     },
-  );
+  )
+  .refine((h) => h.partySize === undefined || (h.partyMembers?.length ?? 0) < h.partySize, {
+    message: 'There are more members than the party size allows',
+    path: ['partyMembers'],
+  });
 export type RegisterHikeInput = z.input<typeof registerHikeSchema>;
 export type RegisterHikeData = z.output<typeof registerHikeSchema>;
 
@@ -55,6 +77,12 @@ export interface PredefinedHike {
   destination: string;
   route: string;
   passagePoints: string[];
+}
+
+// MH-23: one of the other people of the party, as stored.
+export interface HikePartyMember {
+  name: string | null;
+  phone: string | null;
 }
 
 // A registered hike. Dates and times are in the hut's local time.
@@ -75,6 +103,9 @@ export interface RegisteredHike {
   // is still open. A hike completed before its departure has been cancelled (cancelled is true).
   completedAt: string | null;
   cancelled: boolean;
+  // MH-23: missing or null/empty when the hiker gave nothing.
+  partySize?: number | null;
+  partyMembers?: HikePartyMember[];
 }
 
 // Who registered a hike, as the staff need it to reach them or their contact person.
