@@ -238,27 +238,46 @@ model PredefinedHike {
 // date and time, stored without time zone like the slots; a CHECK keeps the return after the
 // departure.
 model Hike {
-  id               Int      @id @default(autoincrement())
-  hikerId          Int      @map("hiker_id")
+  id               Int       @id @default(autoincrement())
+  hikerId          Int       @map("hiker_id")
   // Copy of the hike of the list the hiker started from; the fields below are the registered ones.
-  predefinedHikeId Int?     @map("predefined_hike_id")
+  predefinedHikeId Int?      @map("predefined_hike_id")
   destination      String
   route            String
-  passagePoints    String[] @default([]) @map("passage_points")
-  departureAt      DateTime @map("departure_at") @db.Timestamp(0)
-  returnAt         DateTime @map("return_at") @db.Timestamp(0)
+  passagePoints    String[]  @default([]) @map("passage_points")
+  departureAt      DateTime  @map("departure_at") @db.Timestamp(0)
+  returnAt         DateTime  @map("return_at") @db.Timestamp(0)
   // MH-21: when the hiker or the staff confirmed the departure; null while nobody checked in.
   checkedInAt      DateTime? @map("checked_in_at") @db.Timestamptz(3)
   // MH-22: when the hiker marked the hike as safely completed; null while it is open. Completed
   // before the departure means cancelled. A CHECK keeps cancelled only on a completed hike.
   completedAt      DateTime? @map("completed_at") @db.Timestamptz(3)
-  cancelled        Boolean  @default(false)
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  cancelled        Boolean   @default(false)
+  // MH-23: how many people take part, the registering hiker included (1-20, CHECK in the
+  // migration); null when the hiker did not say.
+  partySize        Int?      @map("party_size")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  hiker          Hiker           @relation(fields: [hikerId], references: [id], onDelete: Cascade)
-  predefinedHike PredefinedHike? @relation(fields: [predefinedHikeId], references: [id], onDelete: SetNull)
+  hiker          Hiker             @relation(fields: [hikerId], references: [id], onDelete: Cascade)
+  predefinedHike PredefinedHike?   @relation(fields: [predefinedHikeId], references: [id], onDelete: SetNull)
+  partyMembers   HikePartyMember[]
 
   @@index([hikerId, departureAt])
   @@index([predefinedHikeId])
   @@map("hikes")
+}
+
+// MH-23: one of the other people of the party of a hike, in the order the hiker gave them. The
+// details may be partial: a name, a phone, or both (CHECK in the migration: not neither).
+model HikePartyMember {
+  id       Int     @id @default(autoincrement())
+  hikeId   Int     @map("hike_id")
+  position Int
+  name     String?
+  phone    String?
+
+  hike Hike @relation(fields: [hikeId], references: [id], onDelete: Cascade)
+
+  @@unique([hikeId, position])
+  @@map("hike_party_members")
 }
