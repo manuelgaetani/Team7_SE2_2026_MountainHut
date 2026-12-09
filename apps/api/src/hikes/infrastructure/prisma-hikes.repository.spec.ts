@@ -23,6 +23,7 @@ const row = {
   returnAt: new Date('2026-11-28T17:30:00.000Z'),
   completedAt: null,
   cancelled: false,
+  partySize: null,
   createdAt: new Date('2026-11-27T14:45:00.000Z'),
 };
 
@@ -37,6 +38,13 @@ const hike = {
   returnAt: '2026-11-28T17:30',
   completedAt: null,
   cancelled: false,
+  partySize: null,
+  partyMembers: [],
+};
+
+// MH-23: every read that returns a hike takes the members with it, in the order given.
+const withParty = {
+  partyMembers: { select: { name: true, phone: true }, orderBy: { position: 'asc' } },
 };
 
 const invalidIds = [0, -1, 1.5, Number.NaN, MAX_DB_INT + 1];
@@ -190,7 +198,10 @@ describe('PrismaHikesRepository', () => {
           passagePoints: ['Forca di Presta', 'Rifugio Tito Zilioli'],
           departureAt: new Date('2026-11-28T08:00:00.000Z'),
           returnAt: new Date('2026-11-28T17:30:00.000Z'),
+          partySize: null,
+          partyMembers: { create: [] },
         },
+        include: withParty,
       });
     });
 
@@ -215,6 +226,7 @@ describe('PrismaHikesRepository', () => {
       const res = await repository.create({ ...hike, predefinedHikeId: null, passagePoints: [] });
       expect(client.hike.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ predefinedHikeId: null, passagePoints: [] }),
+        include: withParty,
       });
       expect(res).toMatchObject({ predefinedHikeId: null, passagePoints: [] });
     });
@@ -230,7 +242,10 @@ describe('PrismaHikesRepository', () => {
       const sql = strings.join('?').replace(/\s+/g, ' ');
       expect(sql).toBe('SELECT id FROM hikes WHERE id = ? FOR UPDATE');
       expect(values).toEqual([12]);
-      expect(client.hike.findUnique).toHaveBeenCalledWith({ where: { id: 12 } });
+      expect(client.hike.findUnique).toHaveBeenCalledWith({
+        where: { id: 12 },
+        include: withParty,
+      });
       // The lock comes first, so the hike is read once nobody else can change it.
       expect(client.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
         client.hike.findUnique.mock.invocationCallOrder[0],
@@ -289,6 +304,7 @@ describe('PrismaHikesRepository', () => {
       expect(client.hike.update).toHaveBeenCalledWith({
         where: { id: 12 },
         data: { completedAt: at, cancelled: false },
+        include: withParty,
       });
     });
 
@@ -298,6 +314,7 @@ describe('PrismaHikesRepository', () => {
       expect(client.hike.update).toHaveBeenCalledWith({
         where: { id: 12 },
         data: { completedAt: at, cancelled: true },
+        include: withParty,
       });
     });
 
@@ -321,6 +338,7 @@ describe('PrismaHikesRepository', () => {
       await expect(repository.findByHiker(7)).resolves.toEqual([hike]);
       expect(client.hike.findMany).toHaveBeenCalledWith({
         where: { hikerId: 7 },
+        include: withParty,
         orderBy: [{ departureAt: 'desc' }, { id: 'desc' }],
       });
     });
@@ -345,6 +363,7 @@ describe('PrismaHikesRepository', () => {
       await repository.findAllWithHiker();
       expect(client.hike.findMany).toHaveBeenCalledWith({
         include: {
+          ...withParty,
           hiker: {
             select: {
               id: true,
@@ -394,7 +413,10 @@ describe('PrismaHikesRepository', () => {
     it('reads the hike by id and maps it with local moments', async () => {
       client.hike.findUnique.mockResolvedValue({ ...row, checkedInAt: null });
       await expect(repository.findById(12)).resolves.toEqual({ ...hike, checkedInAt: null });
-      expect(client.hike.findUnique).toHaveBeenCalledWith({ where: { id: 12 } });
+      expect(client.hike.findUnique).toHaveBeenCalledWith({
+        where: { id: 12 },
+        include: withParty,
+      });
     });
 
     it('keeps the check-in instant as it is: it is a real instant, not a local time', async () => {
@@ -418,7 +440,10 @@ describe('PrismaHikesRepository', () => {
     it('queries the largest valid id', async () => {
       client.hike.findUnique.mockResolvedValue(null);
       await repository.findById(MAX_DB_INT);
-      expect(client.hike.findUnique).toHaveBeenCalledWith({ where: { id: MAX_DB_INT } });
+      expect(client.hike.findUnique).toHaveBeenCalledWith({
+        where: { id: MAX_DB_INT },
+        include: withParty,
+      });
     });
   });
 

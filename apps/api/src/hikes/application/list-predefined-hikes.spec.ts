@@ -65,6 +65,8 @@ describe('toRegisteredHike', () => {
       checkedInAt: null,
       completedAt: null,
       cancelled: false,
+      partySize: null,
+      partyMembers: [],
     });
   });
 
