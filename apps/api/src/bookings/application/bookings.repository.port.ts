@@ -3,6 +3,7 @@ import type {
   CancelledBooking,
   MyBooking,
   PartyRequirement,
+  StaffReservation,
 } from '@mountain-hut/shared';
 import type { SeatAllocation, TableFreeSeats } from '../domain/seat-allocation.js';
 
@@ -114,4 +115,11 @@ export abstract class BookingsRepository {
 
   // Replaces the party requirements of the booking with the given list, kept in its order.
   abstract replaceRequirements(bookingId: number, requirements: PartyRequirement[]): Promise<void>;
+
+  // MH-13: the tables where the party of the booking sits, by table number.
+  abstract findBookingTables(bookingId: number): Promise<SeatAllocation[]>;
+
+  // MH-13: a booking with its slot, requirements, tables and hiker, as the staff see it.
+  // null if the booking does not exist.
+  abstract findStaffReservation(bookingId: number): Promise<StaffReservation | null>;
 }
