@@ -6,8 +6,6 @@ interface GuestStepperProps {
   value: number;
   /** Lower bound, MIN_GUESTS by default. */
   min?: number;
-  /** Lower bound, MIN_GUESTS by default. */
-  min?: number;
   /** Upper bound; undefined means no limit. */
   max?: number;
   onChange: (guests: number) => void;
