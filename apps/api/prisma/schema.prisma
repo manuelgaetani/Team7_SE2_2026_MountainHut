@@ -32,6 +32,7 @@ model User {
   refreshTokens       RefreshToken[]
   passwordResetTokens PasswordResetToken[]
   notifications       Notification[]
+  hikeAlertDismissals HikeAlertDismissal[]
 
   @@map("users")
 }
@@ -190,6 +191,10 @@ enum NotificationType {
 
   PASSWORD_RESET
 
+  // MH-24: a hiker late on the expected return, and the same hiker back.
+  HIKE_OVERDUE
+  HIKE_RETURNED
+
   @@map("notification_type")
 }
 
@@ -202,22 +207,26 @@ enum NotificationStatus {
 
 // One row per email the system tried to send, delivered or not.
 model Notification {
-  id        Int                @id @default(autoincrement())
-  type      NotificationType
-  recipient String
-  subject   String
-  status    NotificationStatus
+  id          Int                @id @default(autoincrement())
+  type        NotificationType
+  recipient   String
+  subject     String
+  status      NotificationStatus
   // SMTP error message when status is FAILED.
-  error     String?
-  userId    Int?               @map("user_id")
-  bookingId Int?               @map("booking_id")
-  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  error       String?
+  userId      Int?               @map("user_id")
+  bookingId   Int?               @map("booking_id")
+  // MH-24: the hike alert the email was sent for.
+  hikeAlertId Int?               @map("hike_alert_id")
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  booking   Booking?   @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  hikeAlert HikeAlert? @relation(fields: [hikeAlertId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([bookingId])
+  @@index([hikeAlertId])
   @@map("notifications")
 }
 
@@ -261,6 +270,7 @@ model Hike {
   hiker          Hiker             @relation(fields: [hikerId], references: [id], onDelete: Cascade)
   predefinedHike PredefinedHike?   @relation(fields: [predefinedHikeId], references: [id], onDelete: SetNull)
   partyMembers   HikePartyMember[]
+  alerts         HikeAlert[]
 
   @@index([hikerId, departureAt])
   @@index([predefinedHikeId])
@@ -280,4 +290,47 @@ model HikePartyMember {
 
   @@unique([hikeId, position])
   @@map("hike_party_members")
+}
+
+enum HikeAlertKind {
+  OVERDUE
+  RETURNED
+
+  @@map("hike_alert_kind")
+}
+
+// MH-24: one row per alert about a hike, raised by the scheduled check. OVERDUE: the hiker has not
+// completed the hike `hours_overdue` hours (2 to 6) after the expected return. RETURNED: a hiker
+// already alerted as late completed the hike. An OVERDUE hour passed while the server was down
+// is stored as `skipped` (issue #52): it is never sent, shown or raised again. A CHECK keeps
+// hours_overdue in 2..6 for OVERDUE and null (not skipped) for RETURNED.
+model HikeAlert {
+  id           Int           @id @default(autoincrement())
+  hikeId       Int           @map("hike_id")
+  kind         HikeAlertKind
+  hoursOverdue Int?          @map("hours_overdue")
+  skipped      Boolean       @default(false)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  hike          Hike                 @relation(fields: [hikeId], references: [id], onDelete: Cascade)
+  dismissals    HikeAlertDismissal[]
+  notifications Notification[]
+
+  // One OVERDUE alert per hour of a hike, even if two checks run together.
+  @@unique([hikeId, kind, hoursOverdue])
+  @@map("hike_alerts")
+}
+
+// MH-24: a staff member closed the pop-up of an alert. Each member closes their own pop-ups.
+model HikeAlertDismissal {
+  alertId     Int      @map("alert_id")
+  userId      Int      @map("user_id")
+  dismissedAt DateTime @default(now()) @map("dismissed_at") @db.Timestamptz(3)
+
+  alert HikeAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([alertId, userId])
+  @@index([userId])
+  @@map("hike_alert_dismissals")
 }
