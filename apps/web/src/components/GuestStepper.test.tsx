@@ -34,4 +34,9 @@ describe('GuestStepper', () => {
     expect(screen.getByLabelText('Party size')).toHaveTextContent('3');
     expect(screen.queryByText('Children included')).not.toBeInTheDocument();
   });
+
+  it('still announces the number when it can be typed', () => {
+    const { container } = render(<GuestStepper value={3} editable onChange={vi.fn()} />);
+    expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('3');
+  });
 });

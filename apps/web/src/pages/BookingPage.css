@@ -186,6 +186,15 @@
   text-align: center;
 }
 
+/* Overrides the generic ".field input" styles: a small box, as wide as three digits. */
+.field .stepper__input {
+  width: 52px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
 .slots {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

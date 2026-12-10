@@ -30,7 +30,7 @@
 .staff-page__body {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 28px clamp(20px, 5vw, 64px) 120px;
+  padding: 28px clamp(20px, 5vw, 64px) 56px;
   /* Same enlargement as the booking page of the hikers. */
   zoom: 1.15;
 }
@@ -40,6 +40,21 @@
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
+}
+
+/* The reservation card with the summary of the booking under it. */
+.staff-booking__column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.staff-booking__menu {
+  margin-top: 0;
+}
+.staff-booking__discard {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .card {
@@ -75,14 +90,6 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.card__recap {
-  display: grid;
-  gap: 2px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-}
-
 .card select {
   width: 100%;
   padding: 14px 16px;
@@ -154,16 +161,6 @@
   margin: 0;
   padding: 0;
 }
-.card__requirements {
-  display: grid;
-  gap: 4px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 12px;
-}
-
 /* Existing hiker / Quick entry / Full profile */
 .segmented {
   display: grid;
@@ -262,41 +259,6 @@
   color: var(--muted);
 }
 
-/* Bottom bar with the outcome of the choice and the buttons */
-.action-bar {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 5;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-}
-.action-bar__inner {
-  zoom: 1.15;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 16px clamp(20px, 5vw, 64px);
-}
-.action-bar__text {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-.action-bar__buttons {
-  display: flex;
-  gap: 10px;
-}
-/* The same buttons as the dialogs of the site (.modify-dialog__secondary / __primary). */
-.action-bar__buttons > button {
-  min-width: 140px;
-  white-space: nowrap;
-}
-
 /* Dialogs of the staff booking: larger text than the hiker's, read aloud to the hiker */
 .dialog--staff {
   width: min(100%, 520px);
@@ -334,20 +296,4 @@
   .card__row {
     grid-template-columns: 1fr;
   }
-  .action-bar__inner {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .action-bar__buttons > button {
-    flex: 1;
-    min-width: 0;
-    padding: 12px 8px;
-    font-size: 14px;
-  }
-}
-
-.action-bar__discard {
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
 }
