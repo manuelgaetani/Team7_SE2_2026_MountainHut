@@ -78,6 +78,16 @@ export function createStartedSlot(seats: number[]): number {
   return insertSlot(`${start}::date`, `${start}::time(0)`, end, seats);
 }
 
+// Moves a slot so that it started about an hour ago, hut time (MH-13: a reservation of a slot that
+// has started cannot be changed). The slot is booked first, while it is in the future: nobody can
+// book a slot that has started. The end is random to the second, as for createStartedSlot.
+export function startSlot(slotId: number): void {
+  const start = `date_trunc('minute', now() AT TIME ZONE 'Europe/Rome' - interval '1 hour' - ${randomInt(30)} * interval '1 minute')`;
+  sql(`UPDATE slots SET date = (${start})::date, start_time = (${start})::time(0),
+         end_time = TIME '23:59' + ${randomInt(60)} * interval '1 second'
+       WHERE id = ${Number(slotId)};`);
+}
+
 // Writes the menu of a slot straight in the database: the API refuses it once the slot has
 // started (MH-10), but such slots can still have the menu written before.
 export function setMenu(slotId: number, text: string): void {
