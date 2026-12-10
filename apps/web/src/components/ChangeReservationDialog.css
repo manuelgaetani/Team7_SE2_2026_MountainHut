@@ -22,3 +22,21 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+/* The names of the three sections stand out from the rows inside them. */
+.change-reservation #reservation-people .field__label,
+.change-reservation .reservation-tables legend,
+.change-reservation .requirements__head .field__label {
+  font-size: 18px;
+  font-weight: 700;
+}
+.change-reservation .field__label {
+  font-size: 15px;
+}
+.change-reservation .field__hint {
+  font-size: 13px;
+}
+.change-reservation .field .stepper__input,
+.change-reservation .stepper__value {
+  font-size: 18px;
+}

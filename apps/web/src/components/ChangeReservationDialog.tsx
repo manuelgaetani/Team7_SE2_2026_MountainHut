@@ -177,7 +177,7 @@ export function ChangeReservationDialog({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="dialog modify-dialog"
+        className="dialog modify-dialog change-reservation"
         role="dialog"
         aria-modal="true"
         aria-labelledby="change-reservation-title"
@@ -219,6 +219,8 @@ export function ChangeReservationDialog({
                 setPartySize(size);
                 edited();
               }}
+              id="reservation-people"
+              editable
               label="Number of people"
               hint={`Up to ${maxGuests} in this slot`}
             />

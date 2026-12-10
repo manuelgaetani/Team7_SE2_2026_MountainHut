@@ -111,8 +111,11 @@ describe('ChangeReservationDialog, tables chosen by hand', () => {
     expect(seatsInput(TEXT.table1)).toHaveValue('0');
   });
 
-  it('keeps the number of people on the buttons only', async () => {
+  it('takes a typed number of people, up to the seats of the slot', async () => {
     await openTables();
-    expect(screen.queryByRole('textbox', { name: TEXT.people })).not.toBeInTheDocument();
+    type(TEXT.people, '5');
+    expect(seatsInput(TEXT.people)).toHaveValue('5');
+    type(TEXT.people, '99');
+    expect(seatsInput(TEXT.people)).toHaveValue('8');
   });
 });

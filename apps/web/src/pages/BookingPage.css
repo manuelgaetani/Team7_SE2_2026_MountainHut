@@ -186,18 +186,13 @@
   text-align: center;
 }
 
-.stepper__input {
-  width: 3ch;
-  padding: 4px 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-}
-.stepper__input:hover,
-.stepper__input:focus {
-  border-color: var(--green);
+/* Overrides the generic ".field input" styles: a small box, as wide as three digits. */
+.field .stepper__input {
+  width: 52px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 16px;
 }
 
 .slots {
