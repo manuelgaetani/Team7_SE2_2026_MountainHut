@@ -186,6 +186,20 @@
   text-align: center;
 }
 
+.stepper__input {
+  width: 3ch;
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+}
+.stepper__input:hover,
+.stepper__input:focus {
+  border-color: var(--green);
+}
+
 .slots {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

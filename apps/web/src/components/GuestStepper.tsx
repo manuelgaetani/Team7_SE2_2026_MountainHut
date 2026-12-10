@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 export const MIN_GUESTS = 1;
 
@@ -15,6 +15,8 @@ interface GuestStepperProps {
   /** Accessible names of the two buttons. */
   fewerLabel?: string;
   moreLabel?: string;
+  /** The number can also be typed; it is kept between min and max. */
+  editable?: boolean;
 }
 
 export function GuestStepper({
@@ -27,9 +29,19 @@ export function GuestStepper({
   id,
   fewerLabel = 'Fewer guests',
   moreLabel = 'More guests',
+  editable = false,
 }: GuestStepperProps) {
   const generated = useId();
   const labelId = `${id ?? generated}-label`;
+  // The typed field stays empty while it is being retyped.
+  const [cleared, setCleared] = useState(false);
+
+  function type(text: string) {
+    const digits = text.replace(/\D/g, '');
+    if (text !== '' && digits === '') return;
+    setCleared(digits === '');
+    onChange(Math.max(min, Math.min(Number(digits), max ?? Number.MAX_SAFE_INTEGER)));
+  }
   return (
     <section className="field field--row" id={id}>
       <div>
@@ -48,9 +60,22 @@ export function GuestStepper({
         >
           −
         </button>
-        <output className="stepper__value" aria-live="polite" aria-labelledby={labelId}>
-          {value}
-        </output>
+        {editable ? (
+          <input
+            type="text"
+            inputMode="numeric"
+            className="stepper__value stepper__input"
+            aria-labelledby={labelId}
+            value={cleared ? '' : value}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => type(e.target.value)}
+            onBlur={() => setCleared(false)}
+          />
+        ) : (
+          <output className="stepper__value" aria-live="polite" aria-labelledby={labelId}>
+            {value}
+          </output>
+        )}
         <button
           type="button"
           className="stepper__btn"

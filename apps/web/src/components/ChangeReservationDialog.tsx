@@ -66,6 +66,9 @@ export function ChangeReservationDialog({
   const requirements = draftRows.map(toRequirement);
   const seated = ordered.reduce((sum, t) => sum + seatsAt(t.tableNumber), 0);
 
+  // A seat can be added only for a person who has none yet.
+  const unseated = Math.max(0, guests - seated);
+
   const guestsChanged = reservation !== undefined && guests !== reservation.partySize;
   const requirementsChanged =
     reservation !== undefined && !sameRequirements(requirements, reservation.requirements);
@@ -249,19 +252,20 @@ export function ChangeReservationDialog({
               {manual && (
                 <>
                   {ordered.map((t) => {
-                    const max = t.freeSeats + ownSeats(t.tableNumber);
+                    const available = t.freeSeats + ownSeats(t.tableNumber);
                     return (
                       <GuestStepper
                         key={t.tableNumber}
                         value={seatsAt(t.tableNumber)}
                         min={0}
-                        max={max}
+                        max={Math.min(available, seatsAt(t.tableNumber) + unseated)}
+                        editable
                         onChange={(n) => {
                           setSeats((current) => ({ ...current, [t.tableNumber]: n }));
                           edited();
                         }}
                         label={`Table ${t.tableNumber}`}
-                        hint={`${max} of ${t.capacity} seats available`}
+                        hint={`${available} of ${t.capacity} seats available`}
                         fewerLabel={`Fewer seats at table ${t.tableNumber}`}
                         moreLabel={`More seats at table ${t.tableNumber}`}
                       />
