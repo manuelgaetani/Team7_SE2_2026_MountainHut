@@ -1,6 +1,7 @@
 import type { HikeHiker, RegisteredHike } from '@mountain-hut/shared';
 import { useCheckInHike } from '../api/useHikes.ts';
 import { dateFull, fromIsoDate, monthShort } from '../lib/dates.ts';
+import { splitEmergencyContact } from '../lib/emergencyContact.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
 import { HIKE_STATE_LABEL, returnCountdown, type HikeState } from '../lib/hikeState.ts';
 import '../pages/MyBookingsPage.css';
@@ -53,6 +54,18 @@ function CheckInButton({ hike }: { hike: RegisteredHike }) {
   );
 }
 
+// The emergency contact with its number on a line of its own, to call it at a glance.
+function EmergencyContact({ text }: { text: string }) {
+  const { name, phone } = splitEmergencyContact(text);
+  if (phone === null) return <>{name}</>;
+  return (
+    <>
+      {name && <span className="hike-card__contact-name">{name}</span>}
+      <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a>
+    </>
+  );
+}
+
 const clockTime = (iso: string): string =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
@@ -80,6 +93,8 @@ export function HikeCard({
 }: HikeCardProps) {
   const day = fromIsoDate(hike.departureDate);
   const titleId = `hike-${hike.id}-title`;
+  // For the staff the expected return of an open hike is the time to watch, so it stands out.
+  const highlightReturn = hiker !== undefined && hike.completedAt === null;
 
   return (
     <article className="booking-card" aria-labelledby={titleId}>
@@ -106,14 +121,26 @@ export function HikeCard({
           )}
         </div>
       </div>
-      <dl className="hike-card__times">
+      <dl
+        className={
+          highlightReturn ? 'hike-card__times hike-card__times--watch' : 'hike-card__times'
+        }
+      >
         <div>
           <dt>Departure</dt>
           <dd>{moment(hike.departureDate, hike.departureTime)}</dd>
         </div>
         <div>
           <dt>Expected return</dt>
-          <dd>{moment(hike.returnDate, hike.returnTime)}</dd>
+          <dd>
+            {highlightReturn ? (
+              <span className="hike-card__return">
+                {dateFull(fromIsoDate(hike.returnDate))}, <strong>{hike.returnTime}</strong>
+              </span>
+            ) : (
+              moment(hike.returnDate, hike.returnTime)
+            )}
+          </dd>
         </div>
         {hike.checkedInAt && (
           <div>
@@ -148,7 +175,9 @@ export function HikeCard({
           </div>
           <div>
             <dt>Emergency contact</dt>
-            <dd>{hiker.emergencyContact ?? '—'}</dd>
+            <dd>
+              {hiker.emergencyContact ? <EmergencyContact text={hiker.emergencyContact} /> : '—'}
+            </dd>
           </div>
         </dl>
       )}

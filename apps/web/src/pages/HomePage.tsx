@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { isStaff } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
+import { StaffGlance } from '../components/StaffGlance.tsx';
 
 export function HomePage() {
   const { data: user, isPending } = useCurrentUser();
@@ -10,29 +11,22 @@ export function HomePage() {
 
   return (
     <div>
-      <section className="home-hero">
+      <section className={staff ? 'home-hero home-hero--staff' : 'home-hero'}>
         <img className="home-hero__image" src={mountainImage} alt="Monte Vettore" />
 
         <div className="home-hero__overlay" />
 
-        <div className="home-hero__content">
+        <div
+          className={staff ? 'home-hero__content home-hero__content--staff' : 'home-hero__content'}
+        >
           {staff ? (
             <>
-              <p className="eyebrow">Hut staff · Monte Vettore</p>
-              <h1>Ready for service.</h1>
-              <p className="lead">
-                Define the time slots and the tables of each day, so the hut never takes more guests
-                than it can serve.
-              </p>
-              <div className="home-hero__actions">
-                <Link to="/staff/slots" className="button-primary button-primary--inline">
-                  <span>Manage time slots</span>
-                  <span aria-hidden="true">→</span>
-                </Link>
-                <Link to="/staff/bookings/new" className="pill pill--hero">
-                  Reserve for a hiker
-                </Link>
+              <div>
+                <p className="eyebrow">Hut staff · Monte Vettore</p>
+                <h1>Ready for service.</h1>
+                <p className="home-hero__subtitle">Today's hikes, slots and menus in one place.</p>
               </div>
+              <StaffGlance />
             </>
           ) : (
             <>
@@ -60,50 +54,55 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="home-about">
-        <div className="home-section home-about__grid">
-          <img className="home-about__image" src={hubImage} alt="View of Monte Vettore" />
+      {/* The hut presentation is for the hikers: the staff home ends with today's figures. */}
+      {!staff && (
+        <>
+          <section className="home-about">
+            <div className="home-section home-about__grid">
+              <img className="home-about__image" src={hubImage} alt="View of Monte Vettore" />
 
-          <div className="home-about__content">
-            <p className="eyebrow eyebrow--dark">Our mountain hut</p>
+              <div className="home-about__content">
+                <p className="eyebrow eyebrow--dark">Our mountain hut</p>
 
-            <h2>A home among the mountains.</h2>
+                <h2>A home among the mountains.</h2>
 
-            <p>
-              Our mountain hut is a simple and welcoming place where hikers can rest, enjoy local
-              food and prepare for their next trail.
-            </p>
-          </div>
-        </div>
-      </section>
+                <p>
+                  Our mountain hut is a simple and welcoming place where hikers can rest, enjoy
+                  local food and prepare for their next trail.
+                </p>
+              </div>
+            </div>
+          </section>
 
-      <section className="home-info">
-        <div className="home-section">
-          <h2>Essential information</h2>
+          <section className="home-info">
+            <div className="home-section">
+              <h2>Essential information</h2>
 
-          <div className="home-info__grid">
-            <article className="home-info__item">
-              <strong>2,476 m</strong>
-              <span>Altitude</span>
-            </article>
+              <div className="home-info__grid">
+                <article className="home-info__item">
+                  <strong>2,476 m</strong>
+                  <span>Altitude</span>
+                </article>
 
-            <article className="home-info__item">
-              <strong>24</strong>
-              <span>Beds available</span>
-            </article>
+                <article className="home-info__item">
+                  <strong>24</strong>
+                  <span>Beds available</span>
+                </article>
 
-            <article className="home-info__item">
-              <strong>June – September</strong>
-              <span>Opening period</span>
-            </article>
-          </div>
+                <article className="home-info__item">
+                  <strong>June – September</strong>
+                  <span>Opening period</span>
+                </article>
+              </div>
 
-          <p className="home-info__description">
-            Always check the weather and trail conditions before starting your journey to the
-            mountain hut.
-          </p>
-        </div>
-      </section>
+              <p className="home-info__description">
+                Always check the weather and trail conditions before starting your journey to the
+                mountain hut.
+              </p>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }
