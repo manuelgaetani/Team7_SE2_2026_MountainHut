@@ -1,12 +1,19 @@
 /* MH-20: register a hike. Builds on .page, .layout, .summary, .cta and .dialog of BookingPage.css. */
 
+/* Asked as on Book a table: no boxes, a large heading for each question. */
 .hike-section {
   display: grid;
-  gap: 12px;
-  padding: 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.hike-section > .field__label,
+.hike-presets .field__label,
+.passage-points legend.field__label {
+  font-size: 18px;
+}
+.hike-section .field__hint,
+.hike-presets .field__hint {
+  font-size: 12px;
 }
 .hike-section .field {
   margin-bottom: 0;
@@ -14,14 +21,18 @@
 /* Plain labels, as on the booking page, not the uppercase ones of the auth pages. */
 .hike-section .field label {
   margin-bottom: 6px;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
 }
+.hike-section .field input,
+.hike-section .field textarea,
+.hike-section .field button {
+  font-size: 15px;
+}
 .hike-section .field textarea {
   min-height: 72px;
-  font-size: 13px;
 }
 .hike-section .field textarea[aria-invalid='true'] {
   border-color: var(--error);
@@ -135,7 +146,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
 }
 .passage-points__input:focus {
   outline: 2px solid var(--ink);
