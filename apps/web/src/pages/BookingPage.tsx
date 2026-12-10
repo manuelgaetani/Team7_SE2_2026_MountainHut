@@ -160,12 +160,11 @@ function BookingFlow() {
             {error && <ErrorNotice message={error} />}
             <button
               type="button"
-              className="cta"
+              className="cta cta--center"
               disabled={!slot || book.isPending}
               onClick={handleSubmit}
             >
               {book.isPending ? 'Booking in progress…' : 'Book your table'}
-              <span aria-hidden="true">→</span>
             </button>
           </BookingSummary>
         </div>
@@ -246,10 +245,13 @@ export function BookingPage() {
 
   return (
     <div className="page">
-      <HutHero />
-      <div className="page__body">
-        <h2 className="page__title">We'll hold a table for you.</h2>
-        <p className="page__subtitle">Mountain cuisine, best enjoyed at a leisurely pace.</p>
+      <HutHero
+        eyebrow="At the hut · Book a table"
+        title="We'll hold a table for you."
+        subtitle="Mountain cuisine, best enjoyed at a leisurely pace."
+      />
+      <div className="page__body page__body--hero">
+        <h2 className="visually-hidden">Your visit</h2>
         {content}
       </div>
     </div>

@@ -97,8 +97,8 @@ describe('NavBar', () => {
     // My bookings and Change password moved to the account menu and the profile page.
     expect(navLinks()).toEqual([
       'Mountain Hut',
-      'Book a table',
       'Availability',
+      'Book a table',
       'Meal times & menu',
       'Register a hike',
     ]);

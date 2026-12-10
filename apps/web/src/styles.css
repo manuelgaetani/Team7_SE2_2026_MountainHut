@@ -508,15 +508,6 @@ body {
   padding: 72px 24px;
 }
 
-.hero h1 {
-  margin: 20px 0 24px;
-  font-family: var(--font-display);
-  font-size: clamp(3rem, 9vw, 6.5rem);
-  font-weight: 400;
-  letter-spacing: -0.03em;
-  line-height: 0.95;
-}
-
 .lead {
   max-width: 36rem;
   margin: 0 0 32px;

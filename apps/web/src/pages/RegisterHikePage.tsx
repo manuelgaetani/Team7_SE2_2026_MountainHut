@@ -545,12 +545,13 @@ export function RegisterHikePage() {
 
   return (
     <div className="page">
-      <HutHero />
-      <div className="page__body">
-        <h2 className="page__title">Register a hike</h2>
-        <p className="page__subtitle">
-          Tell the hut where you are going and when you expect to be back.
-        </p>
+      <HutHero
+        eyebrow="On the trail · Register a hike"
+        title="Tell us where you're heading."
+        subtitle="Tell the hut where you are going and when you expect to be back."
+      />
+      <div className="page__body page__body--hero">
+        <h2 className="visually-hidden">Hike details</h2>
         {content}
       </div>
     </div>

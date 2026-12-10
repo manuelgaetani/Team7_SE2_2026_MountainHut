@@ -27,6 +27,7 @@ import {
 import { markLabel } from '../lib/menu.ts';
 import { isBookableOnline } from '../lib/slotStart.ts';
 import '../components/Menu.css';
+import { HutHero } from '../components/HutHero.tsx';
 import './BookingPage.css';
 import './MealsPage.css';
 
@@ -172,15 +173,11 @@ export function MealsPage() {
 
   return (
     <div className="meals-page">
-      <section className="meals-hero">
-        <div className="meals-page__inner">
-          <p className="eyebrow">At the hut · Food &amp; drink</p>
-          <h1 className="meals-hero__title">Good food. Great company.</h1>
-          <p className="page__subtitle">
-            Find your mealtime, explore the menu and make room for everyone at your table.
-          </p>
-        </div>
-      </section>
+      <HutHero
+        eyebrow="At the hut · Food & drink"
+        title="Good food. Great company."
+        subtitle="Find your mealtime, explore the menu and make room for everyone at your table."
+      />
 
       <div className="meals-page__inner meals-page__body">
         <section aria-labelledby="meal-times-title">
