@@ -129,7 +129,12 @@ function BookingFlow() {
       <div className="layout">
         <div className="layout__form">
           <DayPicker dates={dates} value={date} onChange={handle(setChosenDate)} />
-          <GuestStepper value={guests} max={maxGuests} onChange={handle(setRequestedGuests)} />
+          <GuestStepper
+            value={guests}
+            max={maxGuests}
+            editable
+            onChange={handle(setRequestedGuests)}
+          />
           <TimeSlotPicker
             slots={daySlots}
             guests={guests}

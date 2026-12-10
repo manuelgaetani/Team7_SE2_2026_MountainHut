@@ -17,6 +17,8 @@ import { useCreateStaffBooking } from '../api/useStaffBookings.ts';
 import { DateField } from '../components/DateField.tsx';
 import { GuestStepper } from '../components/GuestStepper.tsx';
 import { HikerPicker } from '../components/HikerPicker.tsx';
+import { UtensilsIcon } from '../components/MenuIcons.tsx';
+import { MenuPreviewDialog } from '../components/MenuPreviewDialog.tsx';
 import { RequirementsEditor } from '../components/RequirementsEditor.tsx';
 import { StaffBookingDoneDialog } from '../components/StaffBookingDoneDialog.tsx';
 import { StaffBookingErrorDialog } from '../components/StaffBookingErrorDialog.tsx';
@@ -130,6 +132,7 @@ function StaffBookingForm({ onReset }: { onReset: () => void }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const keepRef = useRef<HTMLButtonElement>(null);
+  const [showingMenu, setShowingMenu] = useState(false);
   const [done, setDone] = useState<{ summary: string; result: StaffBookingResult } | null>(null);
 
   const schedule = useSchedule(date);
@@ -205,138 +208,167 @@ function StaffBookingForm({ onReset }: { onReset: () => void }) {
       <div className="staff-booking__grid">
         <HikerPicker value={hiker} onChange={setHiker} errors={errors} />
 
-        <section className="card" aria-labelledby="reservation-title">
-          <h2 id="reservation-title" className="card__title">
-            2. Reservation details
-          </h2>
-          <p className="card__hint">Plan the visit to the hut.</p>
+        <div className="staff-booking__column">
+          <section className="card" aria-labelledby="reservation-title">
+            <h2 id="reservation-title" className="card__title">
+              2. Reservation details
+            </h2>
+            <p className="card__hint">Plan the visit to the hut.</p>
 
-          <DateField
-            id="booking-date"
-            label="Date *"
-            min={toIsoDate(now)}
-            value={date}
-            onChange={(iso) => {
-              setDate(iso);
-              setChosenSlotId(null);
-            }}
-          />
+            <DateField
+              id="booking-date"
+              label="Date *"
+              min={toIsoDate(now)}
+              value={date}
+              onChange={(iso) => {
+                setDate(iso);
+                setChosenSlotId(null);
+              }}
+            />
 
-          {/* The same time buttons as the booking page of the hikers. */}
-          <TimeSlotPicker
-            slots={pickable}
-            guests={guests}
-            value={slot?.id ?? null}
-            onChange={setChosenSlotId}
-            label="Time *"
-            canChoose={(s) => notes.get(s.id) === ''}
-            reason={(s) => {
-              const note = notes.get(s.id) ?? '';
-              if (note !== '') return note;
-              const free = freeSeats.get(s.id);
-              return free === undefined ? null : seats(free);
-            }}
-          />
-          {errors.slotId && (
-            <p role="alert" className="field-error">
-              {errors.slotId}
-            </p>
-          )}
-          <GuestStepper
-            id="booking-party"
-            label="Number of people"
-            hint={null}
-            value={guests}
-            max={slotFree}
-            onChange={setPartySize}
-          />
-          {errors.partySize && (
-            <p role="alert" className="field-error">
-              {errors.partySize}
-            </p>
-          )}
-
-          {schedule.isPending && <p role="status">Loading the slots of the day…</p>}
-          {schedule.isError && <ErrorNotice message={bookingError(schedule.error)} />}
-          {schedule.isSuccess && bookable.length === 0 && (
-            <p className="notice notice--ok">No time slots can be booked on this day.</p>
-          )}
-
-          <RequirementsEditor
-            value={requirements}
-            onChange={setRequirements}
-            errors={requirementErrors}
-          />
-          {errors.requirements && (
-            <p role="alert" className="field-error">
-              {errors.requirements}
-            </p>
-          )}
-
-          <div className="card__recap">
-            {summary && <strong>{summary}</strong>}
-            {guests >= 1 && <strong>{people(guests)}</strong>}
-            {requirements.some(isFilled) && (
-              <ul className="card__requirements" aria-label="Requirements of the party">
-                {requirements.filter(isFilled).map((r) => (
-                  <li key={r.key}>
-                    <RequirementLine requirement={toRequirement(r)} />
-                  </li>
-                ))}
-              </ul>
+            {/* The same time buttons as the booking page of the hikers. */}
+            <TimeSlotPicker
+              slots={pickable}
+              guests={guests}
+              value={slot?.id ?? null}
+              onChange={setChosenSlotId}
+              label="Time *"
+              canChoose={(s) => notes.get(s.id) === ''}
+              reason={(s) => {
+                const note = notes.get(s.id) ?? '';
+                if (note !== '') return note;
+                const free = freeSeats.get(s.id);
+                return free === undefined ? null : seats(free);
+              }}
+            />
+            {errors.slotId && (
+              <p role="alert" className="field-error">
+                {errors.slotId}
+              </p>
             )}
-          </div>
-          <p className="card__hint">* Required fields</p>
-        </section>
-      </div>
+            {slot && (
+              <button
+                type="button"
+                className="pill pill--outline summary__menu staff-booking__menu"
+                aria-haspopup="dialog"
+                onClick={() => setShowingMenu(true)}
+              >
+                <UtensilsIcon className="summary__menu-icon" />
+                See the menu
+              </button>
+            )}
+            <GuestStepper
+              id="booking-party"
+              label="Number of people"
+              hint={null}
+              value={guests}
+              max={slotFree}
+              editable
+              onChange={setPartySize}
+            />
+            {errors.partySize && (
+              <p role="alert" className="field-error">
+                {errors.partySize}
+              </p>
+            )}
 
-      <div className="action-bar">
-        <div className="action-bar__inner">
-          {confirmingDiscard ? (
-            <>
-              <p className="action-bar__text action-bar__discard">Discard this booking?</p>
-              <div className="action-bar__buttons">
-                <button
-                  ref={keepRef}
-                  type="button"
-                  className="modify-dialog__secondary"
-                  onClick={() => setConfirmingDiscard(false)}
-                >
-                  Keep editing
-                </button>
-                <button
-                  type="button"
-                  className="modify-dialog__danger"
-                  onClick={() => void navigate('/')}
-                >
-                  Discard
-                </button>
+            {schedule.isPending && <p role="status">Loading the slots of the day…</p>}
+            {schedule.isError && <ErrorNotice message={bookingError(schedule.error)} />}
+            {schedule.isSuccess && bookable.length === 0 && (
+              <p className="notice notice--ok">No time slots can be booked on this day.</p>
+            )}
+
+            <RequirementsEditor
+              value={requirements}
+              onChange={setRequirements}
+              errors={requirementErrors}
+            />
+            {errors.requirements && (
+              <p role="alert" className="field-error">
+                {errors.requirements}
+              </p>
+            )}
+
+            <p className="card__hint">* Required fields</p>
+          </section>
+
+          {/* The same summary card and main button as Book a table. */}
+          <aside className="summary" aria-label="Booking Summary">
+            <h2 className="summary__title">Your booking</h2>
+            <dl className="summary__list">
+              <div>
+                <dt>Date</dt>
+                <dd>{dateLong(fromIsoDate(date))}</dd>
               </div>
-            </>
-          ) : (
-            <>
-              <p className="action-bar__text">{FOOTER_TEXT[hiker.mode]}</p>
-              <div className="action-bar__buttons">
-                <button
-                  type="button"
-                  className="modify-dialog__secondary"
-                  onClick={() => (dirty ? setConfirmingDiscard(true) : void navigate('/'))}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="modify-dialog__primary"
-                  disabled={createBooking.isPending}
-                >
-                  {createBooking.isPending ? 'Creating…' : 'Create booking'}
-                </button>
+              <div>
+                <dt>Time</dt>
+                <dd>{slot?.startTime ?? '—'}</dd>
               </div>
-            </>
-          )}
+              <div>
+                <dt>Guests</dt>
+                <dd>{people(guests)}</dd>
+              </div>
+            </dl>
+            {requirements.some(isFilled) && (
+              <div className="summary__requirements">
+                <h3 className="summary__requirements-title">Requirements:</h3>
+                <ul aria-label="Requirements of the party">
+                  {requirements.filter(isFilled).map((r) => (
+                    <li key={r.key}>
+                      <RequirementLine requirement={toRequirement(r)} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="summary__footer">
+              {confirmingDiscard ? (
+                <>
+                  <p className="staff-booking__discard">Discard this booking?</p>
+                  <button
+                    ref={keepRef}
+                    type="button"
+                    className="modify-dialog__secondary"
+                    onClick={() => setConfirmingDiscard(false)}
+                  >
+                    Keep editing
+                  </button>
+                  <button
+                    type="button"
+                    className="modify-dialog__danger"
+                    onClick={() => void navigate('/')}
+                  >
+                    Discard
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="card__hint">{FOOTER_TEXT[hiker.mode]}</p>
+                  <button type="submit" className="cta" disabled={createBooking.isPending}>
+                    {createBooking.isPending ? 'Creating…' : 'Create booking'}
+                    <span aria-hidden="true">→</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="modify-dialog__secondary"
+                    onClick={() => (dirty ? setConfirmingDiscard(true) : void navigate('/'))}
+                  >
+                    Cancel
+                  </button>
+                </>
+              )}
+            </div>
+          </aside>
         </div>
       </div>
 
+      {showingMenu && slot && (
+        <MenuPreviewDialog
+          slot={slot}
+          eyebrow="Time slot menu"
+          onClose={() => setShowingMenu(false)}
+        />
+      )}
       {done && <StaffBookingDoneDialog {...done} onClose={onReset} />}
       {formError && (
         <StaffBookingErrorDialog message={formError} onClose={() => setFormError(null)} />
