@@ -174,7 +174,7 @@ Response `200 OK`, the reservation after the change:
 ## Web app
 
 - **Route**: `/staff/slots/:id/floor`. Open a group in the side list, then "Change reservation". Once the slot has started the button is disabled and says why.
-- **Dialog** (`ChangeReservationDialog`): hiker, phone and slot; "Number of people" up to the free seats of the slot plus the party's own; "Tables", either "Keep or assign automatically" (default) or "Choose the tables", with a stepper per table and the count of seated people. A seat can be added only for a person who has none yet, and the number of seats can also be typed (kept within that limit and the free seats of the table); the dietary requirements (`RequirementsEditor`).
+- **Dialog** (`ChangeReservationDialog`): hiker, phone and slot; "Number of people" (stepped or typed) up to the free seats of the slot plus the party's own; "Tables", either "Keep or assign automatically" (default) or "Choose the tables", with a stepper per table and the count of seated people. A seat can be added only for a person who has none yet, and the number of seats can also be typed (kept within that limit and the free seats of the table); the dietary requirements (`RequirementsEditor`).
 - **Saving**: only what changed is sent. A seating that does not add up to the party is reported inline. On success a toast says "Reservation updated." and the floor plan reloads. A refusal of the API is shown in the dialog, with the edits kept and the plan reloaded.
 - **Leaving**: "Close", `Escape` and the backdrop ask "Discard your changes?" when something changed.
 
