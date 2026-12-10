@@ -112,6 +112,8 @@ describe('RegisterHike', () => {
         returnTime: '17:00',
         predefinedHikeId: null,
         checkedInAt: null,
+        partySize: null,
+        partyMembers: [],
       });
     });
 
@@ -126,12 +128,88 @@ describe('RegisterHike', () => {
         passagePoints: ['Forca di Presta', 'Rifugio Tito Zilioli'],
         departureAt: '2026-11-28T08:00',
         returnAt: '2026-11-28T17:00',
+        partySize: null,
+        partyMembers: [],
       });
     });
 
     it('registers a hike without passage points', async () => {
       const res = await useCase.execute(1, input({ passagePoints: [] }), NOW);
       expect(res.passagePoints).toEqual([]);
+    });
+
+    // MH-23: the party size and the other members of the party, both optional.
+    describe('party (MH-23)', () => {
+      it('saves the party size and the members in the order given, and returns them', async () => {
+        const res = await useCase.execute(
+          1,
+          input({
+            partySize: 3,
+            partyMembers: [
+              { name: 'Marco Bianchi', phone: '+39 333 999 8888' },
+              { name: 'Luca Verdi', phone: '+39 347 000 1111' },
+            ],
+          }),
+          NOW,
+        );
+        const party = {
+          partySize: 3,
+          partyMembers: [
+            { name: 'Marco Bianchi', phone: '+39 333 999 8888' },
+            { name: 'Luca Verdi', phone: '+39 347 000 1111' },
+          ],
+        };
+        expect(repo.create).toHaveBeenCalledWith(expect.objectContaining(party));
+        expect(res).toMatchObject(party);
+      });
+
+      it('saves a missing name or phone of a member as null', async () => {
+        await useCase.execute(
+          1,
+          input({ partyMembers: [{ name: 'Luca Verdi' }, { phone: '+39 347 000 1111' }] }),
+          NOW,
+        );
+        expect(repo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            partyMembers: [
+              { name: 'Luca Verdi', phone: null },
+              { name: null, phone: '+39 347 000 1111' },
+            ],
+          }),
+        );
+      });
+
+      it('saves a null party size and no member when the hiker gave none', async () => {
+        const res = await useCase.execute(1, input(), NOW);
+        expect(repo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ partySize: null, partyMembers: [] }),
+        );
+        expect(res).toMatchObject({ partySize: null, partyMembers: [] });
+      });
+
+      it('saves the members without the party size', async () => {
+        await useCase.execute(1, input({ partyMembers: [{ name: 'Luca Verdi' }] }), NOW);
+        expect(repo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            partySize: null,
+            partyMembers: [{ name: 'Luca Verdi', phone: null }],
+          }),
+        );
+      });
+
+      it('saves the party size without members', async () => {
+        await useCase.execute(1, input({ partySize: 4 }), NOW);
+        expect(repo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ partySize: 4, partyMembers: [] }),
+        );
+      });
+
+      it('saves an empty list of members as no member', async () => {
+        await useCase.execute(1, input({ partySize: 1, partyMembers: [] }), NOW);
+        expect(repo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ partySize: 1, partyMembers: [] }),
+        );
+      });
     });
 
     describe('hiker profile (R1)', () => {
