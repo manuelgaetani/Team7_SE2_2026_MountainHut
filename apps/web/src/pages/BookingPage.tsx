@@ -160,12 +160,11 @@ function BookingFlow() {
             {error && <ErrorNotice message={error} />}
             <button
               type="button"
-              className="cta"
+              className="cta cta--center"
               disabled={!slot || book.isPending}
               onClick={handleSubmit}
             >
               {book.isPending ? 'Booking in progress…' : 'Book your table'}
-              <span aria-hidden="true">→</span>
             </button>
           </BookingSummary>
         </div>

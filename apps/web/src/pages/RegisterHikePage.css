@@ -188,6 +188,13 @@
   display: grid;
   gap: 4px;
 }
+/* The same text sizes as the "Your booking" card of Book a table. */
+.hike-summary .summary__title {
+  font-size: 20px;
+}
+.hike-summary .cta {
+  font-size: 15px;
+}
 .hike-summary__list {
   display: grid;
   gap: 12px;
@@ -195,14 +202,15 @@
 }
 .hike-summary__list dt {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .hike-summary__list dd {
   margin: 2px 0 0;
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .hike-summary__error {
