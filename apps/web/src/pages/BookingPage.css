@@ -321,6 +321,30 @@
   margin-top: 16px;
 }
 
+/* Book a table: larger texts for what matters, the questions and the booking being made. */
+.booking-form .field__label,
+.booking-form .requirements .field__label {
+  font-size: 16px;
+}
+.booking-form .field__hint {
+  font-size: 12px;
+}
+.booking-summary .summary__title {
+  font-size: 20px;
+}
+.booking-summary .summary__list dt {
+  font-size: 12px;
+}
+.booking-summary .summary__list dd {
+  font-size: 15px;
+}
+.booking-summary .summary__list dd.summary__policy {
+  font-size: 12px;
+}
+.booking-summary .cta {
+  font-size: 15px;
+}
+
 .dialog-backdrop {
   position: fixed;
   inset: 0;

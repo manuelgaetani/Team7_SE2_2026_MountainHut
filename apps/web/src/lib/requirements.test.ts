@@ -80,6 +80,9 @@ describe('draftError', () => {
   it('accepts listed needs alone', () => {
     expect(draftError(draft({ restrictions: ['SOY_FREE'] }))).toBeNull();
     expect(isFilled(draft({ restrictions: ['SOY_FREE'] }))).toBe(true);
+    // The needs already picked stay in the preview while "Other" waits for its text.
+    expect(isFilled(draft({ restrictions: ['SOY_FREE'], other: true }))).toBe(true);
+    expect(isFilled(draft({ other: true }))).toBe(false);
   });
 
   it('keys the errors by row', () => {

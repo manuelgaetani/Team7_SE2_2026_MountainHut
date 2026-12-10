@@ -68,8 +68,12 @@ export function draftErrors(rows: RequirementDraft[]): Partial<Record<number, st
   return found;
 }
 
-// True when the row already says something: a picked need or some free text.
-export const isFilled = (d: RequirementDraft): boolean => draftError(d) === null;
+// True when the row already says something: a picked need or some free text. A row can say
+// something and still have an error, e.g. "Other" ticked and not described yet.
+export const isFilled = (d: RequirementDraft): boolean => {
+  const { restrictions, description } = toRequirement(d);
+  return restrictions.length > 0 || description !== '';
+};
 
 export const sameRequirements = (a: PartyRequirement[], b: PartyRequirement[]): boolean =>
   a.length === b.length &&

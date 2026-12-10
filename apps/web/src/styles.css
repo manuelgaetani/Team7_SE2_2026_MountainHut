@@ -220,8 +220,6 @@ body {
   font-size: 0.9rem;
 }
 
-.nav-actions .pill:hover,
-.nav-actions .pill[aria-current='page'],
 /* Secondary actions that must be seen: a thick green border, filled on hover
    (Repeat weekly schedule, Define tables, Add a table, Add a dish). */
 .pill.pill--outline {
@@ -261,6 +259,8 @@ body {
   }
 }
 
+.nav-actions .pill:hover,
+.nav-actions .pill[aria-current='page'],
 .pill--solid {
   background: var(--ink);
   color: #fff;

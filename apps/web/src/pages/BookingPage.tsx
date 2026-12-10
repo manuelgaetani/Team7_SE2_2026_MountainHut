@@ -127,7 +127,7 @@ function BookingFlow() {
   return (
     <>
       <div className="layout">
-        <div className="layout__form">
+        <div className="layout__form booking-form">
           <DayPicker dates={dates} value={date} onChange={handle(setChosenDate)} />
           <GuestStepper
             value={guests}
