@@ -1,38 +1,12 @@
-.hero {
-  min-height: clamp(240px, 30vw, 420px);
-  display: flex;
-  align-items: flex-end;
-  padding: 0 clamp(20px, 5vw, 64px) 22px;
-  color: #fff;
-  background:
-    linear-gradient(to top, rgb(20 28 22 / 0.72), rgb(20 28 22 / 0.1)),
-    url('/rifugio.jpg') center / cover no-repeat,
-    #3b4a3c;
-}
-.hero__altitude {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.hero__name {
-  margin: 0;
-  font: 500 26px/1.15 var(--font-serif);
-}
-.hero__place {
-  margin: 4px 0 0;
-  font-size: 11px;
-  opacity: 0.85;
-}
-
 .page__body {
   max-width: 1120px;
   margin: 0 auto;
   padding: 36px clamp(20px, 5vw, 64px) 56px;
   zoom: 1.2;
+}
+/* Under the photo header the actions of the page start at once. */
+.page__body--hero {
+  padding-top: 24px;
 }
 .page__title {
   margin: 0;

@@ -1,0 +1,44 @@
+.hero {
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(200px, 20vw, 270px);
+  color: #fff;
+  background:
+    linear-gradient(90deg, rgb(20 36 28 / 0.82), rgb(20 36 28 / 0.2)),
+    url('/rifugio.jpg') center / cover no-repeat,
+    #3b4a3c;
+}
+/* In line with the content of the page below. */
+.hero__inner {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px clamp(20px, 5vw, 64px);
+  zoom: 1.2;
+}
+.hero__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.hero__eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 1px;
+  background: currentColor;
+}
+.hero__title {
+  margin: 0;
+  font: 400 clamp(26px, 3.2vw, 38px) / 1.1 var(--font-serif);
+}
+.hero__subtitle {
+  margin: 8px 0 0;
+  font-size: 13px;
+  opacity: 0.9;
+}
