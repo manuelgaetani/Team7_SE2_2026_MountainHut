@@ -267,16 +267,15 @@ describe('StaffBookingPage (MH-07)', () => {
     expect(screen.queryByRole('button', { name: 'See the menu' })).not.toBeInTheDocument();
   });
 
-  it('has the summary of the booking with its two buttons, as on Book a table', async () => {
+  it('has the two buttons in the reservation card and no separate summary', async () => {
     stubApi();
     renderPage();
     await waitForSlots();
 
-    const summary = within(screen.getByRole('complementary', { name: 'Booking Summary' }));
-    expect(summary.getByText('12:30')).toBeVisible();
-    expect(summary.getByText('2 people')).toBeVisible();
-    expect(summary.getByRole('button', { name: TEXT.submit })).toHaveClass('cta');
-    expect(summary.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    const card = within(screen.getByRole('region', { name: '2. Reservation details' }));
+    expect(card.getByRole('button', { name: TEXT.submit })).toHaveClass('cta');
+    expect(card.getByRole('button', { name: 'Cancel' })).toBeVisible();
   });
 
   it('leaves the stepper unbounded while the free seats are unknown', async () => {
@@ -402,10 +401,6 @@ describe('StaffBookingPage (MH-07)', () => {
     addRequirement(2, '1 shellfish allergy', true);
     addRequirement(3, '2 vegetarians', false);
     addRequirement(4, '', false, ['Soy-free', 'Vegan']);
-
-    const recap = screen.getByRole('list', { name: 'Requirements of the party' });
-    expect(recap.querySelectorAll('.diet-tag--without')).toHaveLength(3);
-    expect(within(recap).getByText('Soy-free')).toHaveClass('diet-tag', 'diet-tag--without');
 
     fireEvent.click(screen.getByRole('button', { name: TEXT.submit }));
 

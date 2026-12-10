@@ -34,13 +34,7 @@ import './BookingPage.css';
 import '../components/ModifyBookingDialog.css';
 import './StaffBookingPage.css';
 import { apiErrorMessage } from '../lib/errors.ts';
-import { RequirementLine } from '../components/RequirementLine.tsx';
-import {
-  draftErrors,
-  isFilled,
-  toRequirement,
-  type RequirementDraft,
-} from '../lib/requirements.ts';
+import { draftErrors, toRequirement, type RequirementDraft } from '../lib/requirements.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 
 const FOOTER_TEXT: Record<HikerMode, string> = {
@@ -208,158 +202,125 @@ function StaffBookingForm({ onReset }: { onReset: () => void }) {
       <div className="staff-booking__grid">
         <HikerPicker value={hiker} onChange={setHiker} errors={errors} />
 
-        <div className="staff-booking__column">
-          <section className="card" aria-labelledby="reservation-title">
-            <h2 id="reservation-title" className="card__title">
-              2. Reservation details
-            </h2>
-            <p className="card__hint">Plan the visit to the hut.</p>
+        <section className="card" aria-labelledby="reservation-title">
+          <h2 id="reservation-title" className="card__title">
+            2. Reservation details
+          </h2>
+          <p className="card__hint">Plan the visit to the hut.</p>
 
-            <DateField
-              id="booking-date"
-              label="Date *"
-              min={toIsoDate(now)}
-              value={date}
-              onChange={(iso) => {
-                setDate(iso);
-                setChosenSlotId(null);
-              }}
-            />
+          <DateField
+            id="booking-date"
+            label="Date *"
+            min={toIsoDate(now)}
+            value={date}
+            onChange={(iso) => {
+              setDate(iso);
+              setChosenSlotId(null);
+            }}
+          />
 
-            {/* The same time buttons as the booking page of the hikers. */}
-            <TimeSlotPicker
-              slots={pickable}
-              guests={guests}
-              value={slot?.id ?? null}
-              onChange={setChosenSlotId}
-              label="Time *"
-              canChoose={(s) => notes.get(s.id) === ''}
-              reason={(s) => {
-                const note = notes.get(s.id) ?? '';
-                if (note !== '') return note;
-                const free = freeSeats.get(s.id);
-                return free === undefined ? null : seats(free);
-              }}
-            />
-            {errors.slotId && (
-              <p role="alert" className="field-error">
-                {errors.slotId}
-              </p>
-            )}
-            {slot && (
-              <button
-                type="button"
-                className="pill pill--outline summary__menu staff-booking__menu"
-                aria-haspopup="dialog"
-                onClick={() => setShowingMenu(true)}
-              >
-                <UtensilsIcon className="summary__menu-icon" />
-                See the menu
-              </button>
-            )}
-            <GuestStepper
-              id="booking-party"
-              label="Number of people"
-              hint={null}
-              value={guests}
-              max={slotFree}
-              editable
-              onChange={setPartySize}
-            />
-            {errors.partySize && (
-              <p role="alert" className="field-error">
-                {errors.partySize}
-              </p>
-            )}
+          {/* The same time buttons as the booking page of the hikers. */}
+          <TimeSlotPicker
+            slots={pickable}
+            guests={guests}
+            value={slot?.id ?? null}
+            onChange={setChosenSlotId}
+            label="Time *"
+            canChoose={(s) => notes.get(s.id) === ''}
+            reason={(s) => {
+              const note = notes.get(s.id) ?? '';
+              if (note !== '') return note;
+              const free = freeSeats.get(s.id);
+              return free === undefined ? null : seats(free);
+            }}
+          />
+          {errors.slotId && (
+            <p role="alert" className="field-error">
+              {errors.slotId}
+            </p>
+          )}
+          {slot && (
+            <button
+              type="button"
+              className="pill pill--outline summary__menu staff-booking__menu"
+              aria-haspopup="dialog"
+              onClick={() => setShowingMenu(true)}
+            >
+              <UtensilsIcon className="summary__menu-icon" />
+              See the menu
+            </button>
+          )}
+          <GuestStepper
+            id="booking-party"
+            label="Number of people"
+            hint={null}
+            value={guests}
+            max={slotFree}
+            editable
+            onChange={setPartySize}
+          />
+          {errors.partySize && (
+            <p role="alert" className="field-error">
+              {errors.partySize}
+            </p>
+          )}
 
-            {schedule.isPending && <p role="status">Loading the slots of the day…</p>}
-            {schedule.isError && <ErrorNotice message={bookingError(schedule.error)} />}
-            {schedule.isSuccess && bookable.length === 0 && (
-              <p className="notice notice--ok">No time slots can be booked on this day.</p>
-            )}
+          {schedule.isPending && <p role="status">Loading the slots of the day…</p>}
+          {schedule.isError && <ErrorNotice message={bookingError(schedule.error)} />}
+          {schedule.isSuccess && bookable.length === 0 && (
+            <p className="notice notice--ok">No time slots can be booked on this day.</p>
+          )}
 
-            <RequirementsEditor
-              value={requirements}
-              onChange={setRequirements}
-              errors={requirementErrors}
-            />
-            {errors.requirements && (
-              <p role="alert" className="field-error">
-                {errors.requirements}
-              </p>
-            )}
+          <RequirementsEditor
+            value={requirements}
+            onChange={setRequirements}
+            errors={requirementErrors}
+          />
+          {errors.requirements && (
+            <p role="alert" className="field-error">
+              {errors.requirements}
+            </p>
+          )}
 
-            <p className="card__hint">* Required fields</p>
-          </section>
-
-          {/* The same summary card and main button as Book a table. */}
-          <aside className="summary" aria-label="Booking Summary">
-            <h2 className="summary__title">Your booking</h2>
-            <dl className="summary__list">
-              <div>
-                <dt>Date</dt>
-                <dd>{dateLong(fromIsoDate(date))}</dd>
-              </div>
-              <div>
-                <dt>Time</dt>
-                <dd>{slot?.startTime ?? '—'}</dd>
-              </div>
-              <div>
-                <dt>Guests</dt>
-                <dd>{people(guests)}</dd>
-              </div>
-            </dl>
-            {requirements.some(isFilled) && (
-              <div className="summary__requirements">
-                <h3 className="summary__requirements-title">Requirements:</h3>
-                <ul aria-label="Requirements of the party">
-                  {requirements.filter(isFilled).map((r) => (
-                    <li key={r.key}>
-                      <RequirementLine requirement={toRequirement(r)} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
+          <div className="summary__footer">
+            {confirmingDiscard ? (
+              <>
+                <p className="staff-booking__discard">Discard this booking?</p>
+                <button
+                  ref={keepRef}
+                  type="button"
+                  className="modify-dialog__secondary"
+                  onClick={() => setConfirmingDiscard(false)}
+                >
+                  Keep editing
+                </button>
+                <button
+                  type="button"
+                  className="modify-dialog__danger"
+                  onClick={() => void navigate('/')}
+                >
+                  Discard
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="card__hint">{FOOTER_TEXT[hiker.mode]}</p>
+                <button type="submit" className="cta" disabled={createBooking.isPending}>
+                  {createBooking.isPending ? 'Creating…' : 'Create booking'}
+                  <span aria-hidden="true">→</span>
+                </button>
+                <button
+                  type="button"
+                  className="modify-dialog__secondary"
+                  onClick={() => (dirty ? setConfirmingDiscard(true) : void navigate('/'))}
+                >
+                  Cancel
+                </button>
+              </>
             )}
-            <div className="summary__footer">
-              {confirmingDiscard ? (
-                <>
-                  <p className="staff-booking__discard">Discard this booking?</p>
-                  <button
-                    ref={keepRef}
-                    type="button"
-                    className="modify-dialog__secondary"
-                    onClick={() => setConfirmingDiscard(false)}
-                  >
-                    Keep editing
-                  </button>
-                  <button
-                    type="button"
-                    className="modify-dialog__danger"
-                    onClick={() => void navigate('/')}
-                  >
-                    Discard
-                  </button>
-                </>
-              ) : (
-                <>
-                  <p className="card__hint">{FOOTER_TEXT[hiker.mode]}</p>
-                  <button type="submit" className="cta" disabled={createBooking.isPending}>
-                    {createBooking.isPending ? 'Creating…' : 'Create booking'}
-                    <span aria-hidden="true">→</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="modify-dialog__secondary"
-                    onClick={() => (dirty ? setConfirmingDiscard(true) : void navigate('/'))}
-                  >
-                    Cancel
-                  </button>
-                </>
-              )}
-            </div>
-          </aside>
-        </div>
+          </div>
+          <p className="card__hint">* Required fields</p>
+        </section>
       </div>
 
       {showingMenu && slot && (
