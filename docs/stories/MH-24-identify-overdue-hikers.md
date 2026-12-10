@@ -1,9 +1,9 @@
 # MH-24 — Identify overdue hikers
 
-|                |                                                                                                       |
-| -------------- | ----------------------------------------------------------------------------------------------------- |
-| **Status**     | API complete (checked by hand); tests to be written by the team; web app to do                        |
-| **Depends on** | MH-20 (registered hikes, expected return), MH-22 (`completed_at`), MH-03 (emails and `notifications`) |
+|                |                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Status**     | API complete (checked by hand); integration tests done; unit and E2E tests to be written by the team; web app to do |
+| **Depends on** | MH-20 (registered hikes, expected return), MH-22 (`completed_at`), MH-03 (emails and `notifications`)               |
 
 ## User story
 
@@ -217,7 +217,11 @@ New dependency: `@nestjs/schedule` in `apps/api`.
 
 ## Testing
 
-No automated tests yet: unit, integration and E2E tests are written by other team members. The existing suites pass unchanged (`npm test`: api 1535, web 604, shared 6).
+Integration tests against PostgreSQL in `apps/api/test/hike-alerts.int-spec.ts`; unit and E2E tests are written by other team members.
+
+| Spec                                    | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/test/hike-alerts.int-spec.ts` | Real PostgreSQL: first alert 2 hours after the return in hut time, emailed to every employee and warden and recorded with the alert; one alert per hour; nothing for a completed or cancelled hike or after 24 hours; skipped hours after a stop, not shown as pop-ups; one RETURNED alert, late pop-ups hidden; two checks together raise each alert once; pop-ups closed per user, `404` for a skipped or unknown alert; unique hour and hours 2–6 in the database |
 
 Suggested coverage:
 
@@ -248,4 +252,4 @@ Checked by hand on 2026-12-08 against a throwaway database and Mailpit, with hik
 - #52 is closed but not yet in the story's Clarifications: comment drafted for the staff.
 - MH-27 (update the expected return) is not done: the check reads `return_at` as it is now, so a later return will simply move the next alerts.
 - MH-30 (staff close a hike for a hiker) is not done: only the hiker stops the alerts.
-- Web app (R13) and automated tests to do.
+- Web app (R13), unit and E2E tests to do.
