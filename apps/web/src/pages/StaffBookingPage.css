@@ -42,11 +42,8 @@
   align-items: start;
 }
 
-/* The reservation card with the summary of the booking under it. */
-.staff-booking__column {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+.card .summary__footer {
+  margin-top: 0;
 }
 .staff-booking__menu {
   margin-top: 0;
