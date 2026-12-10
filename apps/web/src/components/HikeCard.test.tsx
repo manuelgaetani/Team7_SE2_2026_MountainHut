@@ -209,4 +209,74 @@ describe('HikeCard (MH-21)', () => {
       expect(await screen.findByRole('status')).toHaveTextContent(TEXT.recorded);
     });
   });
+
+  // MH-23 R3: the party of the hike, on the cards of the hiker and of the staff.
+  describe('party (MH-23)', () => {
+    const party = () => card().queryByRole('group', { name: 'Party' });
+    const marco = { name: 'Marco Bianchi', phone: '+39 333 999 8888' };
+
+    it.each([
+      ['null and empty', { partySize: null, partyMembers: [] }],
+      ['missing', {}],
+    ])('is hidden when the size and the members are %s', (_c, patch) => {
+      renderCards(<HikeCard hike={hike(patch)} state="PLANNED" />);
+      expect(party()).not.toBeInTheDocument();
+    });
+
+    it('shows the party size alone', () => {
+      renderCards(<HikeCard hike={hike({ partySize: 4, partyMembers: [] })} state="PLANNED" />);
+      expect(party()).toHaveTextContent('Party · 4 people');
+      expect(within(party()!).queryByRole('list')).not.toBeInTheDocument();
+    });
+
+    it('says one person in the singular', () => {
+      renderCards(<HikeCard hike={hike({ partySize: 1 })} state="PLANNED" />);
+      expect(party()).toHaveTextContent('Party · 1 person');
+    });
+
+    it('shows the members without the size, in their order', () => {
+      renderCards(
+        <HikeCard
+          hike={hike({ partyMembers: [marco, { name: 'Luca Verdi', phone: null }] })}
+          state="PLANNED"
+        />,
+      );
+      const title = within(party()!).getByText(/^Party/);
+      expect(title).toHaveTextContent(/^Party$/);
+      const items = within(party()!).getAllByRole('listitem');
+      expect(items.map((i) => i.textContent)).toEqual([
+        'Marco Bianchi+39 333 999 8888',
+        'Luca Verdi',
+      ]);
+    });
+
+    it('links the phone to a call and says when the name is not given', () => {
+      renderCards(
+        <HikeCard
+          hike={hike({ partySize: 3, partyMembers: [marco, { name: null, phone: '3470001111' }] })}
+          state="UNDER_WAY"
+        />,
+      );
+      const list = within(party()!);
+      expect(list.getByRole('link', { name: '+39 333 999 8888' })).toHaveAttribute(
+        'href',
+        'tel:+39 333 999 8888',
+      );
+      expect(list.getByText('Name not given')).toBeInTheDocument();
+      expect(list.getByRole('link', { name: '3470001111' })).toHaveAttribute(
+        'href',
+        'tel:3470001111',
+      );
+    });
+
+    it('shows no link for a member without a phone', () => {
+      renderCards(
+        <HikeCard
+          hike={hike({ partyMembers: [{ name: 'Luca Verdi', phone: null }] })}
+          state="PAST"
+        />,
+      );
+      expect(within(party()!).queryByRole('link')).not.toBeInTheDocument();
+    });
+  });
 });

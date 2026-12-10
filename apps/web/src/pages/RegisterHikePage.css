@@ -148,6 +148,84 @@
   justify-self: start;
 }
 
+/* MH-23: the party, rows like the passage points with two inputs each. */
+.hike-party__size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hike-party__size .field {
+  flex: 1;
+}
+.party-members {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.party-members legend {
+  padding: 0;
+  margin-bottom: 2px;
+}
+.party-members__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.party-members__row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+}
+.party-members__index {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--green-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
+.party-members__input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.party-members__input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.party-members__input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.party-members > .pill {
+  justify-self: start;
+}
+@media (max-width: 640px) {
+  .party-members__row {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+  .party-members__field,
+  .party-members__row .pill {
+    grid-column: 2;
+    justify-self: stretch;
+  }
+}
+
 /* Secondary and remove buttons (see guides/08-ui-conventions.md, section 2). */
 .hike-section .pill--outline {
   border-color: var(--green);

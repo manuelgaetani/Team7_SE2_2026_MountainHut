@@ -21,6 +21,8 @@ import { HikesController } from './hikes.controller.js';
 // MH-22 black box: POST /hikes/:id/complete is for hikers only (R1), maps the errors of the use
 // case (R2, R5) and answers 200 with the closed hike (R3, R4).
 // MH-21 black box: POST /hikes/:id/check-in is open to the hiker and to the staff.
+// MH-23 black box: POST /hikes takes the party size and the party members, both optional, and
+// refuses an invalid party (400) before the use case; the hikes returned carry the party.
 
 const body = {
   destination: 'Monte Vettore',
@@ -206,6 +208,117 @@ describe('HikesController', () => {
       const res = await post(body);
       expect(res.status).toBe(status);
       expect(res.body.message).toBe(message);
+    });
+
+    describe('party (MH-23)', () => {
+      const party = {
+        partySize: 3,
+        partyMembers: [
+          { name: 'Marco Bianchi', phone: '+39 333 999 8888' },
+          { name: 'Luca Verdi' },
+        ],
+      };
+      const withParty: RegisteredHike = {
+        ...registered,
+        partySize: 3,
+        partyMembers: [
+          { name: 'Marco Bianchi', phone: '+39 333 999 8888' },
+          { name: 'Luca Verdi', phone: null },
+        ],
+      };
+
+      it('passes the party to the use case and returns the hike with it (201)', async () => {
+        registerHike.execute.mockResolvedValue(withParty);
+        const res = await post({ ...body, ...party });
+        expect(res.status).toBe(201);
+        expect(res.body).toEqual(withParty);
+        expect(registerHike.execute).toHaveBeenCalledWith(
+          5,
+          { ...body, ...party },
+          expect.any(Date),
+        );
+      });
+
+      it('passes the details of the members trimmed', async () => {
+        registerHike.execute.mockResolvedValue(withParty);
+        await post({
+          ...body,
+          partyMembers: [{ name: '  Luca Verdi ', phone: ' 3470001111 ' }],
+        }).expect(201);
+        const [, input] = registerHike.execute.mock.calls[0] as [number, object];
+        expect(input).toMatchObject({
+          partyMembers: [{ name: 'Luca Verdi', phone: '3470001111' }],
+        });
+      });
+
+      it('accepts the members without the size and the size without members', async () => {
+        registerHike.execute.mockResolvedValue(registered);
+        await post({ ...body, partyMembers: [{ phone: '3470001111' }] }).expect(201);
+        await post({ ...body, partySize: 20 }).expect(201);
+        expect(registerHike.execute).toHaveBeenCalledTimes(2);
+      });
+
+      it('passes neither field when the hiker gave no party', async () => {
+        registerHike.execute.mockResolvedValue(registered);
+        await post(body).expect(201);
+        const [, input] = registerHike.execute.mock.calls[0] as [number, object];
+        expect(input).not.toHaveProperty('partySize');
+        expect(input).not.toHaveProperty('partyMembers');
+      });
+
+      it.each([
+        ['with a party size of 0', { partySize: 0 }],
+        ['with a party size of 21', { partySize: 21 }],
+        ['with a party size that is not an integer', { partySize: 2.5 }],
+        ['with a null party size', { partySize: null }],
+        ['with a member without name and phone', { partyMembers: [{}] }],
+        ['with a member whose phone is not a phone', { partyMembers: [{ phone: 'call me' }] }],
+        ['with a member whose name has no letter', { partyMembers: [{ name: '42' }] }],
+        ['with 20 members', { partyMembers: Array.from({ length: 20 }, () => ({ name: 'Ann' })) }],
+        ['with as many members as the size', { partySize: 1, partyMembers: [{ name: 'Ann' }] }],
+        ['with members that are not a list', { partyMembers: { name: 'Ann' } }],
+      ])('refuses a body %s (400) without registering', async (_c, patch) => {
+        const res = await post({ ...body, ...patch });
+        expect(res.status).toBe(400);
+        expect(res.body.message).toBe('Invalid data');
+        expect(registerHike.execute).not.toHaveBeenCalled();
+      });
+
+      it('reports too many members on partyMembers', async () => {
+        const res = await post({
+          ...body,
+          partySize: 2,
+          partyMembers: [{ name: 'A' }, { name: 'B' }],
+        });
+        expect(res.body.issues).toEqual([
+          expect.objectContaining({
+            path: ['partyMembers'],
+            message: 'There are more members than the party size allows',
+          }),
+        ]);
+      });
+
+      it('reports a member without details on its position', async () => {
+        const res = await post({ ...body, partyMembers: [{ name: 'Ann' }, {}] });
+        expect(res.body.issues).toEqual([
+          expect.objectContaining({
+            path: ['partyMembers', 1],
+            message: 'A member needs a name or a phone number',
+          }),
+        ]);
+      });
+
+      it('refuses the staff (403) even with a valid party', async () => {
+        role = 'EMPLOYEE';
+        await post({ ...body, ...party }).expect(403);
+        expect(registerHike.execute).not.toHaveBeenCalled();
+      });
+
+      it('returns the party of the hikes of the hiker (GET /hikes/mine)', async () => {
+        listMine.execute.mockResolvedValue([withParty]);
+        const res = await server().get('/hikes/mine').expect(200);
+        expect(res.body).toEqual([withParty]);
+      });
     });
   });
 

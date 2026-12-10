@@ -80,6 +80,8 @@ export function HikeCard({
 }: HikeCardProps) {
   const day = fromIsoDate(hike.departureDate);
   const titleId = `hike-${hike.id}-title`;
+  const partySize = hike.partySize ?? null;
+  const members = hike.partyMembers ?? [];
 
   return (
     <article className="booking-card" aria-labelledby={titleId}>
@@ -128,6 +130,25 @@ export function HikeCard({
           </div>
         )}
       </dl>
+      {(partySize !== null || members.length > 0) && (
+        <div className="hike-card__party" role="group" aria-label="Party">
+          <p className="hike-card__party-title">
+            Party
+            {partySize !== null && ` · ${partySize === 1 ? '1 person' : `${partySize} people`}`}
+          </p>
+          {members.length > 0 && (
+            <ul>
+              {members.map((member, i) => (
+                // The members never change on a card and have no id of their own.
+                <li key={i}>
+                  <span>{member.name ?? 'Name not given'}</span>
+                  {member.phone && <a href={`tel:${member.phone}`}>{member.phone}</a>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {state === 'NO_CHECK_IN' && canCheckIn && <CheckInButton hike={hike} />}
       {canComplete && hike.completedAt === null && (
         <CompleteHikeAction hike={hike} state={state} titleId={titleId} />

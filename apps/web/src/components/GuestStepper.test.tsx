@@ -34,4 +34,24 @@ describe('GuestStepper', () => {
     expect(screen.getByLabelText('Party size')).toHaveTextContent('3');
     expect(screen.queryByText('Children included')).not.toBeInTheDocument();
   });
+
+  // MH-23: the party size of a hike cannot go below the members already given, plus the hiker.
+  describe('min', () => {
+    it('disables Fewer guests at the given minimum, not at 1', () => {
+      render(<GuestStepper value={3} min={3} onChange={vi.fn()} />);
+      expect(screen.getByRole('button', { name: 'Fewer guests' })).toBeDisabled();
+    });
+
+    it('allows going down while above the given minimum', () => {
+      const onChange = vi.fn();
+      render(<GuestStepper value={4} min={3} onChange={onChange} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Fewer guests' }));
+      expect(onChange).toHaveBeenCalledWith(3);
+    });
+
+    it('keeps 1 as the minimum when none is given', () => {
+      render(<GuestStepper value={2} onChange={vi.fn()} />);
+      expect(screen.getByRole('button', { name: 'Fewer guests' })).toBeEnabled();
+    });
+  });
 });

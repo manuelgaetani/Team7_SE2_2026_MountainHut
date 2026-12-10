@@ -2,6 +2,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MAX_HIKE_DESTINATION_LENGTH,
+  MAX_HIKE_MEMBER_NAME_LENGTH,
+  MAX_HIKE_PARTY_SIZE,
   MAX_HIKE_PASSAGE_POINT_LENGTH,
   MAX_HIKE_ROUTE_LENGTH,
   type PredefinedHike,
@@ -54,6 +56,25 @@ const TEXT = {
   keepEditing: 'Keep editing',
   confirm: 'Register the hike',
   registering: 'Registering…',
+  // MH-23: the party.
+  party: 'Who is coming',
+  sizeNotGiven: 'Optional. Party size: not specified.',
+  addSize: 'Add the party size',
+  clearSize: 'Clear the party size',
+  size: 'People in your party',
+  sizeHint: 'You included',
+  more: 'More guests',
+  fewer: 'Fewer guests',
+  addMember: 'Add a member',
+  addAnotherMember: 'Add another member',
+  increaseSize: 'Increase the party size to add more.',
+  memberEmpty: 'Enter a name or a phone number, or remove this member.',
+  memberName: `Enter a name with letters, at most ${MAX_HIKE_MEMBER_NAME_LENGTH} characters.`,
+  memberPhone: 'Enter a phone number with 7-15 digits (digits, spaces, dashes).',
+  removeMemberTitle: 'Remove this member?',
+  memberRemoved: 'Member removed.',
+  partyRecap: 'Party',
+  confirmParty: 'Monte Vettore, departure Friday 27 November 2026 at 08:00, party of 3.',
 } as const;
 
 const HIKES_URL = '/api/hikes';
@@ -839,6 +860,374 @@ describe('RegisterHikePage (MH-20)', () => {
       submit();
 
       expect(await screen.findByText(TEXT.registered)).toBeVisible();
+      expect(screen.queryByText(TEXT.fixFields)).not.toBeInTheDocument();
+    });
+  });
+});
+
+// MH-23: the hiker may say how many they are and who the others are (R1, R2), both optional.
+describe('RegisterHikePage (MH-23)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // Thursday 26 November 2026, 10:00 local time.
+    vi.setSystemTime(new Date(2026, 10, 26, 10, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const size = () => screen.getByLabelText(TEXT.size);
+  const memberName = (n: number) => screen.getByLabelText(`Member ${n} name`);
+  const memberPhone = (n: number) => screen.getByLabelText(`Member ${n} phone`);
+  const addSize = () => fireEvent.click(screen.getByRole('button', { name: TEXT.addSize }));
+  const more = (times = 1) => {
+    for (let i = 0; i < times; i++)
+      fireEvent.click(screen.getByRole('button', { name: TEXT.more }));
+  };
+  function addMember(name = '', phone = '') {
+    fireEvent.click(screen.getByRole('button', { name: /^Add (a|another) member$/ }));
+    const n = screen.getAllByLabelText(/^Member \d+ name$/).length;
+    if (name) fireEvent.change(memberName(n), { target: { value: name } });
+    if (phone) fireEvent.change(memberPhone(n), { target: { value: phone } });
+  }
+  // The "Party" row of the recap, or null when the recap leaves it out.
+  const partyRecap = (): HTMLElement | null =>
+    screen.queryByText(TEXT.partyRecap, { selector: 'dt' })?.closest('div') ?? null;
+
+  async function openFilled() {
+    const fetchMock = stub();
+    await openPage();
+    fillWhere('Monte Vettore', 'From Forca di Presta');
+    fillWhen();
+    return fetchMock;
+  }
+
+  describe('who is coming (R1)', () => {
+    it('starts with the party size not specified and no members', async () => {
+      stub();
+      await openPage();
+      const section = within(screen.getByRole('region', { name: TEXT.party }));
+      expect(section.getByText(TEXT.sizeNotGiven)).toBeInTheDocument();
+      expect(section.getByRole('button', { name: TEXT.addSize })).toBeInTheDocument();
+      expect(section.getByRole('button', { name: TEXT.addMember })).toBeEnabled();
+      expect(screen.queryByLabelText(TEXT.size)).not.toBeInTheDocument();
+      expect(partyRecap()).toBeNull();
+    });
+
+    it('shows the stepper at 1, the hiker, and moves the focus to it', async () => {
+      stub();
+      await openPage();
+      addSize();
+
+      expect(size()).toHaveTextContent('1');
+      expect(screen.getByText(TEXT.sizeHint)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: TEXT.fewer })).toBeDisabled();
+      await waitFor(() => expect(screen.getByRole('button', { name: TEXT.more })).toHaveFocus());
+      expect(screen.queryByRole('button', { name: TEXT.addSize })).not.toBeInTheDocument();
+    });
+
+    it('clears the size back to not specified, with the focus on Add the party size', async () => {
+      stub();
+      await openPage();
+      addSize();
+      more(2);
+
+      fireEvent.click(screen.getByRole('button', { name: TEXT.clearSize }));
+
+      expect(screen.queryByLabelText(TEXT.size)).not.toBeInTheDocument();
+      expect(screen.getByText(TEXT.sizeNotGiven)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('button', { name: TEXT.addSize })).toHaveFocus());
+    });
+
+    it(`stops the size at ${MAX_HIKE_PARTY_SIZE}`, async () => {
+      stub();
+      await openPage();
+      addSize();
+      more(MAX_HIKE_PARTY_SIZE - 1);
+
+      expect(size()).toHaveTextContent(String(MAX_HIKE_PARTY_SIZE));
+      expect(screen.getByRole('button', { name: TEXT.more })).toBeDisabled();
+    });
+
+    it('starts the size from the members already given, plus the hiker', async () => {
+      stub();
+      await openPage();
+      addMember('Marco Bianchi');
+      addMember('Luca Verdi');
+
+      addSize();
+
+      expect(size()).toHaveTextContent('3');
+      // Fewer people than the members given is not possible.
+      expect(screen.getByRole('button', { name: TEXT.fewer })).toBeDisabled();
+    });
+  });
+
+  describe('party members (R2)', () => {
+    it('allows only as many members as the party size leaves, and more once it grows', async () => {
+      stub();
+      await openPage();
+      addSize();
+      more();
+      addMember('Marco Bianchi');
+
+      const add = screen.getByRole('button', { name: TEXT.addAnotherMember });
+      expect(add).toBeDisabled();
+      expect(screen.getByText(new RegExp(TEXT.increaseSize))).toBeInTheDocument();
+
+      more();
+      expect(add).toBeEnabled();
+    });
+
+    it('allows no member with a party of one', async () => {
+      stub();
+      await openPage();
+      addSize();
+      expect(screen.getByRole('button', { name: TEXT.addMember })).toBeDisabled();
+    });
+
+    it('lowers the minimum of the size again when a member is removed', async () => {
+      stub();
+      await openPage();
+      addMember('Marco Bianchi');
+      addSize();
+      expect(screen.getByRole('button', { name: TEXT.fewer })).toBeDisabled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove member 1' }));
+      const question = screen.getByRole('alertdialog', { name: TEXT.removeMemberTitle });
+      fireEvent.click(within(question).getByRole('button', { name: TEXT.remove }));
+
+      expect(screen.getByText(TEXT.memberRemoved)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: TEXT.fewer })).toBeEnabled();
+    });
+  });
+
+  describe('recap and question', () => {
+    it('lists the size and the members in the recap, by name or else by phone', async () => {
+      stub();
+      await openPage();
+      addSize();
+      more(3);
+      addMember('  Marco Bianchi ');
+      addMember('', '+39 333 999 8888');
+      addMember();
+
+      expect(partyRecap()).toHaveTextContent('4 people · Marco Bianchi · +39 333 999 8888');
+    });
+
+    it('uses the singular for a party of one', async () => {
+      stub();
+      await openPage();
+      addSize();
+      expect(partyRecap()).toHaveTextContent('1 person');
+    });
+
+    it('lists the members without a size', async () => {
+      stub();
+      await openPage();
+      addMember('Luca Verdi');
+      expect(partyRecap()).toHaveTextContent(/^PartyLuca Verdi$/);
+    });
+
+    it('names the party size in the question before registering', async () => {
+      await openFilled();
+      addSize();
+      more(2);
+
+      send();
+
+      expect(within(confirmQuestion()).getByText(TEXT.confirmParty)).toBeInTheDocument();
+    });
+
+    it('leaves the party out of the question when the size is not given', async () => {
+      await openFilled();
+      addMember('Luca Verdi');
+      send();
+      expect(within(confirmQuestion()).getByText(TEXT.confirmText)).toBeInTheDocument();
+    });
+  });
+
+  describe('registration (R1, R2, R4)', () => {
+    it('sends the size and the members, trimmed, with only the details typed', async () => {
+      const fetchMock = await openFilled();
+      addSize();
+      more(2);
+      addMember('  Marco Bianchi ', '');
+      addMember('', ' +39 333 999 8888 ');
+      submit();
+
+      await screen.findByText(TEXT.registered);
+      expect(sentBody(fetchMock, HIKES_URL)).toMatchObject({
+        partySize: 3,
+        partyMembers: [{ name: 'Marco Bianchi' }, { phone: '+39 333 999 8888' }],
+      });
+    });
+
+    it('sends the members without a size', async () => {
+      const fetchMock = await openFilled();
+      addMember('Luca Verdi', '3470001111');
+      submit();
+
+      await screen.findByText(TEXT.registered);
+      const body = sentBody(fetchMock, HIKES_URL) as Record<string, unknown>;
+      expect(body.partyMembers).toEqual([{ name: 'Luca Verdi', phone: '3470001111' }]);
+      expect(body).not.toHaveProperty('partySize');
+    });
+
+    it('sends the size without members', async () => {
+      const fetchMock = await openFilled();
+      addSize();
+      more();
+      submit();
+
+      await screen.findByText(TEXT.registered);
+      const body = sentBody(fetchMock, HIKES_URL) as Record<string, unknown>;
+      expect(body.partySize).toBe(2);
+      expect(body).not.toHaveProperty('partyMembers');
+    });
+
+    it('sends neither field when the party is left out, or cleared', async () => {
+      const fetchMock = await openFilled();
+      addSize();
+      more();
+      fireEvent.click(screen.getByRole('button', { name: TEXT.clearSize }));
+      submit();
+
+      await screen.findByText(TEXT.registered);
+      const body = sentBody(fetchMock, HIKES_URL) as Record<string, unknown>;
+      expect(body).not.toHaveProperty('partySize');
+      expect(body).not.toHaveProperty('partyMembers');
+    });
+
+    it('empties the party after the registration', async () => {
+      await openFilled();
+      addSize();
+      more();
+      addMember('Marco Bianchi');
+      submit();
+      await screen.findByText(TEXT.registered);
+
+      expect(screen.getByText(TEXT.sizeNotGiven)).toBeInTheDocument();
+      expect(screen.queryByLabelText('Member 1 name')).not.toBeInTheDocument();
+    });
+
+    it('keeps the party when the API refuses it (400), with a generic message', async () => {
+      stub({ [HIKES_URL]: () => json({ message: 'Invalid data' }, 400) });
+      await openPage();
+      fillWhere();
+      fillWhen();
+      addMember('Marco Bianchi');
+      submit();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.failed);
+      expect(memberName(1)).toHaveValue('Marco Bianchi');
+    });
+  });
+
+  describe('client validation of the members', () => {
+    it('asks to fill or remove an empty member, focuses it and sends nothing', async () => {
+      const fetchMock = await openFilled();
+      addMember();
+      submit();
+
+      expect(screen.getByText(TEXT.memberEmpty)).toBeInTheDocument();
+      expect(memberName(1)).toHaveAttribute('aria-invalid', 'true');
+      expect(memberPhone(1)).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByText(TEXT.fixFields)).toBeInTheDocument();
+      await waitFor(() => expect(memberName(1)).toHaveFocus());
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('treats a member with only spaces as empty', async () => {
+      const fetchMock = await openFilled();
+      addMember('   ', '  ');
+      submit();
+      expect(screen.getByText(TEXT.memberEmpty)).toBeInTheDocument();
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('refuses a phone that is not a phone number, next to the phone', async () => {
+      const fetchMock = await openFilled();
+      addMember('Marco Bianchi', '12 34');
+      submit();
+
+      expect(screen.getByText(TEXT.memberPhone)).toBeInTheDocument();
+      expect(memberPhone(1)).toHaveAttribute('aria-invalid', 'true');
+      expect(memberName(1)).not.toHaveAttribute('aria-invalid');
+      await waitFor(() => expect(memberPhone(1)).toHaveFocus());
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('refuses a name without letters, next to the name', async () => {
+      const fetchMock = await openFilled();
+      addMember('1234', '3470001111');
+      submit();
+
+      expect(screen.getByText(TEXT.memberName)).toBeInTheDocument();
+      expect(memberName(1)).toHaveAttribute('aria-invalid', 'true');
+      await waitFor(() => expect(memberName(1)).toHaveFocus());
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('refuses a name one character over the limit', async () => {
+      const fetchMock = await openFilled();
+      addMember('a'.repeat(MAX_HIKE_MEMBER_NAME_LENGTH + 1));
+      submit();
+      expect(screen.getByText(TEXT.memberName)).toBeInTheDocument();
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('marks every wrong member and focuses the first one', async () => {
+      await openFilled();
+      addMember('Marco Bianchi');
+      addMember('', 'abc');
+      addMember();
+      submit();
+
+      expect(memberName(1)).not.toHaveAttribute('aria-invalid');
+      expect(memberPhone(2)).toHaveAttribute('aria-invalid', 'true');
+      expect(memberName(3)).toHaveAttribute('aria-invalid', 'true');
+      await waitFor(() => expect(memberPhone(2)).toHaveFocus());
+    });
+
+    it('focuses the fields of the hike before the members', async () => {
+      stub();
+      await openPage();
+      fillWhere('', 'From Forca di Presta');
+      fillWhen();
+      addMember();
+      submit();
+
+      expect(screen.getByText(TEXT.memberEmpty)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByLabelText(TEXT.destination)).toHaveFocus());
+    });
+
+    it('registers once the member is fixed, and the message goes away', async () => {
+      const fetchMock = await openFilled();
+      addMember();
+      submit();
+      expect(screen.getByText(TEXT.memberEmpty)).toBeInTheDocument();
+
+      fireEvent.change(memberName(1), { target: { value: 'Luca Verdi' } });
+      submit();
+
+      expect(await screen.findByText(TEXT.registered)).toBeVisible();
+      expect(screen.queryByText(TEXT.memberEmpty)).not.toBeInTheDocument();
+      expect(posts(fetchMock)).toHaveLength(1);
+    });
+
+    it('stops asking for a fix once the wrong member is removed', async () => {
+      await openFilled();
+      addMember();
+      submit();
+      expect(screen.getByText(TEXT.fixFields)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove member 1' }));
+      const question = screen.getByRole('alertdialog', { name: TEXT.removeMemberTitle });
+      fireEvent.click(within(question).getByRole('button', { name: TEXT.remove }));
+
       expect(screen.queryByText(TEXT.fixFields)).not.toBeInTheDocument();
     });
   });
