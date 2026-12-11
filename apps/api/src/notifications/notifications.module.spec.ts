@@ -4,7 +4,9 @@ import { ConfigModule } from '../config/config.module.js';
 import { PrismaModule } from '../infrastructure/prisma/prisma.module.js';
 import { PrismaService } from '../infrastructure/prisma/prisma.service.js';
 import { BookingConfirmationNotifier } from '../bookings/application/booking-confirmation.port.js';
+import { HikeAlertNotifier } from '../hikes/application/hike-alert-notifier.port.js';
 import { BookingConfirmationAdapter } from './infrastructure/booking-confirmation.adapter.js';
+import { HikeAlertAdapter } from './infrastructure/hike-alert.adapter.js';
 import { Mailer, SmtpMailer } from './mailer.js';
 import { NotificationService } from './notification.service.js';
 import { NotificationsModule } from './notifications.module.js';
@@ -40,5 +42,17 @@ describe('NotificationsModule', () => {
       .compile();
 
     expect(module.get(BookingConfirmationNotifier)).toBeInstanceOf(BookingConfirmationAdapter);
+  });
+
+  // MH-24: the hikes module emails the overdue hike alerts through this notifier.
+  it('provides the hike alert notifier', async () => {
+    const module = await Test.createTestingModule({
+      imports: [ConfigModule, PrismaModule, NotificationsModule],
+    })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .compile();
+
+    expect(module.get(HikeAlertNotifier)).toBeInstanceOf(HikeAlertAdapter);
   });
 });
