@@ -614,6 +614,41 @@ a.button-primary {
   line-height: 1.7;
 }
 
+/* Staff: the welcome on the left and today's figures on the right, on a glass panel centred on
+   the photo. */
+.home-hero--staff {
+  align-items: center;
+  justify-content: center;
+}
+
+.home-hero__content--staff {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.7fr);
+  align-items: center;
+  gap: 56px;
+  width: min(100% - 40px, 1280px);
+  margin-block: 48px;
+  padding: 56px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 24px;
+  background: rgb(23 61 51 / 38%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+  box-shadow: 0 24px 60px rgb(8 32 25 / 30%);
+}
+
+.home-hero__content--staff h1 {
+  font-size: clamp(48px, 5.5vw, 80px);
+}
+
+/* The staff welcome under the title, in place of the hero buttons. */
+.home-hero__subtitle {
+  margin: 20px 0 0;
+  color: rgb(255 255 255 / 85%);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
 .home-about {
   padding: 110px 0;
   background: #f3efe5;
@@ -830,6 +865,12 @@ a.button-primary {
 
   .home-hero__content {
     padding-bottom: 56px;
+  }
+
+  .home-hero__content--staff {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding: 24px;
   }
 
   .home-about {

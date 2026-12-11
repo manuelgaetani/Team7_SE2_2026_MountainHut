@@ -23,6 +23,28 @@
 .hike-card__times dd {
   margin: 4px 0 0;
   font-size: 15px;
+  font-weight: 600;
+}
+
+/* For the staff: the expected return of an open hike, the time to watch. */
+.hike-card__return {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--green-dark);
+  font-weight: 500;
+}
+.hike-card__return strong {
+  font-size: 18px;
+}
+/* With the return in its box, every time sits on the box's middle line, so the dates align. */
+.hike-card__times--watch dd {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
 }
 
 .hike-badge--planned {
@@ -89,14 +111,20 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* The facts the staff act on: all in bold, the links in green. */
 .hike-card__hiker dd {
   margin: 4px 0 0;
-  font-size: 14px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 .hike-card__hiker a {
   color: var(--green-dark);
-  font-weight: 600;
+}
+/* The emergency contact: the name, then the number to call on its own line. */
+.hike-card__contact-name {
+  display: block;
 }
 
 /* MH-23: the other people of the party. */

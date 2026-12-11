@@ -129,9 +129,24 @@ describe('StaffHikesPage (MH-20)', () => {
       'href',
       `mailto:${anna.email}`,
     );
-    expect(hiker.getByText(anna.emergencyContact)).toBeVisible();
+    // The emergency contact: the name, and under it the number as a link to call.
+    expect(hiker.getByText('Marco Bianchi')).toBeVisible();
+    expect(hiker.getByRole('link', { name: '+39 333 999 8888' })).toHaveAttribute(
+      'href',
+      'tel:+393339998888',
+    );
     expect(card.getByText('Via Rifugio Tito Zilioli')).toBeVisible();
-    expect(card.getByText('Thursday 26 November 2026, 17:00')).toBeVisible();
+    // The expected return of an open hike stands out, its time in bold.
+    const back = card.getByText('17:00', { selector: 'strong' }).closest('.hike-card__return');
+    expect(back).toHaveTextContent('Thursday 26 November 2026, 17:00');
+  });
+
+  it('keeps the expected return of a completed hike plain', async () => {
+    asStaff(() => json([hike({ completedAt: '2026-11-26T09:00:00.000Z' })]));
+    renderAt('/staff/hikes');
+    fireEvent.click(await screen.findByRole('tab', { name: TEXT.past }));
+    const card = screen.getAllByRole('article')[0];
+    expect(card.querySelector('.hike-card__return')).toBeNull();
   });
 
   it('shows a dash for the contacts a temporary hiker does not have', async () => {

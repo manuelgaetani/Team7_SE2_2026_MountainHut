@@ -716,6 +716,35 @@ describe('SlotsPage', () => {
     );
   });
 
+  it('brings the slot in the URL into view once the slots are loaded', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      stubSlotsApi();
+      renderSlotsPage('/staff/slots?date=2026-11-04&slot=2');
+
+      await screen.findByText('19:30–21:00');
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.contexts[0]).toHaveTextContent('19:30–21:00');
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it('scrolls nowhere without a slot in the URL', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      stubSlotsApi();
+      renderSlotsPage('/staff/slots?date=2026-11-04');
+
+      await screen.findByText('19:30–21:00');
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
   it.each(['2026-02-31', 'tomorrow', ''])(
     'starts from today when the day in the URL is "%s"',
     async (date) => {

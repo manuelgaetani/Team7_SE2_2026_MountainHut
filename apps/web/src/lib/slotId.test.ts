@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSlotId } from './slotId.ts';
+import { parseSlotId, slotAnchor } from './slotId.ts';
 
 describe('parseSlotId', () => {
   it.each([
@@ -11,5 +11,11 @@ describe('parseSlotId', () => {
 
   it.each([undefined, '', '0', '-1', '1.5', 'abc', '05', '2147483648'])('refuses %s', (raw) => {
     expect(parseSlotId(raw)).toBeNull();
+  });
+});
+
+describe('slotAnchor', () => {
+  it('names the card of a slot by its id', () => {
+    expect(slotAnchor(12)).toBe('slot-12');
   });
 });
