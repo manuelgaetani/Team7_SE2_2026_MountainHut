@@ -93,13 +93,10 @@ export function HikeCard({
 }: HikeCardProps) {
   const day = fromIsoDate(hike.departureDate);
   const titleId = `hike-${hike.id}-title`;
-<<<<<<< HEAD
   const partySize = hike.partySize ?? null;
   const members = hike.partyMembers ?? [];
-=======
   // For the staff the expected return of an open hike is the time to watch, so it stands out.
   const highlightReturn = hiker !== undefined && hike.completedAt === null;
->>>>>>> fix/fix-issues
 
   return (
     <article className="booking-card" aria-labelledby={titleId}>
