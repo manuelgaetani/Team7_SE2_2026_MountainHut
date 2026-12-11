@@ -149,7 +149,7 @@ Once the request is sent, the dialog that closes the flow also says where the bo
 The booking interface is organized into interactive components:
 
 1. **Day picker (`DayPicker`):** radio group showing upcoming dates (weekday and day number) in chronological order.
-2. **Party size stepper (`GuestStepper`):** stepper starting at 2 guests (with decrement/increment buttons), bounded between 1 and the maximum available seats (up to 12).
+2. **Party size stepper (`GuestStepper`):** stepper starting at 2 guests (with decrement/increment buttons, or typing the number), bounded between 1 and the maximum available seats (up to 12).
 3. **Time slot picker (`TimeSlotPicker`):** radio group displaying the available shifts for the chosen date. Slots that are full, start in less than 2 hours, or offer fewer seats than the selected party size are disabled.
 4. **Booking summary card (`BookingSummary`):** a side panel showing the selected date, time, guests, booking policy, and the assigned table(s) once the request is submitted.
 5. **Confirmation dialog (`BookingSentDialog`):** an accessible modal confirming that the booking request was sent with `PENDING` status, explaining that it is awaiting confirmation from the hut.

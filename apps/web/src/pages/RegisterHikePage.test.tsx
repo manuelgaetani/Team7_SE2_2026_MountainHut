@@ -10,7 +10,7 @@ import {
 import { json, renderAt, sentBody, stubApi, user } from '../test/app.tsx';
 
 const TEXT = {
-  title: 'Register a hike',
+  title: "Tell us where you're heading.",
   signIn: 'Sign in',
   staffOnly: 'Staff accounts cannot register a hike.',
   presets: 'Start from a popular hike',

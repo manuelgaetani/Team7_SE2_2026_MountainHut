@@ -363,7 +363,7 @@ describe('BookingPage', () => {
     const fetchMock = stubApi({});
     renderPage();
     await fillForm();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Other need' })).not.toBeInTheDocument();
     submit();
     await screen.findByRole('dialog');
     const call = fetchMock.mock.calls.find(([url]) => url === '/api/bookings') as unknown as [
@@ -468,7 +468,7 @@ describe('BookingPage', () => {
     submit();
     await screen.findByRole('dialog');
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Other need' })).not.toBeInTheDocument();
   });
   it('lists the requirements in the confirmation dialog, marking the allergies', async () => {
     stubApi({});
@@ -539,6 +539,18 @@ describe('BookingPage', () => {
     const slotRadio = await screen.findByRole('radio', { name: /^19:00–/ });
     expect(slotRadio).not.toBeChecked();
     expect(screen.getByRole('button', { name: TEXT.submit })).toBeDisabled();
+  });
+
+  it('takes a typed number of people, up to the free seats of the day', async () => {
+    stubApi({});
+    renderPage();
+    const people = await screen.findByRole('textbox', {
+      name: 'How many people are in your party?',
+    });
+
+    fireEvent.change(people, { target: { value: '999' } });
+
+    expect(people).toHaveValue(String(slot.freeSeats));
   });
 
   it('opens the slot menu in a modal from the See the menu button once a slot is chosen', async () => {

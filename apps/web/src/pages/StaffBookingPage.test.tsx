@@ -110,6 +110,7 @@ function stubApi({
     if (url === SCHEDULE_URL) return Promise.resolve(json(slots));
     if (url === '/api/slots') return Promise.resolve(json(summaries(slots, free)));
     if (url.startsWith('/api/hikers?')) return Promise.resolve(json(hikers));
+    if (url === '/api/slots/1/menu') return Promise.resolve(json({}, 404));
     if (url === BOOK_URL) return Promise.resolve(book());
     return Promise.reject(new Error(`Unexpected request ${url}`));
   });
@@ -234,8 +235,47 @@ describe('StaffBookingPage (MH-07)', () => {
 
     const more = screen.getByRole('button', { name: 'More guests' });
     fireEvent.click(more);
-    expect(screen.getByLabelText(TEXT.people)).toHaveTextContent('3');
+    expect(screen.getByLabelText(TEXT.people)).toHaveValue('3');
     expect(more).toBeDisabled();
+  });
+
+  it('takes a typed number of people, up to the free seats of the slot', async () => {
+    stubApi({ free: { 1: 3, 2: 8 } });
+    renderPage();
+    fireEvent.click(await screen.findByRole('radio', { name: '12:30–14:00 3 free seats' }));
+
+    type(TEXT.people, '9');
+
+    expect(screen.getByLabelText(TEXT.people)).toHaveValue('3');
+  });
+
+  it('opens the menu of the chosen slot', async () => {
+    stubApi();
+    renderPage();
+    await waitForSlots();
+
+    fireEvent.click(screen.getByRole('button', { name: 'See the menu' }));
+
+    expect(await screen.findByRole('dialog', { name: /12:30–14:00/ })).toBeVisible();
+  });
+
+  it('offers no menu when no slot can be booked', async () => {
+    stubApi({ slots: [] });
+    renderPage();
+
+    expect(await screen.findByText(TEXT.noSlots)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'See the menu' })).not.toBeInTheDocument();
+  });
+
+  it('has the two buttons in the reservation card and no separate summary', async () => {
+    stubApi();
+    renderPage();
+    await waitForSlots();
+
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    const card = within(screen.getByRole('region', { name: '2. Reservation details' }));
+    expect(card.getByRole('button', { name: TEXT.submit })).toHaveClass('cta');
+    expect(card.getByRole('button', { name: 'Cancel' })).toBeVisible();
   });
 
   it('leaves the stepper unbounded while the free seats are unknown', async () => {
@@ -245,7 +285,7 @@ describe('StaffBookingPage (MH-07)', () => {
 
     for (let i = 0; i < 5; i++)
       fireEvent.click(screen.getByRole('button', { name: 'More guests' }));
-    expect(screen.getByLabelText(TEXT.people)).toHaveTextContent('7');
+    expect(screen.getByLabelText(TEXT.people)).toHaveValue('7');
   });
 
   it('goes home on Cancel when nothing was changed', async () => {
@@ -361,10 +401,6 @@ describe('StaffBookingPage (MH-07)', () => {
     addRequirement(2, '1 shellfish allergy', true);
     addRequirement(3, '2 vegetarians', false);
     addRequirement(4, '', false, ['Soy-free', 'Vegan']);
-
-    const recap = screen.getByRole('list', { name: 'Requirements of the party' });
-    expect(recap.querySelectorAll('.diet-tag--without')).toHaveLength(3);
-    expect(within(recap).getByText('Soy-free')).toHaveClass('diet-tag', 'diet-tag--without');
 
     fireEvent.click(screen.getByRole('button', { name: TEXT.submit }));
 
