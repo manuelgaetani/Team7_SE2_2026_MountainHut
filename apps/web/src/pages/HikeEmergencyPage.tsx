@@ -150,7 +150,10 @@ function EmergencyDossier({ hike, now }: { hike: StaffHikeWithParty; now: Date }
         </div>
         <h2 className="emergency-banner__title">{hike.destination}</h2>
         <p className="emergency-banner__meta">
-          Expected return: {formatMoment(hike.returnDate, hike.returnTime)}
+          <span className="emergency-banner__meta-label">Expected return</span>
+          <strong className="emergency-banner__meta-value">
+            {formatMoment(hike.returnDate, hike.returnTime)}
+          </strong>
         </p>
       </section>
 
@@ -231,7 +234,9 @@ function EmergencyDossier({ hike, now }: { hike: StaffHikeWithParty; now: Date }
             </div>
             <div>
               <dt>Expected return</dt>
-              <dd>{formatMoment(hike.returnDate, hike.returnTime)}</dd>
+              <dd className="emergency-dl__return">
+                {formatMoment(hike.returnDate, hike.returnTime)}
+              </dd>
             </div>
             <div>
               <dt>Check-in</dt>
