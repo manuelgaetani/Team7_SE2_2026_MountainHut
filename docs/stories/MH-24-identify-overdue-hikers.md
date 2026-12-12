@@ -1,9 +1,9 @@
 # MH-24 — Identify overdue hikers
 
-|                |                                                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Status**     | API complete (checked by hand); integration tests done; unit and E2E tests to be written by the team; web app to do |
-| **Depends on** | MH-20 (registered hikes, expected return), MH-22 (`completed_at`), MH-03 (emails and `notifications`)               |
+|                |                                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Status**     | API and web app complete; integration tests and web app tests done; unit and E2E tests to be written by the team |
+| **Depends on** | MH-20 (registered hikes, expected return), MH-22 (`completed_at`), MH-03 (emails and `notifications`)            |
 
 ## User story
 
@@ -15,7 +15,7 @@ Notes of the story: if a hiker does not record the end of the hike, 2 hours afte
 
 ### Clarifications
 
-From the story in the course repository: none yet ("No approved clarifications yet").
+From the story in the course repository: if, after the 2 hours deadline has passed and the warden was notified, the hiker marks a safe arrival, the notifications stop, the hike disappears from the list of active hikes, the system sends a "hiker returned" email to the warden and shows a pop-up to the staff to let them know the emergency is solved. The web app follows it: a hike still open after its expected return stays among the active hikes until the hiker closes it, and the "Hiker back" pop-up tells the staff.
 
 From the course issues:
 
@@ -35,21 +35,21 @@ Team assumptions (open questions sent to the PO, see [Open points](#open-points)
 
 ## Requirements
 
-| #   | Requirement                                                                                                       | Status | Implemented in                                                                               |
-| --- | ----------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------- |
-| R1  | A check runs every minute (can be turned off with `OVERDUE_HIKES_JOB=off`)                                        | Done   | `OverdueHikesJob`, `ScheduleModule.forRoot()`, `AppConfig.overdueHikesJob`                   |
-| R2  | An open hike gets an OVERDUE alert at 2, 3, 4, 5 and 6 real hours after its expected return (hut local time)      | Done   | `planOverdueAlert`, `instantOf`, `CheckOverdueHikes`                                         |
-| R3  | A completed or cancelled hike gets no OVERDUE alert                                                               | Done   | `findOverdueCandidates` (`completedAt: null`), check under the hike lock                     |
-| R4  | After a stop only the current hour is raised; the missed hours are stored as skipped and never sent (#52)         | Done   | `planOverdueAlert.skippedHours`, `hike_alerts.skipped`                                       |
-| R5  | No alert for a hike expected back 24 hours ago or more                                                            | Done   | `planOverdueAlert`, `HIKE_OVERDUE_CATCH_UP_HOURS`                                            |
-| R6  | Each alert is emailed to every employee and warden, each attempt recorded in `notifications`                      | Done   | `HikeAlertAdapter`, `NotificationService.sendHikeAlert`, `hikeAlertEmail`                    |
-| R7  | A failed email is recorded as `FAILED` and not retried; the alert and its pop-up stay                             | Done   | `NotificationService.deliver`                                                                |
-| R8  | A hike completed after an alert gets one RETURNED alert (pop-up and email)                                        | Done   | `CheckOverdueHikes.raiseReturnedAlerts`, `findReturnedCandidates`                            |
-| R9  | Staff list their pop-ups: sent alerts not closed by them; the OVERDUE ones of a completed hike are hidden         | Done   | `GET /api/staff/hike-alerts`, `ListHikeAlerts`, `findForStaff`                               |
-| R10 | A staff member closes a pop-up for themselves only (`204`, again `204`); unknown or skipped alert `404`           | Done   | `POST /api/staff/hike-alerts/:id/dismiss`, `DismissHikeAlert`                                |
-| R11 | Only `EMPLOYEE` and `WARDEN` use the alert endpoints (`401` / `403` otherwise)                                    | Done   | `StaffHikeAlertsController` (`@Roles('EMPLOYEE', 'WARDEN')`)                                 |
-| R12 | Two checks running together (two instances) raise each alert once                                                 | Done   | `HikesRepository.lockHike` (`SELECT ... FOR UPDATE`), `UNIQUE(hike_id, kind, hours_overdue)` |
-| R13 | Web app: pop-up for the staff on every page, polling the list; close button; late hikes flagged in the staff list | To do  | —                                                                                            |
+| #   | Requirement                                                                                                       | Status | Implemented in                                                                                |
+| --- | ----------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------- |
+| R1  | A check runs every minute (can be turned off with `OVERDUE_HIKES_JOB=off`)                                        | Done   | `OverdueHikesJob`, `ScheduleModule.forRoot()`, `AppConfig.overdueHikesJob`                    |
+| R2  | An open hike gets an OVERDUE alert at 2, 3, 4, 5 and 6 real hours after its expected return (hut local time)      | Done   | `planOverdueAlert`, `instantOf`, `CheckOverdueHikes`                                          |
+| R3  | A completed or cancelled hike gets no OVERDUE alert                                                               | Done   | `findOverdueCandidates` (`completedAt: null`), check under the hike lock                      |
+| R4  | After a stop only the current hour is raised; the missed hours are stored as skipped and never sent (#52)         | Done   | `planOverdueAlert.skippedHours`, `hike_alerts.skipped`                                        |
+| R5  | No alert for a hike expected back 24 hours ago or more                                                            | Done   | `planOverdueAlert`, `HIKE_OVERDUE_CATCH_UP_HOURS`                                             |
+| R6  | Each alert is emailed to every employee and warden, each attempt recorded in `notifications`                      | Done   | `HikeAlertAdapter`, `NotificationService.sendHikeAlert`, `hikeAlertEmail`                     |
+| R7  | A failed email is recorded as `FAILED` and not retried; the alert and its pop-up stay                             | Done   | `NotificationService.deliver`                                                                 |
+| R8  | A hike completed after an alert gets one RETURNED alert (pop-up and email)                                        | Done   | `CheckOverdueHikes.raiseReturnedAlerts`, `findReturnedCandidates`                             |
+| R9  | Staff list their pop-ups: sent alerts not closed by them; the OVERDUE ones of a completed hike are hidden         | Done   | `GET /api/staff/hike-alerts`, `ListHikeAlerts`, `findForStaff`                                |
+| R10 | A staff member closes a pop-up for themselves only (`204`, again `204`); unknown or skipped alert `404`           | Done   | `POST /api/staff/hike-alerts/:id/dismiss`, `DismissHikeAlert`                                 |
+| R11 | Only `EMPLOYEE` and `WARDEN` use the alert endpoints (`401` / `403` otherwise)                                    | Done   | `StaffHikeAlertsController` (`@Roles('EMPLOYEE', 'WARDEN')`)                                  |
+| R12 | Two checks running together (two instances) raise each alert once                                                 | Done   | `HikesRepository.lockHike` (`SELECT ... FOR UPDATE`), `UNIQUE(hike_id, kind, hours_overdue)`  |
+| R13 | Web app: pop-up for the staff on every page, polling the list; close button; late hikes flagged in the staff list | Done   | `HikeAlertsBell`, `useHikeAlerts`, `useDismissHikeAlerts`, `staffHikeState`, `StaffHikesPage` |
 
 ### Decisions
 
@@ -150,7 +150,38 @@ Sent to every employee and warden, from `MAIL_FROM`:
 
 ## Web app
 
-Not implemented yet (R13). The contract is ready in the shared package: `StaffHikeAlert`, `HikeAlertKind`, `HIKE_OVERDUE_FIRST_HOUR`, `HIKE_OVERDUE_LAST_HOUR`, `HIKE_OVERDUE_CATCH_UP_HOURS`. The pop-up polls `GET /api/staff/hike-alerts` (every 30–60 seconds) for staff users on every page and closes an alert with `POST .../:id/dismiss`; the staff hikes page can flag a hike late from `returnDate`/`returnTime` + 2 hours while `completedAt` is null.
+### The alert bell and its toasts
+
+`HikeAlertsBell`, in the navigation bar beside the account menu, is the pop-up of the story for the signed-in employee or warden, on every page. Visitors, hikers and a staff member who must first change the generated password (MH-07) have no bell and never ask for the alerts.
+
+- **Polling.** `useHikeAlerts` reads `GET /api/staff/hike-alerts` every 30 seconds (`HIKE_ALERTS_POLL_MS`); the API raises alerts once a minute.
+- **Toasts of the alerts.** Toasts announce the alerts, with the same words as the emails. Each has a `Show` button that opens the bell and takes away the other toasts of the alerts, except the summary. Dismissing a toast (×) does not close the alert: it stays in the bell. They all go when the staff member signs out.
+  - **Summary:** one red toast, at the bottom, while hikers are overdue: `4 hiker alerts need attention.` (one hike per hiker; with one, `Overdue hiker: <name> is <n> hours late.`). It is updated with each change and stays, `Show` included, until the alerts are gone: closed in the bell by this staff member, or the hikers are back. Its × hides it until the next new overdue alert or the next load of the app (sign in, reload), which shows it again.
+  - **Latest:** a new overdue alert, while the summary also counts other hikers, gets a red toast above the summary (`Overdue hiker: <name> is <n> hours late.`), until dismissed; the next new one replaces it. On a load of the app the summary alone tells the open alerts.
+  - **Hiker back:** the green toast `Hiker back: <name> has completed the hike.` (several: `2 hikers are back.`) stays 30 seconds (`HIKE_ALERT_TOAST_MS`), and is announced once per browser tab (`sessionStorage`).
+  - The bell panel ends above the toasts on screen and scrolls (`--toasts-height`, set by `Toast.tsx`).
+- **Red dot.** The bell has a red dot while the staff member has alerts they have not closed (pulsing while a hiker is overdue); its accessible name counts them (`Hiker alerts, 2 open`). Closing is per person, as in the API: the dot of the other staff stays until they close the alert too.
+- **Panel.** The bell opens the list of the open alerts, the most urgent first (the most hours late, then the hikers back), scrolling inside the panel; `Escape`, a click outside or a new page close it. Empty: `No alerts. Every hiker is accounted for.`
+- **One card per hike.** The API keeps one alert per hour; the card shows the latest one and closing it closes all the alerts of that hike.
+- **Overdue card:** a ring that fills from 2 to 6 hours with the hours late, `Overdue hiker`, `<name> is <n> hours late`, destination and expected return, a `Call <phone>` button (`tel:` link) or `No phone number`.
+- **Hiker back card:** a green ring with a check, `Hiker back`, `<name> has completed the hike`, destination and completion time. It is the pop-up the clarification asks for when the emergency is solved.
+- **Actions.** `See hikes` opens `/staff/hikes` (left out on that page); `Close` closes the alert for this staff member only (`POST .../:id/dismiss`). The card leaves at once; if the request fails it comes back with the toast `The alert could not be closed. Please try again.`; a `404` (already gone) says nothing.
+
+The toasts got an optional `durationMs` (`useToast().show`): a time in ms, or `null` to stay until dismissed; and an action can `keep` its toast after the press (the summary). Only these alerts use them; the other toasts keep their behaviour.
+
+### Late hikes in the staff list
+
+`/staff/hikes` (MH-20, MH-21) uses `staffHikeState`, which adds two states for an open hike after its expected return:
+
+| State     | When (open hike)                                     | Badge                                 | Beside the badge |
+| --------- | ---------------------------------------------------- | ------------------------------------- | ---------------- |
+| `LATE`    | From the expected return to 2 hours after it         | `Late` (orange)                       | `45m late`       |
+| `OVERDUE` | From 2 hours after the expected return (first alert) | `Overdue` (red, red edge on the card) | `2h 30m late`    |
+
+- Both stay in the **Active** tab, the overdue ones first, then the late ones, then the hikes without a check-in, each group by the soonest expected return.
+- A hike leaves Active as soon as the hiker closes it (`Completed` in Past), as the clarification says.
+- An open hike stays overdue in Active however old it is (`2d 5h late`): the emergency is over only when the hiker marks the hike done (MH-24 clarification, PO's answer on MH-25). Unlike the alerts, which stop after 6 hours and skip hikes back more than 24 hours ago, the list has no time limit. Until MH-30 lets the staff close a hike, an old hike nobody closed (demo or test data) stays there.
+- The page refreshes the time every 30 seconds (`useNow`), so a late hike turns overdue on its own. The hiker's own list (MH-20, MH-22) is unchanged.
 
 ## Data model
 
@@ -214,14 +245,25 @@ New dependency: `@nestjs/schedule` in `apps/api`.
 | `apps/api/src/config/app-config.ts`                                  | `overdueHikesJob` (`OVERDUE_HIKES_JOB`)                                        |
 | `apps/api/src/app.module.ts`                                         | `ScheduleModule.forRoot()`                                                     |
 | `apps/api/src/seed.ts`                                               | Demo hike of Sara Conti back at 07:00 on the demo day, never completed         |
+| `apps/web/src/api/hikeAlerts.ts`                                     | `fetchHikeAlerts`, `dismissHikeAlert`                                          |
+| `apps/web/src/api/useHikeAlerts.ts`                                  | `useHikeAlerts` (polling), `useDismissHikeAlerts` (closes a hike's alerts)     |
+| `apps/web/src/components/HikeAlertsBell.tsx` (`.css`)                | The bell, its red dot, its panel of alerts and the toasts of new alerts        |
+| `apps/web/src/components/NavBar.tsx`                                 | Shows the bell to the staff beside the account menu                            |
+| `apps/web/src/components/Toast.tsx`, `useToast.ts`                   | Optional `durationMs` of a toast                                               |
+| `apps/web/src/lib/hikeState.ts`                                      | `LATE`, `OVERDUE`, `staffHikeState`, `lateBy`, `isLate`                        |
+| `apps/web/src/components/HikeCard.tsx` (`.css`)                      | Late and overdue badges, how late, red edge of an overdue hike                 |
+| `apps/web/src/pages/StaffHikesPage.tsx`                              | Late and overdue hikes in Active, the most urgent first                        |
 
 ## Testing
 
-Integration tests against PostgreSQL in `apps/api/test/hike-alerts.int-spec.ts`; unit and E2E tests are written by other team members.
+Integration tests against PostgreSQL in `apps/api/test/hike-alerts.int-spec.ts`; web app tests (Vitest + RTL) next to the components; API unit and E2E tests are written by other team members.
 
-| Spec                                    | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api/test/hike-alerts.int-spec.ts` | Real PostgreSQL: first alert 2 hours after the return in hut time, emailed to every employee and warden and recorded with the alert; one alert per hour; nothing for a completed or cancelled hike or after 24 hours; skipped hours after a stop, not shown as pop-ups; one RETURNED alert, late pop-ups hidden; two checks together raise each alert once; pop-ups closed per user, `404` for a skipped or unknown alert; unique hour and hours 2–6 in the database |
+| Spec                                                      | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/test/hike-alerts.int-spec.ts`                   | Real PostgreSQL: first alert 2 hours after the return in hut time, emailed to every employee and warden and recorded with the alert; one alert per hour; nothing for a completed or cancelled hike or after 24 hours; skipped hours after a stop, not shown as pop-ups; one RETURNED alert, late pop-ups hidden; two checks together raise each alert once; pop-ups closed per user, `404` for a skipped or unknown alert; unique hour and hours 2–6 in the database                                                                                                                                                                                                                                                                                                                    |
+| `apps/web/src/components/HikeAlertsBell.test.tsx`         | No bell nor request for visitors, hikers and a staff member who must change the password; bell for employee and warden; red dot and count while alerts are open, none without; overdue card (texts, `tel:` link, no phone, See hikes, Close); Hiker back card; most urgent first, one card per hike; no link on the hikes page; Escape closes the panel; Close closes all the alerts of the hike and the dot goes; failure brings it back with a toast; `404` says nothing; toast of a new overdue or back hiker, one toast for several, Show opens the bell, not again in the same tab; hiker back kept 30 seconds; overdue kept until dismissed, taken away when the alert is closed, when the hiker is back and on sign out; polling every 30 seconds announcing only the new alerts |
+| `apps/web/src/lib/hikeState.test.ts` (MH-24 part)         | `staffHikeState`: Late from the return, Overdue at 2 hours and for days after, never Past while open, across midnight, closed hikes; `lateBy`; `isLate`; the two new labels                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `apps/web/src/pages/StaffHikesPage.test.tsx` (MH-24 part) | Late and overdue hikes counted in Active, order overdue → late → no check-in, badges and how late, a closed hike in Past, an old open hike still overdue in Active, Late turning Overdue as time passes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Suggested coverage:
 
@@ -243,8 +285,8 @@ Checked by hand on 2026-12-08 against a throwaway database and Mailpit, with hik
 1. Start the stack with the demo data: `docker compose up --build -d`, then `npm run prisma:seed -w @mountain-hut/api`.
 2. Make Marco Rossi's hike late: `docker compose exec db psql -U mountainhut -c "UPDATE hikes SET departure_at = date_trunc('minute', now() AT TIME ZONE 'Europe/Rome') - interval '8 hours', return_at = date_trunc('minute', now() AT TIME ZONE 'Europe/Rome') - interval '2 hours 1 minute' WHERE destination = 'Lago di Pilato' AND completed_at IS NULL AND hiker_id = (SELECT h.id FROM hikers h JOIN users u ON u.id = h.user_id WHERE u.email = 'marco.rossi@mountainhut.com')"`.
 3. Within a minute the 3 staff accounts get `Overdue hiker: … is 2 hours late` in Mailpit (http://localhost:8025).
-4. Sign in as `employee@mountainhut.com` (`Password123!`) and call `GET /api/staff/hike-alerts`, then dismiss the alert: it disappears for the employee only.
-5. Sign in as `marco.rossi@mountainhut.com` (`Password123!`), find the hike in `GET /api/hikes/mine` and complete it (`POST /api/hikes/:id/complete`): its late pop-up disappears at once, and within a minute the staff get `Hiker back: …`.
+4. Sign in to the web app as `employee@mountainhut.com` (`Password123!`): within 30 seconds the red toast `Overdue hiker: Marco Rossi is 2 hours late.` appears for 30 seconds, and the bell beside the account menu gets a red dot, on every page. The bell lists the alert. On `/staff/hikes` the hike is first in Active with the `Overdue` badge and how late the hiker is (`2h 1m late`, then more). Press `Close` in the bell: the alert and the dot go for the employee only (the warden still has them).
+5. In another browser, sign in as `marco.rossi@mountainhut.com` (`Password123!`) and confirm the safe arrival from My hikes: the hike leaves Active for the staff, and within a minute (plus up to 30 seconds) the green toast `Hiker back: Marco Rossi has completed the hike.` appears and the bell lists it, with the `Hiker back: …` email.
 
 ## Open points
 
@@ -252,4 +294,4 @@ Checked by hand on 2026-12-08 against a throwaway database and Mailpit, with hik
 - #52 is closed but not yet in the story's Clarifications: comment drafted for the staff.
 - MH-27 (update the expected return) is not done: the check reads `return_at` as it is now, so a later return will simply move the next alerts.
 - MH-30 (staff close a hike for a hiker) is not done: only the hiker stops the alerts.
-- Web app (R13), unit and E2E tests to do.
+- API unit tests and E2E tests to do.
