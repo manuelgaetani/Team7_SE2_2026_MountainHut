@@ -54,7 +54,9 @@
 /* MH-21: the check-in of a hike started without one. */
 .hike-card__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 14px;
 }
 .hike-card__actions .pill:disabled {
