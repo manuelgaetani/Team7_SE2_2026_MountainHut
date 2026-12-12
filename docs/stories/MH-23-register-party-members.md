@@ -1,9 +1,9 @@
 # MH-23 — Register party members
 
-|                |                                                          |
-| -------------- | -------------------------------------------------------- |
-| **Status**     | Web app, API and data model complete; tests to do        |
-| **Depends on** | MH-20 (register a hike), MH-21 (staff list of the hikes) |
+|                |                                                                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**     | API and data model updated to the new clarifications (two names, party changed until the departure); web app and tests to update by the team |
+| **Depends on** | MH-20 (register a hike), MH-21 (staff list of the hikes)                                                                                     |
 
 ## User story
 
@@ -15,24 +15,31 @@ so that the hut knows who is taking part in the hike.
 
 ### Clarifications
 
+From the story in the course repository:
+
 - As per MH-20 it is possible to provide no info about the party size.
-- The registering hiker may not know everything about the party members: partial details, i.e. not all members, are possible.
+- Since it is possible that the registering hiker does not know all information about all of the party members, it should be possible to provide partial details, i.e. not all members.
+- The information for the known party members includes name, surname and an optional phone number.
+- The information can be provided and possibly updated until the time of hike start.
 
 ## Requirements
 
-| #   | Requirement                                                  | Status | Implemented in                             |
-| --- | ------------------------------------------------------------ | ------ | ------------------------------------------ |
-| R1  | The hiker may give the party size, or leave it out           | Done   | `RegisterHikePage` ("Who is coming")       |
-| R2  | The hiker may give name and phone of members, also only some | Done   | `PartyMembersEditor`, `registerHikeSchema` |
-| R3  | Hiker and staff see the party on the hike                    | Done   | `HikeCard`                                 |
-| R4  | The API stores and returns the party size and the members    | Done   | `RegisterHike`, `PrismaHikesRepository`    |
+| #   | Requirement                                                                          | Status | Implemented in                                                          |
+| --- | ------------------------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------- |
+| R1  | The hiker may give the party size, or leave it out                                   | Done   | `RegisterHikePage` ("Who is coming")                                    |
+| R2  | The hiker may give some of the members: first name and last name, and phone if known | API    | `registerHikeSchema`; web app (`PartyMembersEditor`) to update          |
+| R3  | Hiker and staff see the party on the hike                                            | API    | `toRegisteredHike`; web app (`HikeCard`) to update                      |
+| R4  | The API stores and returns the party size and the members                            | Done   | `RegisterHike`, `PrismaHikesRepository`                                 |
+| R5  | The hiker gives or changes the party until the planned departure, not after          | API    | `PUT /api/hikes/:id/party`, `UpdateHikeParty`; web app (My hikes) to do |
 
 ### Decisions
 
-- **Member details.** Name and mobile phone, each optional; at least one of the two per member. Same rules as the account registration.
+- **Member details.** First name and last name, required, each with a letter at least and at most 100 characters; mobile phone optional, with the same rules as the account registration.
 - **Party size.** 1 to 20, the registering hiker included. It is never required.
 - **Members and size.** Members can be given without the size. With a size, there are at most `partySize - 1` members.
 - **Nothing given.** Neither field is sent, so the request is the same as before this story.
+- **Until the hike starts.** A hike starts at its planned departure (course issue #53): from that minute the party can no longer change. A completed or cancelled hike (MH-22) cannot change either.
+- **Changing the party.** The hiker sends the whole party again: it replaces the stored one, so a field left out is no longer given. Only the hiker who registered the hike can change it.
 
 ## How it works
 
@@ -40,17 +47,18 @@ so that the hut knows who is taking part in the hike.
 2. The API validates the body with the same schema, then registers the hike as in MH-20.
 3. The party members are stored with the hike, in the order given.
 4. Every read of a hike returns the party, shown on the hike cards.
+5. Until the departure, the hiker can send the party again (`PUT /api/hikes/:id/party`): the hike is locked, checked (owner, not started, not closed) and its party replaced in one statement.
 
 ## API
 
-`POST /api/hikes` takes the two fields of the shared contract:
+`POST /api/hikes` and `PUT /api/hikes/:id/party` take the two fields of the shared contract (`registerHikeSchema`, `updateHikePartySchema`):
 
-| Field          | Type                            | Rules                                                      |
-| -------------- | ------------------------------- | ---------------------------------------------------------- |
-| `partySize`    | integer, optional               | 1 to 20                                                    |
-| `partyMembers` | `{ name?, phone? }[]`, optional | At most 19, and less than `partySize`; one detail at least |
+| Field          | Type                                          | Rules                                                                                       |
+| -------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `partySize`    | integer, optional                             | 1 to 20                                                                                     |
+| `partyMembers` | `{ firstName, lastName, phone? }[]`, optional | At most 19, and less than `partySize`; both names required (a letter at least, at most 100) |
 
-Every hike returned by the hike endpoints carries `partySize` (`number | null`) and `partyMembers` (`{ name: string | null, phone: string | null }[]`): `null` and empty when nothing was given, the members in the order given.
+Every hike returned by the hike endpoints carries `partySize` (`number | null`) and `partyMembers` (`{ firstName: string, lastName: string, phone: string | null }[]`): `null` and empty when nothing was given, the members in the order given.
 
 ```bash
 curl -b cookies.txt -H 'Content-Type: application/json' \
@@ -58,21 +66,39 @@ curl -b cookies.txt -H 'Content-Type: application/json' \
   -d '{"destination":"Monte Vettore","route":"From Forca di Presta",
        "passagePoints":[],"departureDate":"2035-06-01","departureTime":"08:00",
        "returnDate":"2035-06-01","returnTime":"17:00",
-       "partySize":3,"partyMembers":[{"name":"Marco Bianchi"},{"phone":"+39 333 999 8888"}]}'
+       "partySize":3,"partyMembers":[{"firstName":"Marco","lastName":"Bianchi"},
+       {"firstName":"Luca","lastName":"Verdi","phone":"+39 333 999 8888"}]}'
+```
+
+### `PUT /api/hikes/:id/party`
+
+Hikers only. The body replaces the whole party of the hike: `{}` removes the size and the members. Returns the hike (`200`).
+
+```bash
+curl -b cookies.txt -X PUT -H 'Content-Type: application/json' \
+  http://localhost:3000/api/hikes/42/party \
+  -d '{"partySize":2,"partyMembers":[{"firstName":"Marco","lastName":"Bianchi"}]}'
 ```
 
 ### Errors
 
 The other errors of `POST /api/hikes` are those of MH-20.
 
-| Status | When                                                                  | `message`                      |
-| ------ | --------------------------------------------------------------------- | ------------------------------ |
-| `400`  | Size or member invalid, or as many members as the party size, or more | `Invalid data` (with `issues`) |
+| Status | When                                                                  | `message`                                                     |
+| ------ | --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `400`  | Size or member invalid, or as many members as the party size, or more | `Invalid data` (with `issues`)                                |
+| `400`  | `PUT`: the id is not a number                                         | Nest's message                                                |
+| `401`  | `PUT`: not signed in                                                  | `Unauthorized`                                                |
+| `403`  | `PUT`: not a hiker, or a hiker account without a hiker profile        | `Forbidden` / `A hiker profile is required to change a party` |
+| `404`  | `PUT`: the hike does not exist or belongs to another hiker            | `Hike not found`                                              |
+| `409`  | `PUT`: the hike is completed or cancelled (MH-22)                     | `This hike is already marked as completed` / `… cancelled`    |
+| `422`  | `PUT`: the planned departure has come                                 | `The party can be changed only before the planned departure`  |
 
 ## Web app
 
 - **Register a hike** (`/hikes/new`): section "Who is coming". "Add the party size" shows a stepper, "Clear" removes the size. `PartyMembersEditor` adds and removes members (confirmation, then Undo). Errors are shown under the fields; the summary has a "Party" line and the confirmation names the party size.
 - **Hike cards** (hiker and staff lists): a "Party" block with the size and the members, phones as `tel:` links. Hidden when the hike has neither.
+- **To update for the new clarifications:** two required fields (first name, last name) per member instead of one optional name; the cards show both names; an action on My hikes to change the party until the departure (`PUT /api/hikes/:id/party`).
 
 ## Data model
 
@@ -81,17 +107,25 @@ Migration `20261209100000_hike_party_members`:
 - `hikes.party_size`: nullable integer, CHECK from 1 to 20.
 - `hike_party_members`: `hike_id` (deleted with the hike), `position` (unique per hike), `name` and `phone`, nullable with a CHECK that at least one is given.
 
+Migration `20261212100000_party_member_names` (new clarifications):
+
+- `hike_party_members`: `first_name` and `last_name`, `NOT NULL`, CHECK not empty; `phone` stays nullable. `name` and its CHECK are dropped.
+- The members stored before keep their name split at the last space; a member with no name, or a name of one word, is deleted (only test data had them).
+
 ## Code map
 
-| Path                                               | Content                                      |
-| -------------------------------------------------- | -------------------------------------------- |
-| `packages/shared/src/hikes.ts`                     | Party fields, limits and `HikePartyMember`   |
-| `apps/web/src/components/PartyMembersEditor.tsx`   | Rows of the party members                    |
-| `apps/web/src/components/GuestStepper.tsx`         | Optional `min`                               |
-| `apps/web/src/pages/RegisterHikePage.tsx` / `.css` | "Who is coming" section, summary, validation |
-| `apps/web/src/components/HikeCard.tsx` / `.css`    | "Party" block                                |
-| `apps/api/src/hikes/`                              | Registration, mapping and storage of party   |
-| `apps/api/prisma/schema.prisma`                    | `Hike.partySize`, `HikePartyMember`          |
+| Path                                                  | Content                                        |
+| ----------------------------------------------------- | ---------------------------------------------- |
+| `packages/shared/src/hikes.ts`                        | Party fields, limits and `HikePartyMember`     |
+| `apps/web/src/components/PartyMembersEditor.tsx`      | Rows of the party members                      |
+| `apps/web/src/components/GuestStepper.tsx`            | Optional `min`                                 |
+| `apps/web/src/pages/RegisterHikePage.tsx` / `.css`    | "Who is coming" section, summary, validation   |
+| `apps/web/src/components/HikeCard.tsx` / `.css`       | "Party" block                                  |
+| `apps/api/src/hikes/`                                 | Registration, mapping and storage of party     |
+| `apps/api/src/hikes/application/update-hike-party.ts` | `UpdateHikeParty` (`PUT /api/hikes/:id/party`) |
+| `apps/api/src/hikes/domain/hike-party-policy.ts`      | `decideHikePartyChange`: until the departure   |
+| `apps/api/src/hikes/application/to-hike-party.ts`     | The party sent, as stored                      |
+| `apps/api/prisma/schema.prisma`                       | `Hike.partySize`, `HikePartyMember`            |
 
 ## Testing
 
@@ -109,6 +143,8 @@ Migration `20261209100000_hike_party_members`:
 | `apps/web/src/pages/RegisterHikePage.test.tsx`                      | Unit (web)       | "Who is coming": size, members, recap, question, payload, client validation (R1, R2) |
 | `apps/api/test/hike-party-members.int-spec.ts`                      | Integration      | CHECK constraints, order of the members, cascade on delete                           |
 | `apps/api/test/hikes.int-spec.ts`                                   | Integration      | Party fields of a hike registered without a party                                    |
+
+The specs above were written for one optional `name` per member: they are to be updated by their authors for the two names, and new tests are needed for `PUT /api/hikes/:id/party` (`UpdateHikeParty`, `decideHikePartyChange`, `replaceParty`, the controller route, and the new migration).
 
 ### Try it manually
 
