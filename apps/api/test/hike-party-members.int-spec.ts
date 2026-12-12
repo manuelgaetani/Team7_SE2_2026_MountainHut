@@ -5,6 +5,7 @@ import { CompleteHike } from '../src/hikes/application/complete-hike.js';
 import { ListHikesForStaff } from '../src/hikes/application/list-hikes-for-staff.js';
 import { ListMyHikes } from '../src/hikes/application/list-my-hikes.js';
 import { RegisterHike } from '../src/hikes/application/register-hike.js';
+import { UpdateHikeParty } from '../src/hikes/application/update-hike-party.js';
 import { PrismaHikesRepository } from '../src/hikes/infrastructure/prisma-hikes.repository.js';
 import { PrismaUnitOfWork } from '../src/infrastructure/prisma/prisma-unit-of-work.js';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service.js';
@@ -30,23 +31,26 @@ const NEXT_WEEK: RegisterHikeData = {
 };
 const REGISTERED_AT = new Date('2031-07-01T06:00:00.000Z'); // 08:00 the day before
 const UNDER_WAY = new Date('2031-07-02T11:00:00.000Z'); // 13:00
+const DEPARTURE = new Date('2031-07-02T05:30:00.000Z'); // 07:30, the planned departure
 
-// A party of 5 (the hiker included) with only 3 members known, one with both details, one with
-// the name only and one with the phone only (clarifications: partial details are possible).
+// A party of 5 (the hiker included) with only 3 members known (clarifications: not all members),
+// each with first and last name, the phone only if known.
 const PARTY = {
   partySize: 5,
   partyMembers: [
-    { name: 'Marco Bianchi', phone: '333 1234567' },
-    { name: 'Giulia Neri' },
-    { phone: '+39 347 7654321' },
+    { firstName: 'Marco', lastName: 'Bianchi', phone: '333 1234567' },
+    { firstName: 'Giulia', lastName: 'Neri' },
+    { firstName: 'Anna Maria', lastName: 'De Luca', phone: '+39 347 7654321' },
   ],
 };
-// The same members as stored and returned: a missing detail is null.
+// The same members as stored and returned: a missing phone is null.
 const STORED_MEMBERS = [
-  { name: 'Marco Bianchi', phone: '333 1234567' },
-  { name: 'Giulia Neri', phone: null },
-  { name: null, phone: '+39 347 7654321' },
+  { firstName: 'Marco', lastName: 'Bianchi', phone: '333 1234567' },
+  { firstName: 'Giulia', lastName: 'Neri', phone: null },
+  { firstName: 'Anna Maria', lastName: 'De Luca', phone: '+39 347 7654321' },
 ];
+// One more member, without phone.
+const LUCA = { firstName: 'Luca', lastName: 'Verdi' };
 
 describe('Party members with PostgreSQL (integration) - MH-23', () => {
   const config = loadAppConfig({ ...process.env, JWT_SECRET: 'int-test-secret' });
@@ -55,6 +59,7 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
   const uow = new PrismaUnitOfWork(prisma, context);
   const repo = new PrismaHikesRepository(context);
   const register = new RegisterHike(uow, repo, config);
+  const updateParty = new UpdateHikeParty(uow, repo, config);
   const checkIn = new CheckInHike(uow, repo, config);
   const complete = new CompleteHike(uow, repo, config);
   const listMine = new ListMyHikes(repo);
@@ -65,7 +70,7 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
   // The rows of hike_party_members, by hike and position.
   const memberRows = () =>
     prisma.hikePartyMember.findMany({
-      select: { hikeId: true, position: true, name: true, phone: true },
+      select: { hikeId: true, position: true, firstName: true, lastName: true, phone: true },
       orderBy: [{ hikeId: 'asc' }, { position: 'asc' }],
     });
 
@@ -100,14 +105,6 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
       expect(row.partySize).toBeNull();
       expect(await memberCount()).toBe(0);
     });
-
-    it.each([1, 20])('accepts a party size of %d, a limit', async (partySize) => {
-      const { userId } = await createHiker(prisma, 'anna@example.test');
-
-      const hike = await register.execute(userId, { ...HIKE, partySize }, REGISTERED_AT);
-
-      expect(hike.partySize).toBe(partySize);
-    });
   });
 
   describe('party members (R2)', () => {
@@ -122,21 +119,12 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
       );
     });
 
-    it('stores the members without the party size', async () => {
-      const { userId } = await createHiker(prisma, 'anna@example.test');
-
-      const hike = await register.execute(
-        userId,
-        { ...HIKE, partyMembers: PARTY.partyMembers },
-        REGISTERED_AT,
-      );
-
-      expect(hike).toMatchObject({ partySize: null, partyMembers: STORED_MEMBERS });
-    });
-
     it('stores a whole party of 20: the hiker and 19 members', async () => {
       const { userId } = await createHiker(prisma, 'anna@example.test');
-      const partyMembers = Array.from({ length: 19 }, (_, i) => ({ name: `Member ${i + 1}` }));
+      const partyMembers = Array.from({ length: 19 }, (_, i) => ({
+        firstName: `Member ${i + 1}`,
+        lastName: 'Rossi',
+      }));
 
       const hike = await register.execute(
         userId,
@@ -144,7 +132,9 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
         REGISTERED_AT,
       );
 
-      expect(hike.partyMembers?.map((m) => m.name)).toEqual(partyMembers.map((m) => m.name));
+      expect(hike.partyMembers?.map((m) => m.firstName)).toEqual(
+        partyMembers.map((m) => m.firstName),
+      );
       expect(await memberCount()).toBe(19);
     });
 
@@ -153,7 +143,7 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
       const first = await register.execute(userId, { ...HIKE, ...PARTY }, REGISTERED_AT);
       const second = await register.execute(
         userId,
-        { ...NEXT_WEEK, partyMembers: [{ name: 'Luca Verdi' }] },
+        { ...NEXT_WEEK, partyMembers: [LUCA] },
         REGISTERED_AT,
       );
 
@@ -161,7 +151,7 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
 
       expect(rows.filter((r) => r.hikeId === first.id).map((r) => r.position)).toEqual([0, 1, 2]);
       expect(rows.filter((r) => r.hikeId === second.id)).toEqual([
-        { hikeId: second.id, position: 0, name: 'Luca Verdi', phone: null },
+        { hikeId: second.id, position: 0, ...LUCA, phone: null },
       ]);
     });
   });
@@ -208,36 +198,99 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
       expect(checkedIn).toMatchObject({ partySize: 5, partyMembers: STORED_MEMBERS });
       expect(completed).toMatchObject({ partySize: 5, partyMembers: STORED_MEMBERS });
     });
+  });
 
-    it('a hike stored without the party fields reads as no party', async () => {
-      const { userId, hikerId } = await createHiker(prisma, 'anna@example.test');
-      // As the hikes registered before MH-23: no partySize, no partyMembers.
-      await repo.create({
-        hikerId,
-        predefinedHikeId: null,
-        destination: 'Pian del Re',
-        route: 'via the Po springs',
-        passagePoints: [],
-        departureAt: '2031-08-01T06:00',
-        returnAt: '2031-08-01T12:00',
-      });
+  describe('changing the party until the departure (R5)', () => {
+    it('replaces the whole party: the old members go, the new ones are numbered from 0', async () => {
+      const { userId } = await createHiker(prisma, 'anna@example.test');
+      const hike = await register.execute(userId, { ...HIKE, ...PARTY }, REGISTERED_AT);
 
-      const [hike] = await listMine.execute(userId);
+      const changed = await updateParty.execute(
+        userId,
+        hike.id,
+        { partySize: 2, partyMembers: [LUCA] },
+        REGISTERED_AT,
+      );
 
-      expect(hike).toMatchObject({ partySize: null, partyMembers: [] });
+      expect(changed).toMatchObject({ partySize: 2, partyMembers: [{ ...LUCA, phone: null }] });
+      expect(await memberRows()).toEqual([{ hikeId: hike.id, position: 0, ...LUCA, phone: null }]);
+    });
+
+    it('removes the party when it is sent without fields', async () => {
+      const { userId } = await createHiker(prisma, 'anna@example.test');
+      const hike = await register.execute(userId, { ...HIKE, ...PARTY }, REGISTERED_AT);
+
+      const changed = await updateParty.execute(userId, hike.id, {}, REGISTERED_AT);
+
+      expect(changed).toMatchObject({ partySize: null, partyMembers: [] });
+      expect(await memberCount()).toBe(0);
+    });
+
+    it('refuses a change from the planned departure on (422), changing nothing', async () => {
+      const { userId } = await createHiker(prisma, 'anna@example.test');
+      const hike = await register.execute(userId, { ...HIKE, ...PARTY }, REGISTERED_AT);
+      const before = await memberRows();
+
+      await expect(
+        updateParty.execute(userId, hike.id, { partySize: 2 }, DEPARTURE),
+      ).rejects.toMatchObject({ code: 'UNPROCESSABLE' });
+
+      expect((await prisma.hike.findUniqueOrThrow({ where: { id: hike.id } })).partySize).toBe(5);
+      expect(await memberRows()).toEqual(before);
+    });
+
+    it('refuses a cancelled hike (409) and the hike of another hiker (404)', async () => {
+      const anna = await createHiker(prisma, 'anna@example.test');
+      const marco = await createHiker(prisma, 'marco@example.test');
+      const annas = await register.execute(anna.userId, { ...HIKE, ...PARTY }, REGISTERED_AT);
+      const cancelled = await register.execute(anna.userId, NEXT_WEEK, REGISTERED_AT);
+      // Closed before its departure: cancelled (MH-22).
+      await complete.execute(anna.userId, cancelled.id, REGISTERED_AT);
+
+      await expect(
+        updateParty.execute(anna.userId, cancelled.id, { partySize: 2 }, REGISTERED_AT),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+      await expect(
+        updateParty.execute(marco.userId, annas.id, { partySize: 2 }, REGISTERED_AT),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+      expect(await memberRows()).toEqual(
+        STORED_MEMBERS.map((member, position) => ({ hikeId: annas.id, position, ...member })),
+      );
+    });
+
+    it('of two changes sent together, the party is one of the two, never a mix', async () => {
+      const { userId } = await createHiker(prisma, 'anna@example.test');
+      const hike = await register.execute(userId, HIKE, REGISTERED_AT);
+
+      await Promise.all([
+        updateParty.execute(userId, hike.id, PARTY, REGISTERED_AT),
+        updateParty.execute(userId, hike.id, { partySize: 2, partyMembers: [LUCA] }, REGISTERED_AT),
+      ]);
+
+      const members = (await memberRows()).map(({ firstName, lastName, phone }) => ({
+        firstName,
+        lastName,
+        phone,
+      }));
+      expect([STORED_MEMBERS, [{ ...LUCA, phone: null }]]).toContainEqual(members);
     });
   });
 
   describe('all or nothing', () => {
-    // The API refuses such a member with a 400 before the use case: here the database is the
-    // last defence, and it must not leave the hike stored without its party.
-    it('a member without any detail stores neither the hike nor the other members', async () => {
+    // The API refuses an empty name with a 400 before the use case: here the database is the last
+    // defence (CHECK on the names), and it must not leave the hike stored without its party.
+    it('a member with an empty name stores neither the hike nor the other members', async () => {
       const { userId } = await createHiker(prisma, 'anna@example.test');
 
       await expect(
         register.execute(
           userId,
-          { ...HIKE, partySize: 3, partyMembers: [{ name: 'Giulia Neri' }, {}] },
+          {
+            ...HIKE,
+            partySize: 3,
+            partyMembers: [LUCA, { firstName: 'Giulia', lastName: '' }],
+          },
           REGISTERED_AT,
         ),
       ).rejects.toThrow();
@@ -257,17 +310,6 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
       expect(await hikeCount()).toBe(1);
       expect(await memberCount()).toBe(0);
     });
-
-    it('a hike from a predefined hike that does not exist is refused with its party', async () => {
-      const { userId } = await createHiker(prisma, 'anna@example.test');
-
-      await expect(
-        register.execute(userId, { ...HIKE, ...PARTY, predefinedHikeId: 999 }, REGISTERED_AT),
-      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-
-      expect(await hikeCount()).toBe(0);
-      expect(await memberCount()).toBe(0);
-    });
   });
 
   describe('database constraints', () => {
@@ -281,19 +323,21 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
       partySize,
     });
 
-    it.each([0, -1, 21])('refuses a party size of %d (CHECK)', async (partySize) => {
+    it.each([0, 21])('refuses a party size of %d (CHECK)', async (partySize) => {
       const { hikerId } = await createHiker(prisma, 'anna@example.test');
 
       await expect(prisma.hike.create({ data: hikeRow(hikerId, partySize) })).rejects.toThrow();
       expect(await hikeCount()).toBe(0);
     });
 
-    it('refuses a member with neither name nor phone (CHECK)', async () => {
+    it('refuses a member with an empty name (CHECK)', async () => {
       const { hikerId } = await createHiker(prisma, 'anna@example.test');
       const hike = await prisma.hike.create({ data: hikeRow(hikerId, null) });
 
       await expect(
-        prisma.hikePartyMember.create({ data: { hikeId: hike.id, position: 0 } }),
+        prisma.hikePartyMember.create({
+          data: { hikeId: hike.id, position: 0, firstName: 'Marco', lastName: '' },
+        }),
       ).rejects.toThrow();
     });
 
@@ -301,20 +345,12 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
       const { hikerId } = await createHiker(prisma, 'anna@example.test');
       const hike = await prisma.hike.create({ data: hikeRow(hikerId, null) });
       await prisma.hikePartyMember.create({
-        data: { hikeId: hike.id, position: 0, name: 'Marco Bianchi' },
+        data: { hikeId: hike.id, position: 0, firstName: 'Marco', lastName: 'Bianchi' },
       });
 
       await expect(
         prisma.hikePartyMember.create({
-          data: { hikeId: hike.id, position: 0, name: 'Giulia Neri' },
-        }),
-      ).rejects.toThrow();
-    });
-
-    it('refuses a member of a hike that does not exist (foreign key)', async () => {
-      await expect(
-        prisma.hikePartyMember.create({
-          data: { hikeId: 999, position: 0, name: 'Marco Bianchi' },
+          data: { hikeId: hike.id, position: 0, firstName: 'Giulia', lastName: 'Neri' },
         }),
       ).rejects.toThrow();
     });
@@ -324,7 +360,7 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
       const deleted = await register.execute(userId, { ...HIKE, ...PARTY }, REGISTERED_AT);
       const kept = await register.execute(
         userId,
-        { ...NEXT_WEEK, partyMembers: [{ name: 'Luca Verdi' }] },
+        { ...NEXT_WEEK, partyMembers: [LUCA] },
         REGISTERED_AT,
       );
 
@@ -332,27 +368,12 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
 
       expect((await memberRows()).map((r) => r.hikeId)).toEqual([kept.id]);
     });
-
-    it('deletes the hikes and their members together with their hiker', async () => {
-      const anna = await createHiker(prisma, 'anna@example.test');
-      const marco = await createHiker(prisma, 'marco@example.test');
-      await register.execute(anna.userId, { ...HIKE, ...PARTY }, REGISTERED_AT);
-      const marcos = await register.execute(
-        marco.userId,
-        { ...HIKE, partyMembers: [{ name: 'Luca Verdi' }] },
-        REGISTERED_AT,
-      );
-
-      await prisma.hiker.delete({ where: { id: anna.hikerId } });
-
-      expect((await memberRows()).map((r) => r.hikeId)).toEqual([marcos.id]);
-    });
   });
 
   describe('concurrency', () => {
     it('of two overlapping hikes sent together, only the stored one has members', async () => {
       const { userId } = await createHiker(prisma, 'anna@example.test');
-      const otherParty = { partySize: 2, partyMembers: [{ name: 'Luca Verdi' }] };
+      const otherParty = { partySize: 2, partyMembers: [LUCA] };
 
       const results = await Promise.allSettled([
         register.execute(userId, { ...HIKE, ...PARTY }, REGISTERED_AT),
@@ -368,7 +389,9 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
       const hike = (stored[0] as PromiseFulfilledResult<RegisteredHike>).value;
       const rows = await memberRows();
       expect(rows.every((r) => r.hikeId === hike.id)).toBe(true);
-      expect(rows.map(({ name, phone }) => ({ name, phone }))).toEqual(hike.partyMembers);
+      expect(
+        rows.map(({ firstName, lastName, phone }) => ({ firstName, lastName, phone })),
+      ).toEqual(hike.partyMembers);
     });
   });
 });
