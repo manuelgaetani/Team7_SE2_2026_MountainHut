@@ -134,7 +134,7 @@ function EmergencyDossier({ hike, now }: { hike: StaffHikeWithParty; now: Date }
           Back to hikes
         </Link>
         <div className="emergency__actions-right">
-          <button type="button" className="pill pill--solid" onClick={handleCopy}>
+          <button type="button" className="pill pill--outline" onClick={handleCopy}>
             Copy rescue summary
           </button>
           <button type="button" className="pill pill--outline" onClick={() => window.print()}>
@@ -202,7 +202,7 @@ function EmergencyDossier({ hike, now }: { hike: StaffHikeWithParty; now: Date }
           <h2 id="emergency-route-heading" className="card__title">
             Route and schedule
           </h2>
-          <dl className="emergency-dl">
+          <dl className="emergency-dl emergency-dl--route">
             <div>
               <dt>Destination</dt>
               <dd>{hike.destination}</dd>
