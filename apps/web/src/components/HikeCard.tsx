@@ -1,8 +1,10 @@
+import { Link } from 'react-router';
 import type { HikeHiker, RegisteredHike } from '@mountain-hut/shared';
 import { useCheckInHike } from '../api/useHikes.ts';
 import { dateFull, fromIsoDate, monthShort } from '../lib/dates.ts';
 import { splitEmergencyContact } from '../lib/emergencyContact.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
+import { isHikeOverdue } from '../lib/hikeEmergency.ts';
 import { HIKE_STATE_LABEL, returnCountdown, type HikeState } from '../lib/hikeState.ts';
 import '../pages/MyBookingsPage.css';
 import { CompleteHikeAction } from './CompleteHikeAction.tsx';
@@ -20,6 +22,8 @@ interface HikeCardProps {
   now?: Date;
   /** MH-22: offer the hiker to close the hike while it is open (safe arrival or cancellation). */
   canComplete?: boolean;
+  /** MH-25: allow the warden to open emergency details when the hike is overdue. */
+  canAccessEmergency?: boolean;
 }
 
 // MH-21: the check-in of one hike, with its own request: clicks on different cards do not share
@@ -41,16 +45,14 @@ function CheckInButton({ hike }: { hike: RegisteredHike }) {
         }),
     });
   return (
-    <div className="hike-card__actions">
-      <button
-        type="button"
-        className="pill pill--solid"
-        onClick={onClick}
-        disabled={checkIn.isPending}
-      >
-        {checkIn.isPending ? 'Checking in…' : 'Check in'}
-      </button>
-    </div>
+    <button
+      type="button"
+      className="pill pill--solid"
+      onClick={onClick}
+      disabled={checkIn.isPending}
+    >
+      {checkIn.isPending ? 'Checking in…' : 'Check in'}
+    </button>
   );
 }
 
@@ -90,6 +92,7 @@ export function HikeCard({
   canCheckIn = false,
   now,
   canComplete = false,
+  canAccessEmergency = false,
 }: HikeCardProps) {
   const day = fromIsoDate(hike.departureDate);
   const titleId = `hike-${hike.id}-title`;
@@ -97,6 +100,8 @@ export function HikeCard({
   const members = hike.partyMembers ?? [];
   // For the staff the expected return of an open hike is the time to watch, so it stands out.
   const highlightReturn = hiker !== undefined && hike.completedAt === null;
+  const showCheckIn = state === 'NO_CHECK_IN' && canCheckIn;
+  const showEmergency = Boolean(canAccessEmergency && now && isHikeOverdue(hike, now));
 
   return (
     <article className="booking-card" aria-labelledby={titleId}>
@@ -177,6 +182,16 @@ export function HikeCard({
         </div>
       )}
       {state === 'NO_CHECK_IN' && canCheckIn && <CheckInButton hike={hike} />}
+      {(showCheckIn || showEmergency) && (
+        <div className="hike-card__actions">
+          {showCheckIn && <CheckInButton hike={hike} />}
+          {showEmergency && (
+            <Link to={`/staff/hikes/${hike.id}/emergency`} className="pill pill--remove">
+              Emergency details
+            </Link>
+          )}
+        </div>
+      )}
       {canComplete && hike.completedAt === null && (
         <CompleteHikeAction hike={hike} state={state} titleId={titleId} />
       )}

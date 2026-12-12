@@ -1,0 +1,238 @@
+/* MH-25: warden emergency details dossier for an overdue hike. */
+
+.staff-emergency .notice {
+  padding: 14px 18px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.emergency__fallback {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+
+.emergency {
+  display: grid;
+  gap: 18px;
+}
+
+.emergency__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.emergency__actions-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.emergency-banner {
+  padding: 20px 24px;
+  border: 1px solid #e9b8ad;
+  border-radius: 14px;
+  background: #fff8f6;
+  box-shadow: 0 0 0 3px #fbe6e1;
+}
+
+.emergency-banner__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.emergency-badge {
+  background: var(--error);
+  color: #fff;
+}
+
+.emergency-banner__duration {
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.emergency-banner__title {
+  margin: 8px 0 4px;
+  font: 400 28px/1.2 var(--font-serif);
+  color: var(--ink);
+}
+
+.emergency-banner__meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.emergency__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.emergency-card--full {
+  grid-column: 1 / -1;
+}
+
+.emergency-card--urgent {
+  border-color: #e9b8ad;
+  background: #fff8f6;
+}
+
+.emergency-contact__box {
+  padding: 14px 16px;
+  border: 1px solid #e9b8ad;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.emergency-contact__label {
+  margin: 0;
+  color: var(--error);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.emergency-contact__value {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.emergency-dl {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 0;
+}
+
+.emergency-dl dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.emergency-dl dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.emergency-dl a,
+.emergency-member__contacts a {
+  color: var(--green-dark);
+  font-weight: 600;
+}
+
+.emergency-dl__warning {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.emergency-points {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.emergency-members {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emergency-member {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.emergency-member--leader {
+  background: var(--tint);
+}
+
+.emergency-member__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.emergency-member__name {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.emergency-member__role {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--green-dark);
+}
+
+.emergency-member__contacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 14px;
+  margin: 12px 0 0;
+}
+
+.emergency-member__contacts dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.emergency-member__contacts dd {
+  margin: 3px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.emergency-members__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 820px) {
+  .emergency__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .site-header,
+  .emergency__actions {
+    display: none;
+  }
+
+  .staff-page__body,
+  .staff-hero__inner {
+    zoom: 1;
+    padding-inline: 0;
+  }
+
+  .emergency-banner,
+  .card,
+  .emergency-member {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}
