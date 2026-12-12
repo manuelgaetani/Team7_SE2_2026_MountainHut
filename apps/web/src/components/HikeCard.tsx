@@ -2,7 +2,13 @@ import type { HikeHiker, RegisteredHike } from '@mountain-hut/shared';
 import { useCheckInHike } from '../api/useHikes.ts';
 import { dateFull, fromIsoDate, monthShort } from '../lib/dates.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
-import { HIKE_STATE_LABEL, returnCountdown, type HikeState } from '../lib/hikeState.ts';
+import {
+  HIKE_STATE_LABEL,
+  isLate,
+  lateBy,
+  returnCountdown,
+  type HikeState,
+} from '../lib/hikeState.ts';
 import '../pages/MyBookingsPage.css';
 import { CompleteHikeAction } from './CompleteHikeAction.tsx';
 import { useToast } from './useToast.ts';
@@ -59,7 +65,8 @@ const clockTime = (iso: string): string =>
 const moment = (date: string, time: string): string => `${dateFull(fromIsoDate(date))}, ${time}`;
 
 // MH-21: the states of a hike the hut is watching, the ones that show the time left.
-const ACTIVE_STATES: HikeState[] = ['NO_CHECK_IN', 'UNDER_WAY'];
+// MH-24: after the expected return they show how late the hiker is instead.
+const ACTIVE_STATES: HikeState[] = ['NO_CHECK_IN', 'UNDER_WAY', 'LATE', 'OVERDUE'];
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
@@ -82,7 +89,10 @@ export function HikeCard({
   const titleId = `hike-${hike.id}-title`;
 
   return (
-    <article className="booking-card" aria-labelledby={titleId}>
+    <article
+      className={state === 'OVERDUE' ? 'booking-card hike-card--overdue' : 'booking-card'}
+      aria-labelledby={titleId}
+    >
       <div className="booking-card__main">
         <p className="booking-card__date" aria-hidden="true">
           <span className="booking-card__month">{monthShort(day)}</span>
@@ -97,7 +107,11 @@ export function HikeCard({
               {HIKE_STATE_LABEL[state]}
             </span>
             {now && ACTIVE_STATES.includes(state) && (
-              <span className="hike-card__due">{returnCountdown(hike, now)}</span>
+              <span
+                className={isLate(state) ? 'hike-card__due hike-card__due--late' : 'hike-card__due'}
+              >
+                {isLate(state) ? lateBy(hike, now) : returnCountdown(hike, now)}
+              </span>
             )}
           </div>
           <p className="booking-card__meta">{hike.route}</p>

@@ -42,6 +42,22 @@
   color: var(--muted);
 }
 
+/* MH-24: an open hike after its expected return. Late like a hike without a check-in; overdue
+   (2 hours after the return, the staff are alerted) in full red, the card framed in red. */
+.hike-badge--late {
+  background: #fbe0d6;
+  color: #9a3412;
+}
+.hike-badge--overdue {
+  background: var(--error);
+  color: #fff;
+}
+.booking-card.hike-card--overdue {
+  border-color: #e9b8ad;
+  background: #fff8f6;
+  box-shadow: 0 0 0 3px #fbe6e1;
+}
+
 /* MH-21: how long is left until the expected return, beside the state badge. */
 .hike-card__due {
   color: var(--muted);
@@ -49,6 +65,9 @@
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
+}
+.hike-card__due--late {
+  color: var(--error);
 }
 
 /* MH-21: the check-in of a hike started without one. */

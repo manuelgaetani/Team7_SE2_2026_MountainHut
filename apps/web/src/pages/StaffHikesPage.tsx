@@ -8,7 +8,7 @@ import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { HikeCard } from '../components/HikeCard.tsx';
 import { apiErrorMessage } from '../lib/errors.ts';
 import { useNow } from '../lib/useNow.ts';
-import { hikeState, nowMoment, type HikeState } from '../lib/hikeState.ts';
+import { staffHikeState, type HikeState } from '../lib/hikeState.ts';
 import './MyBookingsPage.css';
 import './StaffBookingPage.css';
 import './StaffHikesPage.css';
@@ -16,12 +16,14 @@ import './StaffHikesPage.css';
 type StaffTab = 'ACTIVE' | 'PLANNED' | 'PAST';
 
 // MH-21: the active hikes are the ones under way and the ones started without a check-in.
+// MH-24: also the ones still open after the expected return (late, then overdue), until the
+// hiker marks the safe arrival.
 const TABS: { id: StaffTab; label: string; empty: string; states: HikeState[] }[] = [
   {
     id: 'ACTIVE',
     label: 'Active',
     empty: 'No hiker is out right now.',
-    states: ['NO_CHECK_IN', 'UNDER_WAY'],
+    states: ['OVERDUE', 'LATE', 'NO_CHECK_IN', 'UNDER_WAY'],
   },
   { id: 'PLANNED', label: 'Planned', empty: 'No hike is planned.', states: ['PLANNED'] },
   // MH-22: the hikes closed by the hikers (completed or cancelled) are past, with their state.
@@ -35,16 +37,17 @@ const TABS: { id: StaffTab; label: string; empty: string; states: HikeState[] }[
 
 type Row = { hike: StaffHike; state: HikeState };
 
-// Active: the hikes without a check-in first (the staff may have to call), then the soonest
-// expected return. Planned: the soonest departure. Past: the API order, the latest first.
+// Active: the most urgent first (overdue, late, then without a check-in: the staff may have to
+// call), then the soonest expected return, so the latest hiker leads. Planned: the soonest
+// departure. Past: the API order, the latest first.
+const URGENCY: Partial<Record<HikeState, number>> = { OVERDUE: 0, LATE: 1, NO_CHECK_IN: 2 };
 function order(tab: StaffTab, rows: Row[]): Row[] {
   if (tab === 'PAST') return rows;
   if (tab === 'PLANNED') return [...rows].reverse();
   const returnOf = (r: Row) => hikeMoment(r.hike.returnDate, r.hike.returnTime);
+  const urgency = (r: Row) => URGENCY[r.state] ?? 3;
   return [...rows].sort(
-    (a, b) =>
-      Number(b.state === 'NO_CHECK_IN') - Number(a.state === 'NO_CHECK_IN') ||
-      returnOf(a).localeCompare(returnOf(b)),
+    (a, b) => urgency(a) - urgency(b) || returnOf(a).localeCompare(returnOf(b)),
   );
 }
 
@@ -59,8 +62,7 @@ function matches(hike: StaffHike, query: string): boolean {
 
 function StaffHikesList() {
   const hikesQuery = useStaffHikes();
-  const nowDate = useNow();
-  const now = nowMoment(nowDate);
+  const now = useNow();
   const [tab, setTab] = useState<StaffTab>('ACTIVE');
   const [query, setQuery] = useState('');
 
@@ -79,7 +81,7 @@ function StaffHikesList() {
 
   const all = hikesQuery.data
     .filter((hike) => matches(hike, query))
-    .map((hike): Row => ({ hike, state: hikeState(hike, now) }));
+    .map((hike): Row => ({ hike, state: staffHikeState(hike, now) }));
   const inTab = (t: (typeof TABS)[number]) => all.filter((h) => t.states.includes(h.state));
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
   const shown = order(current.id, inTab(current));
@@ -128,7 +130,7 @@ function StaffHikesList() {
                 state={state}
                 hiker={hike.hiker}
                 canCheckIn
-                now={nowDate}
+                now={now}
               />
             ))}
           </div>
