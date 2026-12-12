@@ -64,16 +64,40 @@
 }
 
 .emergency-banner__meta {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  border: 1px solid #e9b8ad;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.emergency-banner__meta-label {
+  color: var(--error);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.emergency-banner__meta-value {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .emergency__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
+}
+
+.emergency-card {
+  align-content: start;
 }
 
 .emergency-card--full {
@@ -127,6 +151,23 @@
   margin: 4px 0 0;
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+
+.emergency-dl--route dt {
+  color: var(--green-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.emergency-dl--route dd {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.emergency-dl--route dd.emergency-dl__return {
+  color: var(--error);
+  font-weight: 700;
 }
 
 .emergency-dl a,
