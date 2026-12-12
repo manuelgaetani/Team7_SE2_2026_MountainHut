@@ -17,6 +17,7 @@ import { useCreateStaffBooking } from '../api/useStaffBookings.ts';
 import { DateField } from '../components/DateField.tsx';
 import { GuestStepper } from '../components/GuestStepper.tsx';
 import { HikerPicker } from '../components/HikerPicker.tsx';
+import { HutHero } from '../components/HutHero.tsx';
 import { UtensilsIcon } from '../components/MenuIcons.tsx';
 import { MenuPreviewDialog } from '../components/MenuPreviewDialog.tsx';
 import { RequirementsEditor } from '../components/RequirementsEditor.tsx';
@@ -361,15 +362,11 @@ export function StaffBookingPage() {
 
   return (
     <div className="staff-page">
-      <header className="staff-hero">
-        <div className="staff-hero__inner">
-          <p className="staff-hero__breadcrumb">Staff area / Bookings</p>
-          <h1 className="staff-hero__title">New booking</h1>
-          <p className="staff-hero__subtitle">
-            Book a visit on behalf of a hiker. Find an existing profile or add someone new.
-          </p>
-        </div>
-      </header>
+      <HutHero
+        eyebrow="Staff area / Bookings"
+        title="New booking"
+        subtitle="Create a meal reservation on behalf of a hiker, using an existing profile or adding a new guest."
+      />
       <div className="staff-page__body">{content}</div>
     </div>
   );
