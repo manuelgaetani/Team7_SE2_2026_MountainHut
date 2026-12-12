@@ -181,7 +181,6 @@ export function HikeCard({
           )}
         </div>
       )}
-      {state === 'NO_CHECK_IN' && canCheckIn && <CheckInButton hike={hike} />}
       {(showCheckIn || showEmergency) && (
         <div className="hike-card__actions">
           {showCheckIn && <CheckInButton hike={hike} />}

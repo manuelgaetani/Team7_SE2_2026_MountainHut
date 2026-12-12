@@ -13,11 +13,6 @@ export interface HikePartyMemberInfo {
   phone?: string | null;
 }
 
-export interface StaffHikeWithParty extends StaffHike {
-  partySize?: number | null;
-  partyMembers?: HikePartyMemberInfo[];
-}
-
 // A hike id from the URL: a positive integer the database can hold, otherwise null.
 export function parseHikeId(raw: string | undefined): number | null {
   if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
@@ -81,7 +76,7 @@ const formatCheckIn = (iso: string | null | undefined): string => {
 };
 
 // Plain-text rescue briefing for the warden to copy or pass to rescue services.
-export function formatRescueSummary(hike: StaffHikeWithParty, now: Date): string {
+export function formatRescueSummary(hike: StaffHike, now: Date): string {
   const members = hike.partyMembers ?? [];
   const lines = [
     `RESCUE BRIEFING — OVERDUE HIKE (#${hike.id})`,

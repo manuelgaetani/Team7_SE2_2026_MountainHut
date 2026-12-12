@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
+import type { StaffHike } from '@mountain-hut/shared';
 import { isWarden } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
 import { useStaffHikes } from '../api/useHikes.ts';
@@ -13,7 +14,6 @@ import {
   memberDisplayName,
   overdueDuration,
   parseHikeId,
-  type StaffHikeWithParty,
 } from '../lib/hikeEmergency.ts';
 import { useNow } from '../lib/useNow.ts';
 import './MyBookingsPage.css';
@@ -30,7 +30,7 @@ const formatCheckInTime = (iso: string): string => {
   return `${dateFull(d)}, ${hh}:${mm}`;
 };
 
-function PartySection({ hike }: { hike: StaffHikeWithParty }) {
+function PartySection({ hike }: { hike: StaffHike }) {
   const members = hike.partyMembers ?? [];
   const partySize = hike.partySize ?? null;
   const unnamedCount = partySize !== null ? Math.max(0, partySize - 1 - members.length) : 0;
@@ -115,7 +115,7 @@ function PartySection({ hike }: { hike: StaffHikeWithParty }) {
   );
 }
 
-function EmergencyDossier({ hike, now }: { hike: StaffHikeWithParty; now: Date }) {
+function EmergencyDossier({ hike, now }: { hike: StaffHike; now: Date }) {
   const toast = useToast();
 
   async function handleCopy() {
@@ -275,7 +275,7 @@ function HikeEmergencyView({ id }: { id: number }) {
     );
   }
 
-  const hike = hikesQuery.data.find((h) => h.id === id) as StaffHikeWithParty | undefined;
+  const hike = hikesQuery.data.find((h) => h.id === id);
   if (!hike) {
     return (
       <div className="emergency__fallback">
