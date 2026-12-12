@@ -1,0 +1,269 @@
+/* MH-24: the bell of the staff, beside the account menu (.profile-menu in styles.css). */
+.alerts-menu {
+  position: relative;
+}
+
+.alerts-menu__toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.alerts-menu__toggle:hover,
+.alerts-menu__toggle[aria-expanded='true'] {
+  border-color: var(--ink);
+}
+
+/* Open alerts not closed yet: a red dot, pulsing while a hiker is overdue. */
+.alerts-menu__dot {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--error);
+}
+.alerts-menu__dot--urgent::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: var(--error);
+  animation: alerts-menu-pulse 1.6s ease-out infinite;
+}
+
+.alerts-menu__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  /* It ends above the toasts on screen (--toasts-height, set by Toast.tsx); the list scrolls. */
+  max-height: max(220px, calc(100vh - 96px - var(--toasts-height, 0px)));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgb(20 28 22 / 0.18);
+}
+.alerts-menu__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.alerts-menu__heading {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+}
+.alerts-menu__count {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.alerts-menu__empty {
+  margin: 0;
+  padding: 22px 18px 26px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* The list scrolls inside the panel, with a thin scrollbar in the page colours. */
+.alerts-menu__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(23 61 51 / 0.3) transparent;
+}
+.alerts-menu__list::-webkit-scrollbar {
+  width: 6px;
+}
+.alerts-menu__list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(23 61 51 / 0.3);
+}
+
+/* One alert. */
+.hike-alert {
+  padding: 14px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  line-height: 1.4;
+}
+.hike-alert--overdue {
+  border-color: #f1d3cc;
+  background: #fff8f6;
+}
+.hike-alert__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.hike-alert__text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The hours late on a ring that fills from the first alert (2h) to the last (6h). */
+.hike-alert__dial {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+.hike-alert__dial svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.hike-alert__dial-track,
+.hike-alert__dial-fill {
+  fill: none;
+  stroke-width: 5;
+}
+.hike-alert__dial-track {
+  stroke: #f6dcd5;
+}
+.hike-alert__dial-fill {
+  stroke: var(--error);
+  stroke-linecap: round;
+}
+.hike-alert__dial-text {
+  color: var(--error);
+  font-size: 14px;
+  font-weight: 700;
+}
+.hike-alert__check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 5px solid var(--green);
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--green-dark);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.hike-alert__eyebrow {
+  margin: 2px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hike-alert--overdue .hike-alert__eyebrow {
+  color: var(--error);
+}
+.hike-alert--returned .hike-alert__eyebrow {
+  color: var(--green);
+}
+.hike-alert__title {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+.hike-alert__meta {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.hike-alert__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.hike-alert__call {
+  margin-right: auto;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--error);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hike-alert__call:hover {
+  background: #8f1d17;
+}
+.hike-alert__action {
+  padding: 6px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.hike-alert__action:hover {
+  border-color: var(--ink);
+}
+
+@keyframes alerts-menu-pulse {
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alerts-menu__dot--urgent::after {
+    animation: none;
+  }
+}
+
+/* Small screens: the panel spans the width under the navigation bar. */
+@media (max-width: 599px) {
+  .alerts-menu__toggle {
+    width: 38px;
+    height: 38px;
+  }
+  .alerts-menu__dot {
+    top: 5px;
+    right: 6px;
+  }
+  .alerts-menu__panel {
+    position: fixed;
+    top: 72px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
