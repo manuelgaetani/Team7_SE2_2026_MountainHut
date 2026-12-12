@@ -12,6 +12,7 @@ export const MAX_HIKE_PASSAGE_POINTS = 10;
 // MH-23: the party size counts the registering hiker, the members are the other people.
 export const MAX_HIKE_PARTY_SIZE = 20;
 export const MAX_HIKE_PARTY_MEMBERS = MAX_HIKE_PARTY_SIZE - 1;
+// The most characters of the first name, and of the last name, of a member.
 export const MAX_HIKE_MEMBER_NAME_LENGTH = 100;
 
 const hasNoNulByte = (s: string): boolean => !s.includes('\u0000');
@@ -27,15 +28,41 @@ const text = (max: number, label: string) =>
 // Local date and time of the hut as one sortable string, e.g. "2026-11-25T08:30".
 export const hikeMoment = (date: string, time: string): string => `${date}T${time}`;
 
-// MH-23: details may be partial, but a member without any of them says nothing.
-const partyMemberSchema = z
-  .object({
-    name: registerSchema.shape.fullName.max(MAX_HIKE_MEMBER_NAME_LENGTH).optional(),
-    phone: registerSchema.shape.phone.optional(),
-  })
-  .refine((m) => m.name !== undefined || m.phone !== undefined, {
-    message: 'A member needs a name or a phone number',
-  });
+// MH-23: a first or last name, with a letter at least, as the full name of an account.
+const memberName = (label: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, `${label} is required`)
+    .max(
+      MAX_HIKE_MEMBER_NAME_LENGTH,
+      `${label} must be at most ${MAX_HIKE_MEMBER_NAME_LENGTH} characters`,
+    )
+    .regex(/\p{L}/u, `${label} must contain a letter`)
+    .refine(hasNoNulByte, `${label} contains an invalid character`);
+
+// MH-23 (story clarification): the hiker may give only some of the members, but each member given
+// has a first name and a last name; the phone is optional.
+const partyMemberSchema = z.object({
+  firstName: memberName('First name'),
+  lastName: memberName('Last name'),
+  phone: registerSchema.shape.phone.optional(),
+});
+
+// MH-23: the party of a hike, given when it is registered and changed until its departure. Both
+// fields are optional and independent: members can be given without the party size.
+const partyShape = {
+  partySize: z.number().int().min(1).max(MAX_HIKE_PARTY_SIZE).optional(),
+  partyMembers: z.array(partyMemberSchema).max(MAX_HIKE_PARTY_MEMBERS).optional(),
+};
+type PartyFields = { partySize?: number; partyMembers?: unknown[] };
+// The party size counts the registering hiker: the members are at most partySize - 1.
+const partyFits = (p: PartyFields): boolean =>
+  p.partySize === undefined || (p.partyMembers?.length ?? 0) < p.partySize;
+const tooManyMembers = {
+  message: 'There are more members than the party size allows',
+  path: ['partyMembers'],
+};
 
 export const registerHikeSchema = z
   .object({
@@ -53,9 +80,7 @@ export const registerHikeSchema = z
     // The hike of the hut's list the hiker started from, if any. The fields above are still
     // required: the hiker may have changed them.
     predefinedHikeId: z.number().int().positive().max(MAX_DB_INT).optional(),
-    // MH-23: both optional, and independent: members can be given without the party size.
-    partySize: z.number().int().min(1).max(MAX_HIKE_PARTY_SIZE).optional(),
-    partyMembers: z.array(partyMemberSchema).max(MAX_HIKE_PARTY_MEMBERS).optional(),
+    ...partyShape,
   })
   .refine(
     (h) => hikeMoment(h.returnDate, h.returnTime) > hikeMoment(h.departureDate, h.departureTime),
@@ -64,12 +89,15 @@ export const registerHikeSchema = z
       path: ['returnTime'],
     },
   )
-  .refine((h) => h.partySize === undefined || (h.partyMembers?.length ?? 0) < h.partySize, {
-    message: 'There are more members than the party size allows',
-    path: ['partyMembers'],
-  });
+  .refine(partyFits, tooManyMembers);
 export type RegisterHikeInput = z.input<typeof registerHikeSchema>;
 export type RegisterHikeData = z.output<typeof registerHikeSchema>;
+
+// MH-23 (story clarification): the party can be given or changed until the hike starts. The body
+// replaces the whole party: a field left out is no longer given (no size, no members).
+export const updateHikePartySchema = z.object(partyShape).refine(partyFits, tooManyMembers);
+export type UpdateHikePartyInput = z.input<typeof updateHikePartySchema>;
+export type UpdateHikePartyData = z.output<typeof updateHikePartySchema>;
 
 // A hike of the hut's list: the hiker picks one to fill the form (issue #49).
 export interface PredefinedHike {
@@ -81,7 +109,8 @@ export interface PredefinedHike {
 
 // MH-23: one of the other people of the party, as stored.
 export interface HikePartyMember {
-  name: string | null;
+  firstName: string;
+  lastName: string;
   phone: string | null;
 }
 
