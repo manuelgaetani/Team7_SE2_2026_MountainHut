@@ -17,5 +17,9 @@ export const toRegisteredHike = (hike: Hike): RegisteredHike => ({
   cancelled: hike.cancelled,
   // MH-23: always sent, null and empty when the hiker gave nothing.
   partySize: hike.partySize ?? null,
-  partyMembers: (hike.partyMembers ?? []).map(({ name, phone }) => ({ name, phone })),
+  partyMembers: (hike.partyMembers ?? []).map(({ firstName, lastName, phone }) => ({
+    firstName,
+    lastName,
+    phone,
+  })),
 });

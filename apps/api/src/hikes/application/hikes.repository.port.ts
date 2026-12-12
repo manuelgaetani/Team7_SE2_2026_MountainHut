@@ -1,5 +1,5 @@
 import type { PredefinedHike } from '@mountain-hut/shared';
-import type { Hike, HikeWithHiker, LocalMoment, NewHike } from '../domain/hike.js';
+import type { Hike, HikeParty, HikeWithHiker, LocalMoment, NewHike } from '../domain/hike.js';
 
 // Storage of the registered hikes and of the hut's list. Inside UnitOfWork.run every call joins
 // the transaction.
@@ -30,6 +30,9 @@ export abstract class HikesRepository {
 
   // MH-22: marks the hike as completed at the given instant, or as cancelled.
   abstract complete(id: number, completedAt: Date, cancelled: boolean): Promise<Hike>;
+
+  // MH-23: replaces the party size and all the members of the hike with the given ones.
+  abstract replaceParty(id: number, party: HikeParty): Promise<Hike>;
 
   // Every hike of the hiker, the latest departure first.
   abstract findByHiker(hikerId: number): Promise<Hike[]>;

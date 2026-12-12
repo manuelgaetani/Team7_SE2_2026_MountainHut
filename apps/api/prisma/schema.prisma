@@ -267,14 +267,15 @@ model Hike {
   @@map("hikes")
 }
 
-// MH-23: one of the other people of the party of a hike, in the order the hiker gave them. The
-// details may be partial: a name, a phone, or both (CHECK in the migration: not neither).
+// MH-23: one of the other people of the party of a hike, in the order the hiker gave them: first
+// and last name, and the phone if the hiker knows it (story clarification).
 model HikePartyMember {
-  id       Int     @id @default(autoincrement())
-  hikeId   Int     @map("hike_id")
-  position Int
-  name     String?
-  phone    String?
+  id        Int     @id @default(autoincrement())
+  hikeId    Int     @map("hike_id")
+  position  Int
+  firstName String  @map("first_name")
+  lastName  String  @map("last_name")
+  phone     String?
 
   hike Hike @relation(fields: [hikeId], references: [id], onDelete: Cascade)
 

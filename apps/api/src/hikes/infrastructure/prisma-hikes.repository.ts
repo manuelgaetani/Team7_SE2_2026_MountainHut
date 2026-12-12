@@ -3,7 +3,14 @@ import { MAX_DB_INT } from '@mountain-hut/shared';
 import type { PredefinedHike } from '@mountain-hut/shared';
 import { TransactionContext } from '../../infrastructure/prisma/transaction-context.js';
 import { HikesRepository } from '../application/hikes.repository.port.js';
-import type { Hike, HikeWithHiker, LocalMoment, NewHike } from '../domain/hike.js';
+import type {
+  Hike,
+  HikeParty,
+  HikeWithHiker,
+  LocalMoment,
+  NewHike,
+  PartyMember,
+} from '../domain/hike.js';
 
 interface HikeRow {
   id: number;
@@ -19,16 +26,25 @@ interface HikeRow {
   cancelled: boolean;
   partySize: number | null;
   // Read only where the hike is returned (see WITH_PARTY): the overlap check needs none.
-  partyMembers?: { name: string | null; phone: string | null }[];
+  partyMembers?: PartyMember[];
 }
 
 // MH-23: the members of the party, in the order the hiker gave them.
 const WITH_PARTY = {
   partyMembers: {
-    select: { name: true, phone: true },
+    select: { firstName: true, lastName: true, phone: true },
     orderBy: { position: 'asc' as const },
   },
 };
+
+// MH-23: the rows of the members, numbered in the order given.
+const memberRows = (members: PartyMember[]) =>
+  members.map((m, position) => ({
+    position,
+    firstName: m.firstName,
+    lastName: m.lastName,
+    phone: m.phone,
+  }));
 
 // The columns are TIMESTAMP without time zone holding the hut's local time: Prisma maps them to
 // JS Dates in UTC with the same wall clock (as db-time.ts does for the slots).
@@ -110,13 +126,7 @@ export class PrismaHikesRepository extends HikesRepository {
         returnAt: toDbMoment(hike.returnAt),
         partySize: hike.partySize ?? null,
         // MH-23: stored with the hike in the same statement, in the order given.
-        partyMembers: {
-          create: (hike.partyMembers ?? []).map((m, position) => ({
-            position,
-            name: m.name,
-            phone: m.phone,
-          })),
-        },
+        partyMembers: { create: memberRows(hike.partyMembers ?? []) },
       },
       include: WITH_PARTY,
     });
@@ -134,6 +144,19 @@ export class PrismaHikesRepository extends HikesRepository {
     const row = await this.db().hike.update({
       where: { id },
       data: { completedAt, cancelled },
+      include: WITH_PARTY,
+    });
+    return toHike(row);
+  }
+
+  async replaceParty(id: number, party: HikeParty): Promise<Hike> {
+    const row = await this.db().hike.update({
+      where: { id },
+      data: {
+        partySize: party.partySize,
+        // The old members go and the new ones come, in the same statement.
+        partyMembers: { deleteMany: {}, create: memberRows(party.partyMembers) },
+      },
       include: WITH_PARTY,
     });
     return toHike(row);
