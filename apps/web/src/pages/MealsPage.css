@@ -5,25 +5,21 @@
   margin-inline: auto;
 }
 
-.meals-hero {
-  padding: 48px 0 40px;
-  color: #fff;
-  background: linear-gradient(100deg, #173d33 0%, #1f4a3c 55%, #8a9a72 100%);
+/* The header text in line with the narrower content of this page. */
+.meals-page .hero__inner {
+  width: min(100% - 40px, 1160px);
+  max-width: none;
+  padding-inline: 0;
+  zoom: 1;
 }
-.meals-hero .eyebrow {
-  color: rgb(255 255 255 / 78%);
+.meals-page .hero__title {
+  font-size: clamp(30px, 4vw, 46px);
 }
-.meals-hero .eyebrow::before {
-  background: currentColor;
+.meals-page .hero__eyebrow {
+  font-size: 13px;
 }
-.meals-hero__title {
-  margin: 0;
-  font: 400 clamp(34px, 4.5vw, 52px) / 1.1 var(--font-serif);
-}
-.meals-hero .page__subtitle {
-  margin: 14px 0 0;
+.meals-page .hero__subtitle {
   font-size: 16px;
-  color: rgb(255 255 255 / 82%);
 }
 
 .meals-page__body {

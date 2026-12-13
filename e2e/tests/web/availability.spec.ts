@@ -230,14 +230,14 @@ test.describe('MH-04 Black-Box Web UI: Availability on the booking page', () => 
       // The party size is bounded by the free seats of the day (1..3).
       const fewer = page.getByRole('button', { name: 'Fewer guests' });
       const more = page.getByRole('button', { name: 'More guests' });
-      const value = page.locator('output.stepper__value');
-      await expect(value).toHaveText('2');
+      const value = page.locator('input.stepper__value');
+      await expect(value).toHaveValue('2');
       await more.click();
-      await expect(value).toHaveText('3');
+      await expect(value).toHaveValue('3');
       await expect(more).toBeDisabled();
       await fewer.click();
       await fewer.click();
-      await expect(value).toHaveText('1');
+      await expect(value).toHaveValue('1');
       await expect(fewer).toBeDisabled();
     } finally {
       deleteSlot(slotId);
@@ -316,11 +316,10 @@ test.describe('MH-04 Black-Box Web UI: Availability on the booking page', () => 
       await expect(page.getByRole('radiogroup', { name: 'When are you coming?' })).toBeVisible();
       await expect(page.getByRole('radiogroup', { name: 'What time?' })).toBeVisible();
 
-      const value = page.locator('output.stepper__value');
-      await expect(value).toHaveAttribute('aria-live', 'polite');
-      await expect(value).toHaveText('2');
+      const announced = page.locator('.stepper [aria-live="polite"]');
+      await expect(announced).toHaveText('2');
       await page.getByRole('button', { name: 'More guests' }).click();
-      await expect(value).toHaveText('3');
+      await expect(announced).toHaveText('3');
     } finally {
       deleteSlot(slotId);
     }

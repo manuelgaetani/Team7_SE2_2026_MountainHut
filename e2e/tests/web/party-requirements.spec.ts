@@ -506,7 +506,7 @@ test.describe('MH-05 Black-Box Web UI: Planned Future Scenarios (TODOs)', () => 
     await result.getByRole('link', { name: 'Book a table' }).click();
     await expect(page).toHaveURL(/\/book\?/);
     await expect(page.getByRole('radio', { name: SLOT(time) })).toBeChecked();
-    await expect(page.locator('.stepper__value')).toHaveText('3');
+    await expect(page.locator('.stepper__value')).toHaveValue('3');
 
     // 3. The party requirements, one of them an allergy.
     const addRequirement = page.getByRole('button', { name: /Add.*requirement|Add dietary/i });
