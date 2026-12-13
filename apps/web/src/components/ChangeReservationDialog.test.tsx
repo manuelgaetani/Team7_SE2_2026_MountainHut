@@ -15,6 +15,12 @@ const TEXT = {
   more2: 'More seats at table 2',
   table1: 'Table 1',
   table2: 'Table 2',
+  save: 'Save changes',
+  close: 'Close',
+  discardTitle: 'Discard your changes?',
+  discardText: 'The changes you made to this reservation will be lost.',
+  keepEditing: 'Keep editing',
+  discard: 'Discard',
 } as const;
 
 const reservation: StaffReservation = {
@@ -38,7 +44,7 @@ const table = (tableNumber: number, capacity: number, freeSeats: number): FloorT
   groups: [],
 });
 
-async function openTables() {
+async function openDialog(onClose: () => void = vi.fn()) {
   stubApi({ '/api/staff/bookings/1': () => json(reservation) });
   render(
     <QueryClientProvider
@@ -48,12 +54,17 @@ async function openTables() {
         <ChangeReservationDialog
           bookingId={1}
           tables={[table(1, 4, 2), table(2, 4, 4)]}
-          onClose={vi.fn()}
+          onClose={onClose}
         />
       </ToastProvider>
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('radio', { name: TEXT.choose }));
+  await screen.findByRole('button', { name: TEXT.save });
+}
+
+async function openTables() {
+  await openDialog();
+  fireEvent.click(screen.getByRole('radio', { name: TEXT.choose }));
 }
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -117,5 +128,76 @@ describe('ChangeReservationDialog, tables chosen by hand', () => {
     expect(seatsInput(TEXT.people)).toHaveValue('5');
     type(TEXT.people, '99');
     expect(seatsInput(TEXT.people)).toHaveValue('8');
+  });
+});
+
+// The footer Close button, not the × of the dialogs (also named Close).
+const footerClose = () => screen.getByText(TEXT.close, { selector: 'button' });
+const question = () => screen.queryByRole('alertdialog', { name: TEXT.discardTitle });
+const dialog = () => screen.getByRole('dialog', { name: 'Change reservation', hidden: true });
+
+describe('ChangeReservationDialog, leaving with changes', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('closes at once when nothing has changed', async () => {
+    const onClose = vi.fn();
+    await openDialog(onClose);
+    fireEvent.click(footerClose());
+    expect(question()).toBeNull();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('asks in a popup above the dialog, which cannot be used until it is answered', async () => {
+    const onClose = vi.fn();
+    await openDialog(onClose);
+    fireEvent.click(button(TEXT.morePeople));
+    fireEvent.click(footerClose());
+
+    expect(question()).toHaveTextContent(TEXT.discardText);
+    expect(dialog().parentElement?.inert).toBe(true);
+    expect(screen.getByRole('button', { name: TEXT.keepEditing })).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the changes with Keep editing, Escape or a click outside the popup', async () => {
+    const onClose = vi.fn();
+    await openDialog(onClose);
+    fireEvent.click(button(TEXT.morePeople));
+
+    const answers = [
+      () => fireEvent.click(screen.getByRole('button', { name: TEXT.keepEditing })),
+      () => fireEvent.keyDown(document, { key: 'Escape' }),
+      () => fireEvent.click(question()!.parentElement!),
+    ];
+    for (const answer of answers) {
+      fireEvent.click(footerClose());
+      answer();
+      expect(question()).toBeNull();
+      expect(dialog().parentElement?.inert).toBe(false);
+      expect(seatsInput(TEXT.people)).toHaveValue('3');
+    }
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('asks also on Escape and on a click outside the dialog', async () => {
+    await openDialog();
+    fireEvent.click(button(TEXT.morePeople));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(question()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: TEXT.keepEditing }));
+
+    fireEvent.click(dialog().parentElement!);
+    expect(question()).not.toBeNull();
+  });
+
+  it('closes the dialog with Discard', async () => {
+    const onClose = vi.fn();
+    await openDialog(onClose);
+    fireEvent.click(button(TEXT.morePeople));
+    fireEvent.click(footerClose());
+    fireEvent.click(screen.getByRole('button', { name: TEXT.discard }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

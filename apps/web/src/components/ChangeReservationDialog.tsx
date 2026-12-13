@@ -15,6 +15,7 @@ import {
   toRequirement,
   type RequirementDraft,
 } from '../lib/requirements.ts';
+import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { ErrorNotice } from './ErrorNotice.tsx';
 import { GuestStepper } from './GuestStepper.tsx';
 import { RequirementsEditor } from './RequirementsEditor.tsx';
@@ -41,7 +42,6 @@ export function ChangeReservationDialog({
   const change = useChangeStaffBooking();
   const toast = useToast();
   const dialogRef = useRef<HTMLDivElement>(null);
-  const keepRef = useRef<HTMLButtonElement>(null);
 
   // Only what the staff edited is kept: null or a missing table means "as it is".
   const [partySize, setPartySize] = useState<number | null>(null);
@@ -91,15 +91,11 @@ export function ChangeReservationDialog({
     return () => opener?.focus();
   }, []);
 
-  useEffect(() => {
-    if (confirmingDiscard) keepRef.current?.focus();
-  }, [confirmingDiscard]);
-
+  // While "Discard your changes?" is open, Escape answers it instead (ConfirmDialog).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || change.isPending) return;
-      if (confirmingDiscard) setConfirmingDiscard(false);
-      else if (dirty) setConfirmingDiscard(true);
+      if (e.key !== 'Escape' || change.isPending || confirmingDiscard) return;
+      if (dirty) setConfirmingDiscard(true);
       else onClose();
     };
     document.addEventListener('keydown', onKeyDown);
@@ -297,40 +293,29 @@ export function ChangeReservationDialog({
 
             {formError && <ErrorNotice message={formError} />}
 
-            {confirmingDiscard ? (
-              <div>
-                <p className="modify-dialog__discard-title">Discard your changes?</p>
-                <div className="modify-dialog__actions">
-                  <button
-                    ref={keepRef}
-                    type="button"
-                    className="modify-dialog__secondary"
-                    onClick={() => setConfirmingDiscard(false)}
-                  >
-                    Keep editing
-                  </button>
-                  <button type="button" className="modify-dialog__danger" onClick={onClose}>
-                    Discard
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="modify-dialog__actions">
-                <button type="button" className="modify-dialog__secondary" onClick={requestClose}>
-                  Close
-                </button>
-                <button
-                  type="submit"
-                  className="modify-dialog__primary"
-                  disabled={change.isPending}
-                >
-                  {change.isPending ? 'Saving changes…' : 'Save changes'}
-                </button>
-              </div>
-            )}
+            <div className="modify-dialog__actions">
+              <button type="button" className="modify-dialog__secondary" onClick={requestClose}>
+                Close
+              </button>
+              <button type="submit" className="modify-dialog__primary" disabled={change.isPending}>
+                {change.isPending ? 'Saving changes…' : 'Save changes'}
+              </button>
+            </div>
           </form>
         )}
       </div>
+
+      {/* Above the dialog: the reservation cannot be edited until the question is answered. */}
+      {confirmingDiscard && (
+        <ConfirmDialog
+          title="Discard your changes?"
+          text="The changes you made to this reservation will be lost."
+          keepLabel="Keep editing"
+          confirmLabel="Discard"
+          onKeep={() => setConfirmingDiscard(false)}
+          onConfirm={onClose}
+        />
+      )}
     </div>,
     document.body,
   );
