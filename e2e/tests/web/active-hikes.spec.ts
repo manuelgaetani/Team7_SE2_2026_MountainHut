@@ -102,27 +102,35 @@ test.describe('MH-21 UI: Active hikes for the staff', () => {
     await expect(titles).toHaveText([missing, soon, late]);
   });
 
-  test('a planned hike and a hike over are not active, and cannot be checked in', async ({
+  // MH-24: a hike past its expected return stays active, as overdue, until the hiker closes it;
+  // only a closed hike is past. Neither can be checked in any more.
+  test('a planned hike, a hike past its return and a closed one cannot be checked in', async ({
     page,
     employeeUser,
     registeredUser,
+    loggedInRequest,
   }) => {
     const tag = randomUUID().slice(0, 8);
     const tomorrow = `Monte Bove ${tag}`;
     const yesterday = `Monte Priora ${tag}`;
+    const closed = `Monte Sibilla ${tag}`;
     hikeOf(registeredUser.email, tomorrow, planned());
     hikeOf(registeredUser.email, yesterday, over());
+    const closedId = hikeOf(registeredUser.email, closed, over());
+    expect((await loggedInRequest.post(`/api/hikes/${closedId}/complete`)).status()).toBe(200);
 
     await signIn(page, employeeUser);
     await openStaffHikes(page, tag);
 
-    await expect(page.getByText('No hike matches the search.')).toBeVisible();
+    await expect(tab(page, 'Active')).toContainText('1');
+    await expect(card(page, yesterday)).toContainText('Overdue');
+    await expect(page.getByRole('button', { name: 'Check in' })).toHaveCount(0);
     await tab(page, 'Planned').click();
     await expect(card(page, tomorrow)).toContainText('Planned');
     await expect(card(page, tomorrow)).not.toContainText('Due back');
     await expect(page.getByRole('button', { name: 'Check in' })).toHaveCount(0);
     await tab(page, 'Past').click();
-    await expect(card(page, yesterday)).toContainText('Past');
+    await expect(card(page, closed)).toContainText('Completed');
     await expect(page.getByRole('button', { name: 'Check in' })).toHaveCount(0);
   });
 
