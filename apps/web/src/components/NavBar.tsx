@@ -166,11 +166,11 @@ export function NavBar() {
         </>
       ) : (
         <>
-          <NavLink to="/book" className={navClass} onClick={closeMenu}>
-            Book a table
-          </NavLink>
           <NavLink to="/availability" className={navClass} onClick={closeMenu}>
             Availability
+          </NavLink>
+          <NavLink to="/book" className={navClass} onClick={closeMenu}>
+            Book a table
           </NavLink>
           <NavLink to="/meals" className={navClass} onClick={closeMenu}>
             Meal times &amp; menu

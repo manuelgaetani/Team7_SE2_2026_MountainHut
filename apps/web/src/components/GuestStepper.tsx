@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import './Menu.css';
 
 export const MIN_GUESTS = 1;
 
@@ -61,16 +62,22 @@ export function GuestStepper({
           −
         </button>
         {editable ? (
-          <input
-            type="text"
-            inputMode="numeric"
-            className="stepper__value stepper__input"
-            aria-labelledby={labelId}
-            value={cleared ? '' : value}
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => type(e.target.value)}
-            onBlur={() => setCleared(false)}
-          />
+          <>
+            <input
+              type="text"
+              inputMode="numeric"
+              className="stepper__value stepper__input"
+              aria-labelledby={labelId}
+              value={cleared ? '' : value}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => type(e.target.value)}
+              onBlur={() => setCleared(false)}
+            />
+            {/* A text box does not announce the changes made with the buttons. */}
+            <span className="visually-hidden" aria-live="polite">
+              {value}
+            </span>
+          </>
         ) : (
           <output className="stepper__value" aria-live="polite" aria-labelledby={labelId}>
             {value}
