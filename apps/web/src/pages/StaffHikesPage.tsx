@@ -6,6 +6,7 @@ import { useCurrentUser } from '../api/useAuth.ts';
 import { useStaffHikes } from '../api/useHikes.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { HikeCard } from '../components/HikeCard.tsx';
+import { HutHero } from '../components/HutHero.tsx';
 import { apiErrorMessage } from '../lib/errors.ts';
 import { useNow } from '../lib/useNow.ts';
 import { hikeState, nowMoment, type HikeState } from '../lib/hikeState.ts';
@@ -161,16 +162,11 @@ export function StaffHikesPage() {
 
   return (
     <div className="staff-page">
-      <header className="staff-hero">
-        <div className="staff-hero__inner">
-          <p className="staff-hero__breadcrumb">Staff area / Hikes</p>
-          <h1 className="staff-hero__title">Hikes</h1>
-          <p className="staff-hero__subtitle">
-            Who is out now, where, and when they are expected back. Check in a hiker who left
-            without doing it.
-          </p>
-        </div>
-      </header>
+      <HutHero
+        eyebrow="Staff area / Hikes"
+        title="Hikes"
+        subtitle="Monitor active, planned, and past hikes, check in departing hikers, and review contact details."
+      />
       <div className="staff-page__body staff-hikes">{content}</div>
     </div>
   );

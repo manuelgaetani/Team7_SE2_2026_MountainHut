@@ -123,7 +123,10 @@ describe('MealsPage', () => {
     const fetchMock = stubMeals();
     renderAt('/meals');
 
-    expect(screen.getByRole('heading', { level: 1, name: TEXT.title })).toBeVisible();
+    const title = screen.getByRole('heading', { level: 1, name: TEXT.title });
+    expect(title).toBeVisible();
+    // The same photo header as Book a table and Register a hike.
+    expect(title.closest('.hero')).not.toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent(TEXT.loading);
     expect(screen.getByLabelText(TEXT.date)).toHaveTextContent(shownDate(TODAY));
 

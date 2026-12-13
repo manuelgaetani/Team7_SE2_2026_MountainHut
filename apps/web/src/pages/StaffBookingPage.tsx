@@ -17,6 +17,9 @@ import { useCreateStaffBooking } from '../api/useStaffBookings.ts';
 import { DateField } from '../components/DateField.tsx';
 import { GuestStepper } from '../components/GuestStepper.tsx';
 import { HikerPicker } from '../components/HikerPicker.tsx';
+import { HutHero } from '../components/HutHero.tsx';
+import { UtensilsIcon } from '../components/MenuIcons.tsx';
+import { MenuPreviewDialog } from '../components/MenuPreviewDialog.tsx';
 import { RequirementsEditor } from '../components/RequirementsEditor.tsx';
 import { StaffBookingDoneDialog } from '../components/StaffBookingDoneDialog.tsx';
 import { StaffBookingErrorDialog } from '../components/StaffBookingErrorDialog.tsx';
@@ -32,13 +35,7 @@ import './BookingPage.css';
 import '../components/ModifyBookingDialog.css';
 import './StaffBookingPage.css';
 import { apiErrorMessage } from '../lib/errors.ts';
-import { RequirementLine } from '../components/RequirementLine.tsx';
-import {
-  draftErrors,
-  isFilled,
-  toRequirement,
-  type RequirementDraft,
-} from '../lib/requirements.ts';
+import { draftErrors, toRequirement, type RequirementDraft } from '../lib/requirements.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 
 const FOOTER_TEXT: Record<HikerMode, string> = {
@@ -130,6 +127,7 @@ function StaffBookingForm({ onReset }: { onReset: () => void }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const keepRef = useRef<HTMLButtonElement>(null);
+  const [showingMenu, setShowingMenu] = useState(false);
   const [done, setDone] = useState<{ summary: string; result: StaffBookingResult } | null>(null);
 
   const schedule = useSchedule(date);
@@ -242,12 +240,24 @@ function StaffBookingForm({ onReset }: { onReset: () => void }) {
               {errors.slotId}
             </p>
           )}
+          {slot && (
+            <button
+              type="button"
+              className="pill pill--outline summary__menu staff-booking__menu"
+              aria-haspopup="dialog"
+              onClick={() => setShowingMenu(true)}
+            >
+              <UtensilsIcon className="summary__menu-icon" />
+              See the menu
+            </button>
+          )}
           <GuestStepper
             id="booking-party"
             label="Number of people"
             hint={null}
             value={guests}
             max={slotFree}
+            editable
             onChange={setPartySize}
           />
           {errors.partySize && (
@@ -273,29 +283,10 @@ function StaffBookingForm({ onReset }: { onReset: () => void }) {
             </p>
           )}
 
-          <div className="card__recap">
-            {summary && <strong>{summary}</strong>}
-            {guests >= 1 && <strong>{people(guests)}</strong>}
-            {requirements.some(isFilled) && (
-              <ul className="card__requirements" aria-label="Requirements of the party">
-                {requirements.filter(isFilled).map((r) => (
-                  <li key={r.key}>
-                    <RequirementLine requirement={toRequirement(r)} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <p className="card__hint">* Required fields</p>
-        </section>
-      </div>
-
-      <div className="action-bar">
-        <div className="action-bar__inner">
-          {confirmingDiscard ? (
-            <>
-              <p className="action-bar__text action-bar__discard">Discard this booking?</p>
-              <div className="action-bar__buttons">
+          <div className="summary__footer">
+            {confirmingDiscard ? (
+              <>
+                <p className="staff-booking__discard">Discard this booking?</p>
                 <button
                   ref={keepRef}
                   type="button"
@@ -311,12 +302,14 @@ function StaffBookingForm({ onReset }: { onReset: () => void }) {
                 >
                   Discard
                 </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="action-bar__text">{FOOTER_TEXT[hiker.mode]}</p>
-              <div className="action-bar__buttons">
+              </>
+            ) : (
+              <>
+                <p className="card__hint">{FOOTER_TEXT[hiker.mode]}</p>
+                <button type="submit" className="cta" disabled={createBooking.isPending}>
+                  {createBooking.isPending ? 'Creating…' : 'Create booking'}
+                  <span aria-hidden="true">→</span>
+                </button>
                 <button
                   type="button"
                   className="modify-dialog__secondary"
@@ -324,19 +317,20 @@ function StaffBookingForm({ onReset }: { onReset: () => void }) {
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="modify-dialog__primary"
-                  disabled={createBooking.isPending}
-                >
-                  {createBooking.isPending ? 'Creating…' : 'Create booking'}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+              </>
+            )}
+          </div>
+          <p className="card__hint">* Required fields</p>
+        </section>
       </div>
 
+      {showingMenu && slot && (
+        <MenuPreviewDialog
+          slot={slot}
+          eyebrow="Time slot menu"
+          onClose={() => setShowingMenu(false)}
+        />
+      )}
       {done && <StaffBookingDoneDialog {...done} onClose={onReset} />}
       {formError && (
         <StaffBookingErrorDialog message={formError} onClose={() => setFormError(null)} />
@@ -368,15 +362,11 @@ export function StaffBookingPage() {
 
   return (
     <div className="staff-page">
-      <header className="staff-hero">
-        <div className="staff-hero__inner">
-          <p className="staff-hero__breadcrumb">Staff area / Bookings</p>
-          <h1 className="staff-hero__title">New booking</h1>
-          <p className="staff-hero__subtitle">
-            Book a visit on behalf of a hiker. Find an existing profile or add someone new.
-          </p>
-        </div>
-      </header>
+      <HutHero
+        eyebrow="Staff area / Bookings"
+        title="New booking"
+        subtitle="Create a meal reservation on behalf of a hiker, using an existing profile or adding a new guest."
+      />
       <div className="staff-page__body">{content}</div>
     </div>
   );
