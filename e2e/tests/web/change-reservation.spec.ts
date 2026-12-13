@@ -165,13 +165,25 @@ test.describe('MH-13 UI: Change a reservation from the floor plan', () => {
     const dialog = await openChange(page, slotId, 'Mario Rossi');
     await dialog.getByRole('button', { name: 'More guests' }).click();
 
+    // The question is a popup above the dialog: the reservation cannot be edited until it is
+    // answered, and Escape or Keep editing go back to it.
+    const discard = page.getByRole('alertdialog', { name: 'Discard your changes?' });
     await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
-    await expect(dialog.getByText('Discard your changes?')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Keep editing' }).click();
-    await expect(dialog.getByText('Discard your changes?')).toHaveCount(0);
+    await expect(discard).toContainText('The changes you made to this reservation will be lost.');
+    expect(
+      await page.locator('.change-reservation').evaluate((el) => el.closest('[inert]') !== null),
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(discard).toHaveCount(0);
+    await expect(dialog).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
-    await dialog.getByRole('button', { name: 'Discard' }).click();
+    await discard.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(discard).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await discard.getByRole('button', { name: 'Discard' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Groups' })).toContainText(
       'Mario Rossi · 3 people',
