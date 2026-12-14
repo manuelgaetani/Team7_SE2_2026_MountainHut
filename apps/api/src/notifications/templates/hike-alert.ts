@@ -48,11 +48,11 @@ const hours = (count: number): string => (count === 1 ? '1 hour' : `${count} hou
 export function hikeAlertEmail(data: HikeAlertData): EmailContent {
   const late = data.kind === 'OVERDUE';
   const subject = late
-    ? `Overdue hiker: ${data.hikerName} is ${hours(data.hoursOverdue ?? 0)} late`
+    ? `Missing hiker: ${data.hikerName} is ${hours(data.hoursOverdue ?? 0)} late`
     : `Hiker back: ${data.hikerName} has completed the hike`;
   const intro = late
     ? `${data.hikerName} has not marked the hike as completed ${hours(data.hoursOverdue ?? 0)} after the expected return. Assess the situation and, if needed, start the safety procedure.`
-    : `${data.hikerName}, reported as overdue, has marked the hike as completed${
+    : `${data.hikerName}, reported as missing, has marked the hike as completed${
         data.completedAt ? ` on ${formatInstant(data.completedAt, data.timeZone)}` : ''
       }. No further alerts will be sent for this hike.`;
 

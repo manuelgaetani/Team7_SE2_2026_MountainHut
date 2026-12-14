@@ -216,7 +216,7 @@ describe('HIKE_STATE_LABEL', () => {
       UNDER_WAY: 'Under way',
       NO_CHECK_IN: 'No check-in',
       LATE: 'Late',
-      OVERDUE: 'Overdue',
+      OVERDUE: 'Missing',
       PAST: 'Past',
       COMPLETED: 'Completed',
       CANCELLED: 'Cancelled',
