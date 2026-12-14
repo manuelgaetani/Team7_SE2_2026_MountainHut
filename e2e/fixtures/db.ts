@@ -190,6 +190,19 @@ export function insertHike(
   );
 }
 
+// MH-24: the alerts stored for a hike, in the order they were stored: the hours sent and the hours
+// missed while the check was not running (skipped, never sent).
+export function hikeAlerts(
+  hikeId: number,
+): { id: number; kind: 'OVERDUE' | 'RETURNED'; hoursOverdue: number | null; skipped: boolean }[] {
+  const json = sql(
+    `SELECT COALESCE(json_agg(json_build_object('id', id, 'kind', kind,
+       'hoursOverdue', hours_overdue, 'skipped', skipped) ORDER BY id), '[]')
+     FROM hike_alerts WHERE hike_id = ${Number(hikeId)};`,
+  );
+  return JSON.parse(json) as ReturnType<typeof hikeAlerts>;
+}
+
 // Deletes a hike, as if it had never been registered (MH-21: a check-in on a hike that is gone).
 export function deleteHike(id: number): void {
   sql(`DELETE FROM hikes WHERE id = ${Number(id)};`);

@@ -7,13 +7,23 @@ export type ToastKind = 'ok' | 'error';
 export interface ToastAction {
   label: string;
   onClick: () => void;
+  /** Keeps the toast after the press, e.g. a summary that stays on screen. */
+  keep?: boolean;
 }
 
 export interface ToastInput {
   kind?: ToastKind;
   message: string;
-  /** A button in the toast, e.g. Undo. Pressing it closes the toast without calling onExpire. */
+  /**
+   * A button in the toast, e.g. Undo. Pressing it closes the toast without calling onExpire,
+   * unless the action keeps it.
+   */
   action?: ToastAction;
+  /**
+   * How long the toast stays, in ms; by default TOAST_MS, or ACTION_TOAST_MS with an action.
+   * null keeps it until it is dismissed.
+   */
+  durationMs?: number | null;
   /** Called when the toast goes away for any other reason: timeout, × button, dismiss, page left. */
   onExpire?: () => void;
 }
