@@ -131,7 +131,7 @@ function StaffHikesList({ canAccessEmergency }: { canAccessEmergency: boolean })
                 hiker={hike.hiker}
                 canCheckIn
                 canAccessEmergency={canAccessEmergency}
-                now={nowDate}
+                now={now}
               />
             ))}
           </div>

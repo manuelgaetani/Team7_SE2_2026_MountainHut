@@ -12,7 +12,6 @@ import {
   type HikeState,
 } from '../lib/hikeState.ts';
 import { isHikeOverdue } from '../lib/hikeEmergency.ts';
-import { HIKE_STATE_LABEL, returnCountdown, type HikeState } from '../lib/hikeState.ts';
 import '../pages/MyBookingsPage.css';
 import { CompleteHikeAction } from './CompleteHikeAction.tsx';
 import { useToast } from './useToast.ts';
