@@ -4,6 +4,7 @@ import { PrismaService } from '../infrastructure/prisma/prisma.service.js';
 import { Mailer } from './mailer.js';
 import { NotificationService } from './notification.service.js';
 import type { BookingConfirmationData } from './templates/booking-confirmation.js';
+import type { HikeAlertData } from './templates/hike-alert.js';
 
 describe('NotificationService', () => {
   let service: NotificationService;
@@ -245,6 +246,89 @@ describe('NotificationService', () => {
 
     it('sends nothing to a hiker without email', async () => {
       const status = await service.sendBookingChange({ userId: 7, email: null }, booking);
+
+      expect(status).toBe('SKIPPED');
+      expect(mailer.send).not.toHaveBeenCalled();
+    });
+  });
+
+  // MH-24: one email per staff member for each hike alert, recorded with the alert (R6, R7).
+  describe('sendHikeAlert', () => {
+    const staffMember = { userId: 3, email: 'warden@example.com' };
+    const alert: HikeAlertData = {
+      kind: 'OVERDUE',
+      hoursOverdue: 3,
+      hikerName: 'Anna Bianchi',
+      hikerPhone: '+39 333 111 2222',
+      destination: 'Monte Vettore',
+      returnAt: '2026-12-11T18:00',
+      completedAt: null,
+      timeZone: 'Europe/Rome',
+      link: 'https://hut.example.com/staff/hikes',
+    };
+
+    it('emails the OVERDUE alert and records it as HIKE_OVERDUE with the alert', async () => {
+      mailer.send.mockResolvedValue(undefined);
+
+      const status = await service.sendHikeAlert(staffMember, 31, alert);
+
+      expect(status).toBe('SENT');
+      expect(mailer.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'warden@example.com',
+          subject: 'Overdue hiker: Anna Bianchi is 3 hours late',
+        }),
+      );
+      expect(prisma.notification.create).toHaveBeenCalledWith({
+        data: {
+          type: 'HIKE_OVERDUE',
+          recipient: 'warden@example.com',
+          subject: 'Overdue hiker: Anna Bianchi is 3 hours late',
+          status: 'SENT',
+          error: null,
+          userId: 3,
+          bookingId: null,
+          hikeAlertId: 31,
+        },
+      });
+    });
+
+    it('records the RETURNED alert as HIKE_RETURNED', async () => {
+      mailer.send.mockResolvedValue(undefined);
+
+      await service.sendHikeAlert(staffMember, 32, {
+        ...alert,
+        kind: 'RETURNED',
+        hoursOverdue: null,
+        completedAt: new Date('2026-12-11T19:40:00.000Z'),
+      });
+
+      expect(prisma.notification.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          type: 'HIKE_RETURNED',
+          subject: 'Hiker back: Anna Bianchi has completed the hike',
+          hikeAlertId: 32,
+        }),
+      });
+    });
+
+    it('records a failed email as FAILED and does not try again (R7)', async () => {
+      mailer.send.mockRejectedValue(new Error('SMTP down'));
+
+      await expect(service.sendHikeAlert(staffMember, 31, alert)).resolves.toBe('FAILED');
+      expect(mailer.send).toHaveBeenCalledOnce();
+      expect(prisma.notification.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          type: 'HIKE_OVERDUE',
+          status: 'FAILED',
+          error: 'SMTP down',
+          hikeAlertId: 31,
+        }),
+      });
+    });
+
+    it('sends nothing to a staff member without email', async () => {
+      const status = await service.sendHikeAlert({ userId: 3, email: null }, 31, alert);
 
       expect(status).toBe('SKIPPED');
       expect(mailer.send).not.toHaveBeenCalled();

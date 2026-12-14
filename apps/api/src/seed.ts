@@ -755,6 +755,18 @@ async function seedHikes(
       returnAt: momentAt(0, '19:30'),
       checkedInAt: localInstantAt(0, '08:05'),
     },
+    // Overdue (MH-24) — Sara Conti: expected back at 07:00 and never completed, so the staff get
+    // the first alert at 09:00 of the demo day and one more every hour until 13:00.
+    {
+      hikerId: hikerIdOf('sara.conti@mountainhut.com'),
+      predefinedHikeId: predefinedIds.get('Monte Vettoretto') ?? null,
+      destination: 'Monte Vettoretto',
+      route: 'From Forca di Presta along the grassy south ridge',
+      passagePoints: ['Forca di Presta'],
+      departureAt: momentAt(0, '05:00'),
+      returnAt: momentAt(0, '07:00'),
+      checkedInAt: localInstantAt(0, '05:05'),
+    },
     // Planned (tomorrow) — Demo Hiker: enables demonstrating overlap rejection in MH-20.
     {
       hikerId: hikerIdOf('hiker@mountainhut.com'),
@@ -805,7 +817,9 @@ async function seedHikes(
     await prisma.hike.create({ data: hike });
   }
 
-  console.log(`Seeded ${demoHikes.length} hikes (4 active today, 2 planned, 2 past)`);
+  console.log(
+    `Seeded ${demoHikes.length} hikes (4 active today, 1 overdue today, 2 planned, 2 past)`,
+  );
 }
 
 // With --on-start (how the Docker image runs it at every start) the seed runs only when

@@ -62,12 +62,14 @@ const soon = hike({
   returnDate: '2026-11-28',
 });
 const out = hike({ id: 2, checkedInAt: '2026-11-26T06:55:00.000Z' });
+// MH-24: completed by the hiker, so it is over; an open hike stays overdue in Active.
 const past = hike({
   id: 1,
   destination: 'Pizzo del Diavolo',
   departureDate: '2026-11-20',
   returnDate: '2026-11-20',
   hiker: luca,
+  completedAt: '2026-11-20T15:40:00.000Z',
 });
 
 const asStaff = (hikes: () => Response, me: unknown = employee) =>
@@ -440,19 +442,141 @@ describe('StaffHikesPage (MH-21)', () => {
       expect(tab(TEXT.planned)).toHaveTextContent('0');
     });
 
-    it('moves an active hike to Past at its expected return', async () => {
+    // MH-24: a hike still open at its expected return stays watched, as Late.
+    it('keeps an active hike in Active, as Late, at its expected return', async () => {
       vi.setSystemTime(new Date(2026, 10, 26, 16, 59, 40));
       asStaff(() => json([out]));
       renderAt('/staff/hikes');
-      expect(
-        within(await screen.findByRole('article', { name: 'Monte Vettore' })).getByText(
-          'Due back now',
-        ),
-      ).toBeVisible();
+      const card = within(await screen.findByRole('article', { name: 'Monte Vettore' }));
+      expect(card.getByText('Due back now')).toBeVisible();
+      expect(card.getByText(MH21.underWay)).toBeVisible();
 
       act(() => vi.advanceTimersByTime(30_000));
-      expect(await screen.findByText(TEXT.noneOut)).toBeInTheDocument();
-      expect(tab(TEXT.past)).toHaveTextContent('1');
+      expect(await card.findByText('Late')).toBeVisible();
+      expect(tab(TEXT.active)).toHaveTextContent('1');
+      expect(tab(TEXT.past)).toHaveTextContent('0');
     });
+  });
+});
+
+// MH-24: the hikes still open after their expected return stay in Active, flagged late and then
+// overdue (2 hours after the return), the most urgent first. "Now" is Thursday 26 November 2026,
+// 10:00.
+describe('StaffHikesPage (MH-24)', () => {
+  const MH24 = { late: 'Late', overdue: 'Overdue' } as const;
+
+  // Back at 07:30: 2h 30m late, overdue.
+  const corvo = hike({
+    id: 11,
+    destination: 'Monte Corvo',
+    departureTime: '05:00',
+    returnTime: '07:30',
+    hiker: luca,
+  });
+  // Back at 09:15: 45 minutes late.
+  const berro = hike({
+    id: 12,
+    destination: 'Pizzo Berro',
+    departureTime: '06:00',
+    returnTime: '09:15',
+    checkedInAt: '2026-11-26T05:05:00.000Z',
+  });
+  // Started at 08:00 without a check-in, back at 18:00.
+  const bove = hike({
+    id: 13,
+    destination: 'Monte Bove',
+    departureTime: '08:00',
+    returnTime: '18:00',
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 26, 10, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the late and overdue hikes in Active and counts them', async () => {
+    asStaff(() => json([later, bove, berro, corvo, out, past]));
+    renderAt('/staff/hikes');
+    await screen.findByRole('article', { name: 'Monte Corvo' });
+    expect(tab(TEXT.active)).toHaveTextContent('4');
+    expect(tab(TEXT.planned)).toHaveTextContent('1');
+    expect(tab(TEXT.past)).toHaveTextContent('1');
+  });
+
+  it('puts the overdue hikes first, then the late ones, then the ones without a check-in', async () => {
+    asStaff(() => json([out, bove, berro, corvo]));
+    renderAt('/staff/hikes');
+    await screen.findByRole('article', { name: 'Monte Corvo' });
+    expect(titles()).toEqual(['Monte Corvo', 'Pizzo Berro', 'Monte Bove', 'Monte Vettore']);
+  });
+
+  it('flags an overdue hike with how late the hiker is and their contacts', async () => {
+    asStaff(() => json([corvo]));
+    renderAt('/staff/hikes');
+    const card = within(await screen.findByRole('article', { name: 'Monte Corvo' }));
+    expect(card.getByText(MH24.overdue)).toBeVisible();
+    expect(card.getByText('2h 30m late')).toBeVisible();
+    expect(card.getByText('Luca Verdi')).toBeVisible();
+    expect(card.queryByRole('button', { name: 'Check in' })).toBeNull();
+  });
+
+  it('flags a late hike, not yet overdue, with how late the hiker is', async () => {
+    asStaff(() => json([berro]));
+    renderAt('/staff/hikes');
+    const card = within(await screen.findByRole('article', { name: 'Pizzo Berro' }));
+    expect(card.getByText(MH24.late)).toBeVisible();
+    expect(card.getByText('45m late')).toBeVisible();
+    expect(card.queryByText(MH24.overdue)).toBeNull();
+  });
+
+  // The MH-24 clarification: a hiker who marks the safe arrival leaves the active hikes.
+  it('moves an overdue hike to Past, as Completed, once the hiker has closed it', async () => {
+    const closedAt = new Date(2026, 10, 26, 9, 50).toISOString();
+    asStaff(() => json([{ ...corvo, completedAt: closedAt }]));
+    renderAt('/staff/hikes');
+    expect(await screen.findByText(TEXT.noneOut)).toBeInTheDocument();
+    fireEvent.click(tab(TEXT.past));
+    const card = within(screen.getByRole('article', { name: 'Monte Corvo' }));
+    expect(card.getAllByText('Completed')).toHaveLength(2);
+    expect(card.queryByText(/late/)).toBeNull();
+  });
+
+  // The emergency is over only when the hiker marks the hike done, however old it is.
+  it('keeps a hike nobody closed overdue in Active, days after its expected return', async () => {
+    asStaff(() =>
+      json([
+        hike({
+          id: 14,
+          destination: 'Monte Argentella',
+          departureDate: '2026-11-23',
+          returnDate: '2026-11-23',
+          returnTime: '10:00',
+        }),
+      ]),
+    );
+    renderAt('/staff/hikes');
+    const card = within(await screen.findByRole('article', { name: 'Monte Argentella' }));
+    expect(card.getByText(MH24.overdue)).toBeVisible();
+    expect(card.getByText('3d late')).toBeVisible();
+    expect(tab(TEXT.active)).toHaveTextContent('1');
+    expect(tab(TEXT.past)).toHaveTextContent('0');
+  });
+
+  it('turns a late hike overdue 2 hours after its expected return, without new data', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date(2026, 10, 26, 11, 14, 40));
+    asStaff(() => json([berro]));
+    renderAt('/staff/hikes');
+    const card = within(await screen.findByRole('article', { name: 'Pizzo Berro' }));
+    expect(card.getByText(MH24.late)).toBeVisible();
+
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(await card.findByText(MH24.overdue)).toBeVisible();
+    expect(card.getByText('2h late')).toBeVisible();
   });
 });

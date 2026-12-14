@@ -1,12 +1,14 @@
-import { hikeMoment, type RegisteredHike } from '@mountain-hut/shared';
+import { HIKE_OVERDUE_FIRST_HOUR, hikeMoment, type RegisteredHike } from '@mountain-hut/shared';
 import { fromIsoDate, toIsoDate } from './dates.ts';
 
 export type HikeState =
-  'PLANNED' | 'UNDER_WAY' | 'NO_CHECK_IN' | 'PAST' | 'COMPLETED' | 'CANCELLED';
+  'PLANNED' | 'UNDER_WAY' | 'NO_CHECK_IN' | 'LATE' | 'OVERDUE' | 'PAST' | 'COMPLETED' | 'CANCELLED';
 export const HIKE_STATE_LABEL: Record<HikeState, string> = {
   PLANNED: 'Planned',
   UNDER_WAY: 'Under way',
   NO_CHECK_IN: 'No check-in',
+  LATE: 'Late',
+  OVERDUE: 'Overdue',
   PAST: 'Past',
   COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
@@ -57,6 +59,29 @@ export function returnCountdown(hike: RegisteredHike, now: Date): string {
   );
   return minutes <= 0 ? 'Due back now' : `Due back in ${compact(minutes)}`;
 }
+
+// Whole minutes since the expected return; negative before it.
+const minutesLate = (hike: RegisteredHike, now: Date): number =>
+  Math.floor((now.getTime() - localDate(hike.returnDate, hike.returnTime).getTime()) / 60_000);
+
+// MH-24: for the staff, an open hike is still watched after its expected return: late at first,
+// overdue from 2 hours after it, when the API starts alerting the staff. It stays overdue, however
+// old, until the hiker marks it done: only then the emergency is over (MH-24 clarification, and
+// the PO's answer on MH-25). A closed hike is completed or cancelled as for the hiker (MH-22).
+export function staffHikeState(hike: RegisteredHike, now: Date): HikeState {
+  const state = hikeState(hike, nowMoment(now));
+  if (state !== 'PAST') return state;
+  return minutesLate(hike, now) >= HIKE_OVERDUE_FIRST_HOUR * 60 ? 'OVERDUE' : 'LATE';
+}
+
+// MH-24: how long the hiker is late, for the late and overdue hikes.
+export function lateBy(hike: RegisteredHike, now: Date): string {
+  const minutes = minutesLate(hike, now);
+  return minutes <= 0 ? 'Due back now' : `${compact(minutes)} late`;
+}
+
+// MH-24: the states of an open hike after its expected return, flagged to the staff.
+export const isLate = (state: HikeState): boolean => state === 'LATE' || state === 'OVERDUE';
 
 // The hikes listed as past: the expected return has come, or the hiker closed the hike (MH-22).
 export const isPast = (state: HikeState): boolean =>
