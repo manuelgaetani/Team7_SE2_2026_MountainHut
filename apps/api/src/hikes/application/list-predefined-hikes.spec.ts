@@ -126,13 +126,12 @@ describe('toRegisteredHike', () => {
       });
     });
 
-    it('sends the party size and the members in their order, with only name and phone', () => {
+    it('sends the party size and the members in their order, with names and phone only', () => {
       const partyMembers = [
-        { name: 'Marco Bianchi', phone: '+39 333 999 8888' },
-        { name: 'Luca Verdi', phone: null },
-        { name: null, phone: '+39 347 000 1111' },
+        { firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' },
+        { firstName: 'Luca', lastName: 'Verdi', phone: null },
       ];
-      // A member read with more columns than the contract: only name and phone go out.
+      // A member read with more columns than the contract: only names and phone go out.
       const stored = partyMembers.map((m, position) => ({ ...m, position }));
       const res = toRegisteredHike({ ...base, partySize: 4, partyMembers: stored });
       expect(res.partySize).toBe(4);

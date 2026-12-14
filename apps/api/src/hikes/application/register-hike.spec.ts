@@ -138,43 +138,32 @@ describe('RegisterHike', () => {
       expect(res.passagePoints).toEqual([]);
     });
 
-    // MH-23: the party size and the other members of the party, both optional.
+    // MH-23: the party size and the other members of the party, both optional. Each member has
+    // a first and a last name, and the phone if known (story clarifications).
     describe('party (MH-23)', () => {
+      const marco = { firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' };
+      const luca = { firstName: 'Luca', lastName: 'Verdi', phone: '+39 347 000 1111' };
+
       it('saves the party size and the members in the order given, and returns them', async () => {
         const res = await useCase.execute(
           1,
-          input({
-            partySize: 3,
-            partyMembers: [
-              { name: 'Marco Bianchi', phone: '+39 333 999 8888' },
-              { name: 'Luca Verdi', phone: '+39 347 000 1111' },
-            ],
-          }),
+          input({ partySize: 3, partyMembers: [marco, luca] }),
           NOW,
         );
-        const party = {
-          partySize: 3,
-          partyMembers: [
-            { name: 'Marco Bianchi', phone: '+39 333 999 8888' },
-            { name: 'Luca Verdi', phone: '+39 347 000 1111' },
-          ],
-        };
+        const party = { partySize: 3, partyMembers: [marco, luca] };
         expect(repo.create).toHaveBeenCalledWith(expect.objectContaining(party));
         expect(res).toMatchObject(party);
       });
 
-      it('saves a missing name or phone of a member as null', async () => {
+      it('saves a missing phone of a member as null', async () => {
         await useCase.execute(
           1,
-          input({ partyMembers: [{ name: 'Luca Verdi' }, { phone: '+39 347 000 1111' }] }),
+          input({ partyMembers: [{ firstName: 'Luca', lastName: 'Verdi' }] }),
           NOW,
         );
         expect(repo.create).toHaveBeenCalledWith(
           expect.objectContaining({
-            partyMembers: [
-              { name: 'Luca Verdi', phone: null },
-              { name: null, phone: '+39 347 000 1111' },
-            ],
+            partyMembers: [{ firstName: 'Luca', lastName: 'Verdi', phone: null }],
           }),
         );
       });
@@ -188,12 +177,9 @@ describe('RegisterHike', () => {
       });
 
       it('saves the members without the party size', async () => {
-        await useCase.execute(1, input({ partyMembers: [{ name: 'Luca Verdi' }] }), NOW);
+        await useCase.execute(1, input({ partyMembers: [marco] }), NOW);
         expect(repo.create).toHaveBeenCalledWith(
-          expect.objectContaining({
-            partySize: null,
-            partyMembers: [{ name: 'Luca Verdi', phone: null }],
-          }),
+          expect.objectContaining({ partySize: null, partyMembers: [marco] }),
         );
       });
 

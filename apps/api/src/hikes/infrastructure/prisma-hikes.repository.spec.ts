@@ -14,10 +14,10 @@ import { PrismaHikesRepository } from './prisma-hikes.repository.js';
 
 const MAX_DB_INT = 2_147_483_647;
 
-// MH-23: what the repository asks Prisma for the members: name and phone, by position.
+// MH-23: what the repository asks Prisma for the members: both names and phone, by position.
 const WITH_PARTY = {
   partyMembers: {
-    select: { name: true, phone: true },
+    select: { firstName: true, lastName: true, phone: true },
     orderBy: { position: 'asc' },
   },
 };
@@ -481,9 +481,9 @@ describe('PrismaHikesRepository', () => {
   // MH-23: the party of the hike.
   describe('party (MH-23)', () => {
     const members = [
-      { name: 'Marco Bianchi', phone: '+39 333 999 8888' },
-      { name: 'Luca Verdi', phone: null },
-      { name: null, phone: '+39 347 000 1111' },
+      { firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' },
+      { firstName: 'Luca', lastName: 'Verdi', phone: null },
+      { firstName: 'Giulia', lastName: 'Neri', phone: '+39 347 000 1111' },
     ];
 
     it('stores the party size and creates the members in the order given', async () => {
@@ -494,9 +494,9 @@ describe('PrismaHikesRepository', () => {
           partySize: 4,
           partyMembers: {
             create: [
-              { position: 0, name: 'Marco Bianchi', phone: '+39 333 999 8888' },
-              { position: 1, name: 'Luca Verdi', phone: null },
-              { position: 2, name: null, phone: '+39 347 000 1111' },
+              { position: 0, firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' },
+              { position: 1, firstName: 'Luca', lastName: 'Verdi', phone: null },
+              { position: 2, firstName: 'Giulia', lastName: 'Neri', phone: '+39 347 000 1111' },
             ],
           },
         }),
@@ -534,7 +534,9 @@ describe('PrismaHikesRepository', () => {
       );
       expect(first).toMatchObject({
         partySize: null,
-        partyMembers: { create: [{ position: 0, name: 'Luca Verdi', phone: null }] },
+        partyMembers: {
+          create: [{ position: 0, firstName: 'Luca', lastName: 'Verdi', phone: null }],
+        },
       });
       expect(second).toMatchObject({ partySize: 3, partyMembers: { create: [] } });
     });
@@ -579,6 +581,55 @@ describe('PrismaHikesRepository', () => {
       await expect(
         repository.complete(12, new Date('2026-11-28T15:20:00.000Z'), true),
       ).resolves.toMatchObject(party);
+    });
+
+    describe('replaceParty', () => {
+      it('replaces size and members in one update, the new members in order', async () => {
+        client.hike.update.mockResolvedValue({
+          ...row,
+          partySize: 3,
+          partyMembers: members.slice(0, 2),
+        });
+        const res = await repository.replaceParty(12, {
+          partySize: 3,
+          partyMembers: members.slice(0, 2),
+        });
+        expect(client.hike.update).toHaveBeenCalledWith({
+          where: { id: 12 },
+          data: {
+            partySize: 3,
+            partyMembers: {
+              deleteMany: {},
+              create: [
+                { position: 0, firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' },
+                { position: 1, firstName: 'Luca', lastName: 'Verdi', phone: null },
+              ],
+            },
+          },
+          include: WITH_PARTY,
+        });
+        expect(res).toEqual({ ...hike, partySize: 3, partyMembers: members.slice(0, 2) });
+      });
+
+      it('removes every member and the size with an empty party', async () => {
+        client.hike.update.mockResolvedValue(row);
+        const res = await repository.replaceParty(12, { partySize: null, partyMembers: [] });
+        expect(client.hike.update).toHaveBeenCalledWith({
+          where: { id: 12 },
+          data: { partySize: null, partyMembers: { deleteMany: {}, create: [] } },
+          include: WITH_PARTY,
+        });
+        expect(res).toMatchObject({ partySize: null, partyMembers: [] });
+      });
+
+      it('numbers the new members from 0 again', async () => {
+        client.hike.update.mockResolvedValue(row);
+        await repository.replaceParty(12, { partySize: null, partyMembers: [members[2]] });
+        const [arg] = client.hike.update.mock.calls[0] as [
+          { data: { partyMembers: { create: { position: number }[] } } },
+        ];
+        expect(arg.data.partyMembers.create.map((m) => m.position)).toEqual([0]);
+      });
     });
 
     it('does not read the members for the overlap check, and maps none', async () => {
