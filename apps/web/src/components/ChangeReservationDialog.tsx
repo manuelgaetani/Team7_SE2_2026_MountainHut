@@ -32,7 +32,9 @@ interface ChangeReservationDialogProps {
 
 const REFUSALS = [403, 404, 409, 422] as const;
 
-// MH-13: the staff change the people, the tables and the dietary requirements of a reservation.
+// MH-13: the staff change the people and the dietary requirements of a reservation. The tables are
+// always left to the seat assignment of the system (MH-01): the party keeps its own tables while it
+// fits there, otherwise it is seated again.
 export function ChangeReservationDialog({
   bookingId,
   tables,
@@ -43,39 +45,24 @@ export function ChangeReservationDialog({
   const toast = useToast();
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  // Only what the staff edited is kept: null or a missing table means "as it is".
+  // Only what the staff edited is kept: null means "as it is".
   const [partySize, setPartySize] = useState<number | null>(null);
   const [rows, setRows] = useState<RequirementDraft[] | null>(null);
-  const [manual, setManual] = useState(false);
-  const [seats, setSeats] = useState<Partial<Record<number, number>>>({});
   const [errors, setErrors] = useState<Partial<Record<number, string>>>({});
-  const [tablesError, setTablesError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   const reservation = query.data;
-  const ordered = [...tables].sort((a, b) => a.tableNumber - b.tableNumber);
-  const ownSeats = (tableNumber: number): number =>
-    reservation?.tables.find((t) => t.tableNumber === tableNumber)?.assignedSeats ?? 0;
-  const seatsAt = (tableNumber: number): number => seats[tableNumber] ?? ownSeats(tableNumber);
-
   const guests = partySize ?? reservation?.partySize ?? 0;
   // The seats of the reservation itself count as free.
-  const maxGuests = ordered.reduce((sum, t) => sum + t.freeSeats, reservation?.partySize ?? 0);
+  const maxGuests = tables.reduce((sum, t) => sum + t.freeSeats, reservation?.partySize ?? 0);
   const draftRows = rows ?? reservation?.requirements.map((r, i) => toDraft(r, i + 1)) ?? [];
   const requirements = draftRows.map(toRequirement);
-  const seated = ordered.reduce((sum, t) => sum + seatsAt(t.tableNumber), 0);
-
-  // A seat can be added only for a person who has none yet.
-  const unseated = Math.max(0, guests - seated);
-
   const guestsChanged = reservation !== undefined && guests !== reservation.partySize;
   const requirementsChanged =
     reservation !== undefined && !sameRequirements(requirements, reservation.requirements);
-  const tablesChanged =
-    manual && ordered.some((t) => seatsAt(t.tableNumber) !== ownSeats(t.tableNumber));
   // Edits that were reverted to the original values do not count.
-  const dirty = guestsChanged || requirementsChanged || tablesChanged;
+  const dirty = guestsChanged || requirementsChanged;
 
   // While the change is being saved the dialog stays open, so its outcome is seen.
   const requestClose = () => {
@@ -103,7 +90,6 @@ export function ChangeReservationDialog({
   }, [onClose, dirty, confirmingDiscard, change.isPending]);
 
   function edited() {
-    setTablesError(null);
     setFormError(null);
   }
 
@@ -113,28 +99,19 @@ export function ChangeReservationDialog({
     const found = draftErrors(draftRows);
     setErrors(found);
     setFormError(null);
-    const mismatch = manual && seated !== guests;
-    setTablesError(
-      mismatch ? `Seat all ${guests} people: ${seated} are seated at the tables now.` : null,
-    );
-    if (mismatch || Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) return;
 
     // Only the details that change are sent.
     const input: ChangeStaffBookingInput = {};
     if (guestsChanged) input.partySize = guests;
     if (requirementsChanged) input.requirements = requirements;
-    if (tablesChanged) {
-      input.tables = ordered
-        .map((t) => ({ tableNumber: t.tableNumber, assignedSeats: seatsAt(t.tableNumber) }))
-        .filter((t) => t.assignedSeats > 0);
-    }
     if (Object.keys(input).length === 0) {
       setFormError('Nothing has changed: the reservation is the same as before.');
       return;
     }
     const parsed = changeStaffBookingSchema.safeParse(input);
     if (!parsed.success) {
-      setFormError('Check the people, the tables and the requirements.');
+      setFormError('Check the people and the requirements.');
       return;
     }
 
@@ -220,66 +197,6 @@ export function ChangeReservationDialog({
               label="Number of people"
               hint={`Up to ${maxGuests} in this slot`}
             />
-
-            <fieldset className="reservation-tables">
-              <legend className="field__label">Tables</legend>
-              <label className="reservation-tables__mode">
-                <input
-                  type="radio"
-                  name="seating"
-                  checked={!manual}
-                  onChange={() => {
-                    setManual(false);
-                    edited();
-                  }}
-                />
-                Keep or assign automatically
-              </label>
-              <label className="reservation-tables__mode">
-                <input
-                  type="radio"
-                  name="seating"
-                  checked={manual}
-                  onChange={() => {
-                    setManual(true);
-                    edited();
-                  }}
-                />
-                Choose the tables
-              </label>
-              {manual && (
-                <>
-                  {ordered.map((t) => {
-                    const available = t.freeSeats + ownSeats(t.tableNumber);
-                    return (
-                      <GuestStepper
-                        key={t.tableNumber}
-                        value={seatsAt(t.tableNumber)}
-                        min={0}
-                        max={Math.min(available, seatsAt(t.tableNumber) + unseated)}
-                        editable
-                        onChange={(n) => {
-                          setSeats((current) => ({ ...current, [t.tableNumber]: n }));
-                          edited();
-                        }}
-                        label={`Table ${t.tableNumber}`}
-                        hint={`${available} of ${t.capacity} seats available`}
-                        fewerLabel={`Fewer seats at table ${t.tableNumber}`}
-                        moreLabel={`More seats at table ${t.tableNumber}`}
-                      />
-                    );
-                  })}
-                  <p role="status" className="reservation-tables__count">
-                    {seated} of {guests} seated
-                  </p>
-                </>
-              )}
-              {tablesError && (
-                <p role="alert" className="field-error">
-                  {tablesError}
-                </p>
-              )}
-            </fieldset>
 
             <RequirementsEditor
               value={draftRows}
