@@ -105,6 +105,6 @@ export async function waitForAlert(
 
 // The subjects of the emails, as the story asks for them.
 export const overdueSubject = (name: string, hours: number): string =>
-  `Overdue hiker: ${name} is ${hours} hours late`;
+  `[EMERGENCY] Missing hiker: ${name} is ${hours} hours late`;
 export const returnedSubject = (name: string): string =>
   `Hiker back: ${name} has completed the hike`;
