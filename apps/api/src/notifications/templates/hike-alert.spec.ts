@@ -31,7 +31,7 @@ describe('hikeAlertEmail', () => {
     const email = hikeAlertEmail(overdue);
 
     it('says in the subject who is late and by how many hours', () => {
-      expect(email.subject).toBe('Overdue hiker: Anna Bianchi is 3 hours late');
+      expect(email.subject).toBe('[EMERGENCY] Missing hiker: Anna Bianchi is 3 hours late');
       expect(email.attachments).toEqual([]);
     });
 
@@ -70,20 +70,20 @@ describe('hikeAlertEmail', () => {
 
     it.each([2, 6])('counts %i hours, the first and the last alert', (hours) => {
       expect(hikeAlertEmail({ ...overdue, hoursOverdue: hours }).subject).toBe(
-        `Overdue hiker: Anna Bianchi is ${hours} hours late`,
+        `[EMERGENCY] Missing hiker: Anna Bianchi is ${hours} hours late`,
       );
     });
 
     // Error guessing: values the check never produces, kept readable.
     it('writes 1 hour in the singular', () => {
       expect(hikeAlertEmail({ ...overdue, hoursOverdue: 1 }).subject).toBe(
-        'Overdue hiker: Anna Bianchi is 1 hour late',
+        '[EMERGENCY] Missing hiker: Anna Bianchi is 1 hour late',
       );
     });
 
     it('writes 0 hours when the hours are missing', () => {
       expect(hikeAlertEmail({ ...overdue, hoursOverdue: null }).subject).toBe(
-        'Overdue hiker: Anna Bianchi is 0 hours late',
+        '[EMERGENCY] Missing hiker: Anna Bianchi is 0 hours late',
       );
     });
   });
@@ -98,7 +98,7 @@ describe('hikeAlertEmail', () => {
     it('says when the hike was completed, in the hut time zone, and that the alerts stop', () => {
       for (const body of [email.text, email.html]) {
         expect(body).toContain(
-          'reported as overdue, has marked the hike as completed on Friday 11 December at 20:40',
+          'reported as missing, has marked the hike as completed on Friday 11 December at 20:40',
         );
         expect(body).toContain('No further alerts will be sent for this hike.');
       }

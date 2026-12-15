@@ -53,7 +53,7 @@ test.describe('MH-24 UI: Overdue hikers for the staff', () => {
     await expect(
       page
         .getByRole('alert')
-        .filter({ hasText: new RegExp(`hiker alerts need attention\\.|^Overdue hiker: `) })
+        .filter({ hasText: new RegExp(`hiker alerts need attention\\.|^Missing hiker: `) })
         .first(),
     ).toBeVisible();
     await expect(bell(page)).toHaveAccessibleName(/^Hiker alerts, \d+ open$/);
@@ -61,7 +61,7 @@ test.describe('MH-24 UI: Overdue hikers for the staff', () => {
 
     await bell(page).click();
     const card = alertCard(page, `${name} is 2 hours late`);
-    await expect(card).toContainText('Overdue hiker');
+    await expect(card).toContainText('Missing hiker');
     await expect(card).toContainText(`${alert.hike.destination} · expected back`);
     await expect(card.getByRole('link', { name: `Call ${hiker.user.phone}` })).toHaveAttribute(
       'href',
@@ -96,12 +96,12 @@ test.describe('MH-24 UI: Overdue hikers for the staff', () => {
     const cards = page.getByRole('tabpanel').getByRole('article');
     await expect(cards).toHaveCount(2);
     await expect(cards.nth(0)).toContainText('Monte Priora');
-    await expect(cards.nth(0)).toContainText('Overdue');
+    await expect(cards.nth(0)).toContainText('Missing');
     await expect(cards.nth(0)).toContainText(/2h \d+m late/);
     await expect(cards.nth(1)).toContainText('Monte Sibilla');
     await expect(cards.nth(1)).toContainText('Late');
     await expect(cards.nth(1)).toContainText(/\d+m late/);
-    await expect(cards.nth(1)).not.toContainText('Overdue');
+    await expect(cards.nth(1)).not.toContainText('Missing');
   });
 
   test('the overdue hiker completes the hike: the staff get a "hiker back" toast', async ({
