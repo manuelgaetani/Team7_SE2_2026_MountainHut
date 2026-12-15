@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FloorTable, StaffReservation } from '@mountain-hut/shared';
 import { json, stubApi } from '../test/app.tsx';
@@ -7,14 +7,11 @@ import { ChangeReservationDialog } from './ChangeReservationDialog.tsx';
 import { ToastProvider } from './Toast.tsx';
 
 const TEXT = {
-  choose: 'Choose the tables',
   people: 'Number of people',
   morePeople: 'More guests',
-  fewer1: 'Fewer seats at table 1',
-  more1: 'More seats at table 1',
-  more2: 'More seats at table 2',
-  table1: 'Table 1',
-  table2: 'Table 2',
+  tables: 'Tables',
+  choose: 'Choose the tables',
+  keepAuto: 'Keep or assign automatically',
   save: 'Save changes',
   close: 'Close',
   discardTitle: 'Discard your changes?',
@@ -45,7 +42,7 @@ const table = (tableNumber: number, capacity: number, freeSeats: number): FloorT
 });
 
 async function openDialog(onClose: () => void = vi.fn()) {
-  stubApi({ '/api/staff/bookings/1': () => json(reservation) });
+  const fetchMock = stubApi({ '/api/staff/bookings/1': () => json(reservation) });
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -60,11 +57,7 @@ async function openDialog(onClose: () => void = vi.fn()) {
     </QueryClientProvider>,
   );
   await screen.findByRole('button', { name: TEXT.save });
-}
-
-async function openTables() {
-  await openDialog();
-  fireEvent.click(screen.getByRole('radio', { name: TEXT.choose }));
+  return fetchMock;
 }
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -72,58 +65,32 @@ const seatsInput = (name: string) => screen.getByRole('textbox', { name });
 const type = (name: string, value: string) =>
   fireEvent.change(seatsInput(name), { target: { value } });
 
-describe('ChangeReservationDialog, tables chosen by hand', () => {
+describe('ChangeReservationDialog, tables left to the system', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('adds no seat while the whole party is seated', async () => {
-    await openTables();
-    expect(button(TEXT.more1)).toBeDisabled();
-    expect(button(TEXT.more2)).toBeDisabled();
+  it('offers no choice of the tables', async () => {
+    await openDialog();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByText(TEXT.tables)).not.toBeInTheDocument();
+    expect(screen.queryByText(TEXT.choose)).not.toBeInTheDocument();
+    expect(screen.queryByText(TEXT.keepAuto)).not.toBeInTheDocument();
   });
 
-  it('adds only the people left without a seat', async () => {
-    await openTables();
-    fireEvent.click(button(TEXT.fewer1));
-    fireEvent.click(button(TEXT.more2));
-    expect(button(TEXT.more1)).toBeDisabled();
-    expect(button(TEXT.more2)).toBeDisabled();
-  });
-
-  it('lets a new person be seated', async () => {
-    await openTables();
-    fireEvent.click(button(TEXT.morePeople));
-    expect(button(TEXT.more2)).toBeEnabled();
-  });
-
-  it('limits a typed number to the people left without a seat', async () => {
-    await openTables();
-    type(TEXT.table2, '3');
-    expect(seatsInput(TEXT.table2)).toHaveValue('0');
-    type(TEXT.table1, '1');
-    type(TEXT.table2, '3');
-    expect(seatsInput(TEXT.table2)).toHaveValue('1');
-  });
-
-  it('limits a typed number to the free seats of the table', async () => {
-    await openTables();
-    for (let i = 0; i < 5; i += 1) fireEvent.click(button(TEXT.morePeople));
-    type(TEXT.table2, '7');
-    expect(seatsInput(TEXT.table2)).toHaveValue('4');
-  });
-
-  it('ignores what is not a digit and shows 0 again when left empty', async () => {
-    await openTables();
-    type(TEXT.table1, 'a');
-    type(TEXT.table1, '');
-    expect(seatsInput(TEXT.table1)).toHaveValue('');
-    fireEvent.blur(seatsInput(TEXT.table1));
-    expect(seatsInput(TEXT.table1)).toHaveValue('0');
+  it('sends only the new number of people, with no tables', async () => {
+    const fetchMock = await openDialog();
+    fireEvent.click(screen.getByRole('button', { name: TEXT.morePeople }));
+    fireEvent.click(screen.getByRole('button', { name: TEXT.save }));
+    await waitFor(() => {
+      const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH');
+      expect(patch).toBeDefined();
+      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ partySize: 3 });
+    });
   });
 
   it('takes a typed number of people, up to the seats of the slot', async () => {
-    await openTables();
+    await openDialog();
     type(TEXT.people, '5');
     expect(seatsInput(TEXT.people)).toHaveValue('5');
     type(TEXT.people, '99');
