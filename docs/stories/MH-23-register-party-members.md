@@ -27,8 +27,8 @@ From the story in the course repository:
 | #   | Requirement                                                                          | Status | Implemented in                                                          |
 | --- | ------------------------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------- |
 | R1  | The hiker may give the party size, or leave it out                                   | Done   | `RegisterHikePage` ("Who is coming")                                    |
-| R2  | The hiker may give some of the members: first name and last name, and phone if known | API    | `registerHikeSchema`; web app (`PartyMembersEditor`) to update          |
-| R3  | Hiker and staff see the party on the hike                                            | API    | `toRegisteredHike`; web app (`HikeCard`) to update                      |
+| R2  | The hiker may give some of the members: first name and last name, and phone if known | Done   | `registerHikeSchema`, `PartyMembersEditor`, `RegisterHikePage`          |
+| R3  | Hiker and staff see the party on the hike                                            | Done   | `toRegisteredHike`, `HikeCard`                                          |
 | R4  | The API stores and returns the party size and the members                            | Done   | `RegisterHike`, `PrismaHikesRepository`                                 |
 | R5  | The hiker gives or changes the party until the planned departure, not after          | API    | `PUT /api/hikes/:id/party`, `UpdateHikeParty`; web app (My hikes) to do |
 
@@ -96,9 +96,9 @@ The other errors of `POST /api/hikes` are those of MH-20.
 
 ## Web app
 
-- **Register a hike** (`/hikes/new`): section "Who is coming". "Add the party size" shows a stepper, "Clear" removes the size. `PartyMembersEditor` adds and removes members (confirmation, then Undo). Errors are shown under the fields; the summary has a "Party" line and the confirmation names the party size.
-- **Hike cards** (hiker and staff lists): a "Party" block with the size and the members, phones as `tel:` links. Hidden when the hike has neither.
-- **To update for the new clarifications:** two required fields (first name, last name) per member instead of one optional name; the cards show both names; an action on My hikes to change the party until the departure (`PUT /api/hikes/:id/party`).
+- **Register a hike** (`/hikes/new`): section "Who is coming". "Add the party size" shows a stepper, "Clear" removes the size. `PartyMembersEditor` adds and removes members (confirmation, then Undo); each row has a first name and a last name (required) and a phone (optional). Both names are always sent, so a missing one is reported under its own field ("Enter the first name, or remove this member."); a name without letters or too long gets "Use letters, at most 100 characters.". The summary has a "Party" line with the size and the full names (a row with no name yet is left out) and the confirmation names the party size.
+- **Hike cards** (hiker and staff lists): a "Party" block with the size and the members by full name (`firstName lastName`), phones as `tel:` links. Hidden when the hike has neither.
+- **To do:** an action on My hikes to change the party until the departure (`PUT /api/hikes/:id/party`, R5).
 
 ## Data model
 
@@ -118,6 +118,7 @@ Migration `20261212100000_party_member_names` (new clarifications):
 | ----------------------------------------------------- | ---------------------------------------------- |
 | `packages/shared/src/hikes.ts`                        | Party fields, limits and `HikePartyMember`     |
 | `apps/web/src/components/PartyMembersEditor.tsx`      | Rows of the party members                      |
+| `apps/web/src/lib/partyMembers.ts`                    | `memberFullName`: the name shown of a member   |
 | `apps/web/src/components/GuestStepper.tsx`            | Optional `min`                                 |
 | `apps/web/src/pages/RegisterHikePage.tsx` / `.css`    | "Who is coming" section, summary, validation   |
 | `apps/web/src/components/HikeCard.tsx` / `.css`       | "Party" block                                  |
@@ -137,14 +138,15 @@ Migration `20261212100000_party_member_names` (new clarifications):
 | `apps/api/src/hikes/application/*.spec.ts`                          | Unit             | `null` and empty party in the returned hikes                                         |
 | `apps/api/src/hikes/infrastructure/prisma-hikes.repository.spec.ts` | Unit (white box) | Members created in order with their position, read back on every read of a hike      |
 | `apps/api/src/hikes/presentation/hikes.controller.spec.ts`          | Unit (black box) | `POST /hikes` with the party (201), invalid party (400) without calling the use case |
-| `apps/web/src/components/PartyMembersEditor.test.tsx`               | Unit (web)       | Add, edit, limit, remove with confirmation and Undo, errors per row (R2)             |
+| `apps/web/src/components/PartyMembersEditor.test.tsx`               | Unit (web)       | Add, edit both names and phone, limit, remove with Undo, errors per field (R2)       |
+| `apps/web/src/lib/partyMembers.test.ts`                             | Unit (web)       | `memberFullName`: both names, one name, none, trimmed                                |
 | `apps/web/src/components/GuestStepper.test.tsx`                     | Unit (web)       | Optional `min`                                                                       |
-| `apps/web/src/components/HikeCard.test.tsx`                         | Unit (web)       | "Party" block: size, members, `tel:` links, hidden without a party (R3)              |
+| `apps/web/src/components/HikeCard.test.tsx`                         | Unit (web)       | "Party" block: size, members by full name, `tel:` links, hidden without party (R3)   |
 | `apps/web/src/pages/RegisterHikePage.test.tsx`                      | Unit (web)       | "Who is coming": size, members, recap, question, payload, client validation (R1, R2) |
 | `apps/api/test/hike-party-members.int-spec.ts`                      | Integration      | CHECK constraints, order of the members, cascade on delete                           |
 | `apps/api/test/hikes.int-spec.ts`                                   | Integration      | Party fields of a hike registered without a party                                    |
 
-The specs above were written for one optional `name` per member: they are to be updated by their authors for the two names, and new tests are needed for `PUT /api/hikes/:id/party` (`UpdateHikeParty`, `decideHikePartyChange`, `replaceParty`, the controller route, and the new migration).
+The web specs above are updated for the two names. The other specs were written for one optional `name` per member: they are to be updated by their authors for the two names, and new tests are needed for `PUT /api/hikes/:id/party` (`UpdateHikeParty`, `decideHikePartyChange`, `replaceParty`, the controller route, and the new migration).
 
 ### Try it manually
 

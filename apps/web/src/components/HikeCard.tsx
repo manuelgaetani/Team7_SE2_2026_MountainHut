@@ -141,7 +141,9 @@ export function HikeCard({
               {members.map((member, i) => (
                 // The members never change on a card and have no id of their own.
                 <li key={i}>
-                  <span>{member.name ?? 'Name not given'}</span>
+                  <span>
+                    {member.firstName} {member.lastName}
+                  </span>
                   {member.phone && <a href={`tel:${member.phone}`}>{member.phone}</a>}
                 </li>
               ))}

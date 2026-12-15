@@ -213,7 +213,8 @@ describe('HikeCard (MH-21)', () => {
   // MH-23 R3: the party of the hike, on the cards of the hiker and of the staff.
   describe('party (MH-23)', () => {
     const party = () => card().queryByRole('group', { name: 'Party' });
-    const marco = { name: 'Marco Bianchi', phone: '+39 333 999 8888' };
+    const marco = { firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' };
+    const luca = { firstName: 'Luca', lastName: 'Verdi', phone: null };
 
     it.each([
       ['null and empty', { partySize: null, partyMembers: [] }],
@@ -235,12 +236,7 @@ describe('HikeCard (MH-21)', () => {
     });
 
     it('shows the members without the size, in their order', () => {
-      renderCards(
-        <HikeCard
-          hike={hike({ partyMembers: [marco, { name: 'Luca Verdi', phone: null }] })}
-          state="PLANNED"
-        />,
-      );
+      renderCards(<HikeCard hike={hike({ partyMembers: [marco, luca] })} state="PLANNED" />);
       const title = within(party()!).getByText(/^Party/);
       expect(title).toHaveTextContent(/^Party$/);
       const items = within(party()!).getAllByRole('listitem');
@@ -250,19 +246,17 @@ describe('HikeCard (MH-21)', () => {
       ]);
     });
 
-    it('links the phone to a call and says when the name is not given', () => {
+    it('links each phone to a call, next to the full name', () => {
+      const giulia = { firstName: 'Giulia', lastName: 'Neri', phone: '3470001111' };
       renderCards(
-        <HikeCard
-          hike={hike({ partySize: 3, partyMembers: [marco, { name: null, phone: '3470001111' }] })}
-          state="UNDER_WAY"
-        />,
+        <HikeCard hike={hike({ partySize: 3, partyMembers: [marco, giulia] })} state="UNDER_WAY" />,
       );
       const list = within(party()!);
       expect(list.getByRole('link', { name: '+39 333 999 8888' })).toHaveAttribute(
         'href',
         'tel:+39 333 999 8888',
       );
-      expect(list.getByText('Name not given')).toBeInTheDocument();
+      expect(list.getByText('Giulia Neri')).toBeInTheDocument();
       expect(list.getByRole('link', { name: '3470001111' })).toHaveAttribute(
         'href',
         'tel:3470001111',
@@ -270,12 +264,7 @@ describe('HikeCard (MH-21)', () => {
     });
 
     it('shows no link for a member without a phone', () => {
-      renderCards(
-        <HikeCard
-          hike={hike({ partyMembers: [{ name: 'Luca Verdi', phone: null }] })}
-          state="PAST"
-        />,
-      );
+      renderCards(<HikeCard hike={hike({ partyMembers: [luca] })} state="PAST" />);
       expect(within(party()!).queryByRole('link')).not.toBeInTheDocument();
     });
   });

@@ -9,11 +9,12 @@ import {
 } from './PartyMembersEditor.tsx';
 import { ToastProvider } from './Toast.tsx';
 
-// MH-23 R2: the other people of the party, each with a name, a phone number or both.
+// MH-23 R2: the other people of the party, each with a first name and a last name, and a phone
+// number if known.
 
 const TEXT = {
   legend: 'Party members',
-  hint: 'Optional. The people coming with you: a name, a phone number or both.',
+  hint: 'Optional. The people coming with you: first and last name, and a phone number if you have it.',
   add: 'Add a member',
   addAnother: 'Add another member',
   increaseSize: 'Increase the party size to add more.',
@@ -27,7 +28,8 @@ const TEXT = {
   smaller: 'Make the party smaller',
 } as const;
 
-const name = (n: number) => screen.getByLabelText(`Member ${n} name`);
+const firstName = (n: number) => screen.getByLabelText(`Member ${n} first name`);
+const lastName = (n: number) => screen.getByLabelText(`Member ${n} last name`);
 const phone = (n: number) => screen.getByLabelText(`Member ${n} phone`);
 const rows = () => screen.queryAllByRole('listitem');
 const question = () => screen.getByRole('alertdialog', { name: TEXT.removeTitle });
@@ -81,9 +83,15 @@ function renderEditor(props: Parameters<typeof Harness>[0] = {}) {
   );
 }
 
-const marco: PartyMemberDraft = { key: 1, name: 'Marco Bianchi', phone: '+39 333 999 8888' };
-const luca: PartyMemberDraft = { key: 2, name: 'Luca Verdi', phone: '' };
-const noName: PartyMemberDraft = { key: 3, name: '', phone: '+39 347 000 1111' };
+const marco: PartyMemberDraft = {
+  key: 1,
+  firstName: 'Marco',
+  lastName: 'Bianchi',
+  phone: '+39 333 999 8888',
+};
+const luca: PartyMemberDraft = { key: 2, firstName: 'Luca', lastName: 'Verdi', phone: '' };
+// A row still being filled in: the editor keeps it, the page reports the missing names.
+const noName: PartyMemberDraft = { key: 3, firstName: '', lastName: '', phone: '+39 347 000 1111' };
 
 describe('PartyMembersEditor (MH-23)', () => {
   afterEach(() => {
@@ -103,18 +111,21 @@ describe('PartyMembersEditor (MH-23)', () => {
   });
 
   describe('adding', () => {
-    it('adds an empty row, focused on the name, and renames the button', () => {
+    it('adds an empty row, focused on the first name, and renames the button', () => {
       const onChange = vi.fn();
       renderEditor({ onChange });
 
       fireEvent.click(screen.getByRole('button', { name: TEXT.add }));
 
       expect(rows()).toHaveLength(1);
-      expect(name(1)).toHaveValue('');
+      expect(firstName(1)).toHaveValue('');
+      expect(lastName(1)).toHaveValue('');
       expect(phone(1)).toHaveValue('');
-      expect(name(1)).toHaveFocus();
+      expect(firstName(1)).toHaveFocus();
       expect(screen.getByRole('button', { name: TEXT.addAnother })).toBeInTheDocument();
-      expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ name: '', phone: '' })]);
+      expect(onChange).toHaveBeenCalledWith([
+        expect.objectContaining({ firstName: '', lastName: '', phone: '' }),
+      ]);
     });
 
     it('adds the rows at the end, numbered in order', () => {
@@ -122,9 +133,9 @@ describe('PartyMembersEditor (MH-23)', () => {
       fireEvent.click(screen.getByRole('button', { name: TEXT.addAnother }));
 
       expect(rows()).toHaveLength(2);
-      expect(name(1)).toHaveValue('Marco Bianchi');
-      expect(name(2)).toHaveValue('');
-      expect(name(2)).toHaveFocus();
+      expect(firstName(1)).toHaveValue('Marco');
+      expect(firstName(2)).toHaveValue('');
+      expect(firstName(2)).toHaveFocus();
     });
 
     it('gives the new row a key not used by the rows already there', () => {
@@ -139,20 +150,22 @@ describe('PartyMembersEditor (MH-23)', () => {
     it('never reuses the key of a removed row', () => {
       renderEditor();
       fireEvent.click(screen.getByRole('button', { name: TEXT.add }));
-      const firstId = name(1).id;
+      const firstId = firstName(1).id;
       removeMember(1);
       fireEvent.click(screen.getByRole('button', { name: TEXT.add }));
 
-      expect(name(1).id).not.toBe(firstId);
+      expect(firstName(1).id).not.toBe(firstId);
     });
   });
 
   describe('fields', () => {
     it('shows the details of each member in its row', () => {
       renderEditor({ initial: [marco, noName] });
-      expect(name(1)).toHaveValue('Marco Bianchi');
+      expect(firstName(1)).toHaveValue('Marco');
+      expect(lastName(1)).toHaveValue('Bianchi');
       expect(phone(1)).toHaveValue('+39 333 999 8888');
-      expect(name(2)).toHaveValue('');
+      expect(firstName(2)).toHaveValue('');
+      expect(lastName(2)).toHaveValue('');
       expect(phone(2)).toHaveValue('+39 347 000 1111');
     });
 
@@ -165,12 +178,34 @@ describe('PartyMembersEditor (MH-23)', () => {
       expect(onChange).toHaveBeenLastCalledWith([marco, { ...luca, phone: '3470001111' }]);
     });
 
-    it('uses a phone keyboard for the phone and limits the name to the maximum', () => {
+    it('changes the first name and the last name separately', () => {
+      const onChange = vi.fn();
+      renderEditor({ initial: [luca], onChange });
+
+      fireEvent.change(lastName(1), { target: { value: 'Rossi' } });
+      expect(onChange).toHaveBeenLastCalledWith([{ ...luca, lastName: 'Rossi' }]);
+
+      fireEvent.change(firstName(1), { target: { value: 'Paolo' } });
+      expect(onChange).toHaveBeenLastCalledWith([
+        { ...luca, firstName: 'Paolo', lastName: 'Rossi' },
+      ]);
+    });
+
+    it('uses a phone keyboard for the phone and limits both names to the maximum', () => {
       renderEditor({ initial: [marco] });
       expect(phone(1)).toHaveAttribute('type', 'tel');
-      expect(name(1)).toHaveAttribute('type', 'text');
-      expect(name(1)).toHaveAttribute('maxLength', String(MAX_HIKE_MEMBER_NAME_LENGTH));
+      for (const field of [firstName(1), lastName(1)]) {
+        expect(field).toHaveAttribute('type', 'text');
+        expect(field).toHaveAttribute('maxLength', String(MAX_HIKE_MEMBER_NAME_LENGTH));
+      }
       expect(phone(1)).not.toHaveAttribute('maxLength');
+    });
+
+    it('marks both names as required and the phone as optional', () => {
+      renderEditor({ initial: [marco] });
+      expect(firstName(1)).toHaveAttribute('aria-required', 'true');
+      expect(lastName(1)).toHaveAttribute('aria-required', 'true');
+      expect(phone(1)).not.toHaveAttribute('aria-required');
     });
   });
 
@@ -184,7 +219,8 @@ describe('PartyMembersEditor (MH-23)', () => {
     it('stops at the most members a party can have', () => {
       const all = Array.from({ length: MAX_HIKE_PARTY_MEMBERS }, (_, i) => ({
         key: i + 1,
-        name: `Member ${String(i + 1)}`,
+        firstName: 'Member',
+        lastName: String(i + 1),
         phone: '',
       }));
       renderEditor({ initial: all });
@@ -228,8 +264,14 @@ describe('PartyMembersEditor (MH-23)', () => {
       ).toBeVisible();
     });
 
-    it('names by its number a member whose name is only spaces', () => {
-      renderEditor({ initial: [{ ...luca, name: '   ' }] });
+    it('names a member by the part of the name typed so far', () => {
+      renderEditor({ initial: [{ ...luca, lastName: '' }] });
+      askToRemove(1);
+      expect(within(question()).getByText('Luca will be removed from the party.')).toBeVisible();
+    });
+
+    it('names by its number a member whose names are only spaces', () => {
+      renderEditor({ initial: [{ ...luca, firstName: '   ', lastName: ' ' }] });
       askToRemove(1);
       expect(
         within(question()).getByText('Member 1 will be removed from the party.'),
@@ -245,7 +287,7 @@ describe('PartyMembersEditor (MH-23)', () => {
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(onChange).toHaveBeenLastCalledWith([luca, noName]);
       expect(rows()).toHaveLength(2);
-      expect(name(1)).toHaveValue('Luca Verdi');
+      expect(firstName(1)).toHaveValue('Luca');
       expect(phone(2)).toHaveValue('+39 347 000 1111');
       expect(screen.getByRole('status')).toHaveTextContent(TEXT.removed);
     });
@@ -260,21 +302,21 @@ describe('PartyMembersEditor (MH-23)', () => {
       fireEvent.click(screen.getByRole('button', { name: TEXT.undo }));
 
       expect(onChange).toHaveBeenLastCalledWith([marco, luca, noName]);
-      expect(name(2)).toHaveValue('Luca Verdi');
+      expect(firstName(2)).toHaveValue('Luca');
     });
 
     it('keeps a row added after the removal, adding the removed one back next to it', () => {
       renderEditor({ initial: [marco, luca] });
       removeMember(1);
       fireEvent.click(screen.getByRole('button', { name: TEXT.addAnother }));
-      fireEvent.change(name(2), { target: { value: 'Giulia Neri' } });
+      fireEvent.change(firstName(2), { target: { value: 'Giulia' } });
 
       fireEvent.click(screen.getByRole('button', { name: TEXT.undo }));
 
       expect(rows()).toHaveLength(3);
-      expect(name(1)).toHaveValue('Marco Bianchi');
-      expect(name(2)).toHaveValue('Luca Verdi');
-      expect(name(3)).toHaveValue('Giulia Neri');
+      expect(firstName(1)).toHaveValue('Marco');
+      expect(firstName(2)).toHaveValue('Luca');
+      expect(firstName(3)).toHaveValue('Giulia');
     });
 
     it('puts the member at the end when the rows before its place are gone', () => {
@@ -327,26 +369,33 @@ describe('PartyMembersEditor (MH-23)', () => {
       expect(error).toHaveTextContent('Enter a phone number with 7-15 digits');
       expect(field).toHaveAttribute('aria-invalid', 'true');
       expect(field).toHaveAttribute('aria-describedby', error.id);
-      expect(name(2)).not.toHaveAttribute('aria-invalid');
-      expect(name(2)).not.toHaveAttribute('aria-describedby');
+      expect(firstName(2)).not.toHaveAttribute('aria-invalid');
+      expect(lastName(2)).not.toHaveAttribute('aria-describedby');
       expect(phone(1)).not.toHaveAttribute('aria-invalid');
     });
 
     it('follows the row by its key, not by its position', () => {
       renderEditor({
         initial: [marco, luca],
-        errors: { 2: { name: 'Enter a name with letters, at most 100 characters.' } },
+        errors: { 2: { lastName: 'Enter the last name, or remove this member.' } },
       });
       removeMember(1);
 
-      expect(name(1)).toHaveAttribute('aria-invalid', 'true');
-      expect(screen.getByRole('alert')).toHaveTextContent('Enter a name with letters');
+      expect(lastName(1)).toHaveAttribute('aria-invalid', 'true');
+      expect(firstName(1)).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter the last name');
     });
 
-    it('can show an error on both details of a row', () => {
-      renderEditor({ initial: [luca], errors: { 2: { name: 'Bad name', phone: 'Bad phone' } } });
+    it('can show an error on every detail of a row, in the order of the fields', () => {
+      renderEditor({
+        initial: [luca],
+        errors: {
+          2: { phone: 'Bad phone', lastName: 'Bad last name', firstName: 'Bad first name' },
+        },
+      });
       expect(screen.getAllByRole('alert').map((e) => e.textContent)).toEqual([
-        'Bad name',
+        'Bad first name',
+        'Bad last name',
         'Bad phone',
       ]);
     });

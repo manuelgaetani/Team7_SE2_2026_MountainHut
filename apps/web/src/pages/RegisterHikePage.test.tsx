@@ -68,8 +68,9 @@ const TEXT = {
   addMember: 'Add a member',
   addAnotherMember: 'Add another member',
   increaseSize: 'Increase the party size to add more.',
-  memberEmpty: 'Enter a name or a phone number, or remove this member.',
-  memberName: `Enter a name with letters, at most ${MAX_HIKE_MEMBER_NAME_LENGTH} characters.`,
+  memberFirstNameEmpty: 'Enter the first name, or remove this member.',
+  memberLastNameEmpty: 'Enter the last name, or remove this member.',
+  memberName: `Use letters, at most ${MAX_HIKE_MEMBER_NAME_LENGTH} characters.`,
   memberPhone: 'Enter a phone number with 7-15 digits (digits, spaces, dashes).',
   removeMemberTitle: 'Remove this member?',
   memberRemoved: 'Member removed.',
@@ -879,17 +880,21 @@ describe('RegisterHikePage (MH-23)', () => {
   });
 
   const size = () => screen.getByLabelText(TEXT.size);
-  const memberName = (n: number) => screen.getByLabelText(`Member ${n} name`);
+  const memberFirstName = (n: number) => screen.getByLabelText(`Member ${n} first name`);
+  const memberLastName = (n: number) => screen.getByLabelText(`Member ${n} last name`);
   const memberPhone = (n: number) => screen.getByLabelText(`Member ${n} phone`);
   const addSize = () => fireEvent.click(screen.getByRole('button', { name: TEXT.addSize }));
   const more = (times = 1) => {
     for (let i = 0; i < times; i++)
       fireEvent.click(screen.getByRole('button', { name: TEXT.more }));
   };
-  function addMember(name = '', phone = '') {
+  // A new row, with the details given typed in: a member is a first name, a last name and an
+  // optional phone.
+  function addMember(firstName = '', lastName = '', phone = '') {
     fireEvent.click(screen.getByRole('button', { name: /^Add (a|another) member$/ }));
-    const n = screen.getAllByLabelText(/^Member \d+ name$/).length;
-    if (name) fireEvent.change(memberName(n), { target: { value: name } });
+    const n = screen.getAllByLabelText(/^Member \d+ first name$/).length;
+    if (firstName) fireEvent.change(memberFirstName(n), { target: { value: firstName } });
+    if (lastName) fireEvent.change(memberLastName(n), { target: { value: lastName } });
     if (phone) fireEvent.change(memberPhone(n), { target: { value: phone } });
   }
   // The "Party" row of the recap, or null when the recap leaves it out.
@@ -954,8 +959,8 @@ describe('RegisterHikePage (MH-23)', () => {
     it('starts the size from the members already given, plus the hiker', async () => {
       stub();
       await openPage();
-      addMember('Marco Bianchi');
-      addMember('Luca Verdi');
+      addMember('Marco', 'Bianchi');
+      addMember('Luca', 'Verdi');
 
       addSize();
 
@@ -971,7 +976,7 @@ describe('RegisterHikePage (MH-23)', () => {
       await openPage();
       addSize();
       more();
-      addMember('Marco Bianchi');
+      addMember('Marco', 'Bianchi');
 
       const add = screen.getByRole('button', { name: TEXT.addAnotherMember });
       expect(add).toBeDisabled();
@@ -991,7 +996,7 @@ describe('RegisterHikePage (MH-23)', () => {
     it('lowers the minimum of the size again when a member is removed', async () => {
       stub();
       await openPage();
-      addMember('Marco Bianchi');
+      addMember('Marco', 'Bianchi');
       addSize();
       expect(screen.getByRole('button', { name: TEXT.fewer })).toBeDisabled();
 
@@ -1005,16 +1010,17 @@ describe('RegisterHikePage (MH-23)', () => {
   });
 
   describe('recap and question', () => {
-    it('lists the size and the members in the recap, by name or else by phone', async () => {
+    it('lists the size and the members in the recap, by their full names', async () => {
       stub();
       await openPage();
       addSize();
       more(3);
-      addMember('  Marco Bianchi ');
-      addMember('', '+39 333 999 8888');
-      addMember();
+      addMember('  Marco ', ' Bianchi ', '+39 333 999 8888');
+      addMember('Luca');
+      addMember('', '', '3470001111');
 
-      expect(partyRecap()).toHaveTextContent('4 people · Marco Bianchi · +39 333 999 8888');
+      // A member with no name typed yet is left out of the recap.
+      expect(partyRecap()).toHaveTextContent(/^Party4 people · Marco Bianchi · Luca$/);
     });
 
     it('uses the singular for a party of one', async () => {
@@ -1027,7 +1033,7 @@ describe('RegisterHikePage (MH-23)', () => {
     it('lists the members without a size', async () => {
       stub();
       await openPage();
-      addMember('Luca Verdi');
+      addMember('Luca', 'Verdi');
       expect(partyRecap()).toHaveTextContent(/^PartyLuca Verdi$/);
     });
 
@@ -1043,36 +1049,40 @@ describe('RegisterHikePage (MH-23)', () => {
 
     it('leaves the party out of the question when the size is not given', async () => {
       await openFilled();
-      addMember('Luca Verdi');
+      addMember('Luca', 'Verdi');
       send();
       expect(within(confirmQuestion()).getByText(TEXT.confirmText)).toBeInTheDocument();
     });
   });
 
   describe('registration (R1, R2, R4)', () => {
-    it('sends the size and the members, trimmed, with only the details typed', async () => {
+    it('sends the size and the members, trimmed, with the phone only when typed', async () => {
       const fetchMock = await openFilled();
       addSize();
       more(2);
-      addMember('  Marco Bianchi ', '');
-      addMember('', ' +39 333 999 8888 ');
-      submit();
-
-      await screen.findByText(TEXT.registered);
-      expect(sentBody(fetchMock, HIKES_URL)).toMatchObject({
-        partySize: 3,
-        partyMembers: [{ name: 'Marco Bianchi' }, { phone: '+39 333 999 8888' }],
-      });
-    });
-
-    it('sends the members without a size', async () => {
-      const fetchMock = await openFilled();
-      addMember('Luca Verdi', '3470001111');
+      addMember('  Marco ', ' Bianchi ');
+      addMember('Luca', 'Verdi', ' +39 333 999 8888 ');
       submit();
 
       await screen.findByText(TEXT.registered);
       const body = sentBody(fetchMock, HIKES_URL) as Record<string, unknown>;
-      expect(body.partyMembers).toEqual([{ name: 'Luca Verdi', phone: '3470001111' }]);
+      expect(body.partySize).toBe(3);
+      expect(body.partyMembers).toEqual([
+        { firstName: 'Marco', lastName: 'Bianchi' },
+        { firstName: 'Luca', lastName: 'Verdi', phone: '+39 333 999 8888' },
+      ]);
+    });
+
+    it('sends the members without a size', async () => {
+      const fetchMock = await openFilled();
+      addMember('Luca', 'Verdi', '3470001111');
+      submit();
+
+      await screen.findByText(TEXT.registered);
+      const body = sentBody(fetchMock, HIKES_URL) as Record<string, unknown>;
+      expect(body.partyMembers).toEqual([
+        { firstName: 'Luca', lastName: 'Verdi', phone: '3470001111' },
+      ]);
       expect(body).not.toHaveProperty('partySize');
     });
 
@@ -1105,12 +1115,12 @@ describe('RegisterHikePage (MH-23)', () => {
       await openFilled();
       addSize();
       more();
-      addMember('Marco Bianchi');
+      addMember('Marco', 'Bianchi');
       submit();
       await screen.findByText(TEXT.registered);
 
       expect(screen.getByText(TEXT.sizeNotGiven)).toBeInTheDocument();
-      expect(screen.queryByLabelText('Member 1 name')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Member 1 first name')).not.toBeInTheDocument();
     });
 
     it('keeps the party when the API refuses it (400), with a generic message', async () => {
@@ -1118,77 +1128,129 @@ describe('RegisterHikePage (MH-23)', () => {
       await openPage();
       fillWhere();
       fillWhen();
-      addMember('Marco Bianchi');
+      addMember('Marco', 'Bianchi');
       submit();
 
       expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.failed);
-      expect(memberName(1)).toHaveValue('Marco Bianchi');
+      expect(memberFirstName(1)).toHaveValue('Marco');
+      expect(memberLastName(1)).toHaveValue('Bianchi');
     });
   });
 
   describe('client validation of the members', () => {
-    it('asks to fill or remove an empty member, focuses it and sends nothing', async () => {
+    it('asks for both names of an empty member, focuses the first name and sends nothing', async () => {
       const fetchMock = await openFilled();
       addMember();
       submit();
 
-      expect(screen.getByText(TEXT.memberEmpty)).toBeInTheDocument();
-      expect(memberName(1)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText(TEXT.memberFirstNameEmpty)).toBeInTheDocument();
+      expect(screen.getByText(TEXT.memberLastNameEmpty)).toBeInTheDocument();
+      expect(memberFirstName(1)).toHaveAttribute('aria-invalid', 'true');
+      expect(memberLastName(1)).toHaveAttribute('aria-invalid', 'true');
       expect(memberPhone(1)).not.toHaveAttribute('aria-invalid');
       expect(screen.getByText(TEXT.fixFields)).toBeInTheDocument();
-      await waitFor(() => expect(memberName(1)).toHaveFocus());
+      await waitFor(() => expect(memberFirstName(1)).toHaveFocus());
       expect(posts(fetchMock)).toHaveLength(0);
     });
 
-    it('treats a member with only spaces as empty', async () => {
+    it('treats names with only spaces as missing', async () => {
       const fetchMock = await openFilled();
       addMember('   ', '  ');
       submit();
-      expect(screen.getByText(TEXT.memberEmpty)).toBeInTheDocument();
+      expect(screen.getByText(TEXT.memberFirstNameEmpty)).toBeInTheDocument();
+      expect(screen.getByText(TEXT.memberLastNameEmpty)).toBeInTheDocument();
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('asks for the last name when only the first name is given, and focuses it', async () => {
+      const fetchMock = await openFilled();
+      addMember('Marco');
+      submit();
+
+      expect(screen.getByText(TEXT.memberLastNameEmpty)).toBeInTheDocument();
+      expect(screen.queryByText(TEXT.memberFirstNameEmpty)).not.toBeInTheDocument();
+      expect(memberFirstName(1)).not.toHaveAttribute('aria-invalid');
+      await waitFor(() => expect(memberLastName(1)).toHaveFocus());
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('asks for both names when only the phone is given', async () => {
+      const fetchMock = await openFilled();
+      addMember('', '', '3470001111');
+      submit();
+
+      expect(screen.getByText(TEXT.memberFirstNameEmpty)).toBeInTheDocument();
+      expect(screen.getByText(TEXT.memberLastNameEmpty)).toBeInTheDocument();
+      expect(memberPhone(1)).not.toHaveAttribute('aria-invalid');
       expect(posts(fetchMock)).toHaveLength(0);
     });
 
     it('refuses a phone that is not a phone number, next to the phone', async () => {
       const fetchMock = await openFilled();
-      addMember('Marco Bianchi', '12 34');
+      addMember('Marco', 'Bianchi', '12 34');
       submit();
 
       expect(screen.getByText(TEXT.memberPhone)).toBeInTheDocument();
       expect(memberPhone(1)).toHaveAttribute('aria-invalid', 'true');
-      expect(memberName(1)).not.toHaveAttribute('aria-invalid');
+      expect(memberFirstName(1)).not.toHaveAttribute('aria-invalid');
+      expect(memberLastName(1)).not.toHaveAttribute('aria-invalid');
       await waitFor(() => expect(memberPhone(1)).toHaveFocus());
       expect(posts(fetchMock)).toHaveLength(0);
     });
 
-    it('refuses a name without letters, next to the name', async () => {
+    it('refuses a first name without letters, next to the first name', async () => {
       const fetchMock = await openFilled();
-      addMember('1234', '3470001111');
+      addMember('1234', 'Bianchi', '3470001111');
       submit();
 
       expect(screen.getByText(TEXT.memberName)).toBeInTheDocument();
-      expect(memberName(1)).toHaveAttribute('aria-invalid', 'true');
-      await waitFor(() => expect(memberName(1)).toHaveFocus());
+      expect(memberFirstName(1)).toHaveAttribute('aria-invalid', 'true');
+      expect(memberLastName(1)).not.toHaveAttribute('aria-invalid');
+      await waitFor(() => expect(memberFirstName(1)).toHaveFocus());
+      expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('refuses a last name without letters, next to the last name', async () => {
+      const fetchMock = await openFilled();
+      addMember('Marco', '--');
+      submit();
+
+      expect(screen.getByText(TEXT.memberName)).toBeInTheDocument();
+      expect(memberLastName(1)).toHaveAttribute('aria-invalid', 'true');
+      await waitFor(() => expect(memberLastName(1)).toHaveFocus());
       expect(posts(fetchMock)).toHaveLength(0);
     });
 
     it('refuses a name one character over the limit', async () => {
       const fetchMock = await openFilled();
-      addMember('a'.repeat(MAX_HIKE_MEMBER_NAME_LENGTH + 1));
+      addMember('Marco', 'a'.repeat(MAX_HIKE_MEMBER_NAME_LENGTH + 1));
       submit();
       expect(screen.getByText(TEXT.memberName)).toBeInTheDocument();
+      expect(memberLastName(1)).toHaveAttribute('aria-invalid', 'true');
       expect(posts(fetchMock)).toHaveLength(0);
+    });
+
+    it('accepts both names at the limit', async () => {
+      const fetchMock = await openFilled();
+      const longest = 'a'.repeat(MAX_HIKE_MEMBER_NAME_LENGTH);
+      addMember(longest, longest);
+      submit();
+
+      await screen.findByText(TEXT.registered);
+      expect(posts(fetchMock)).toHaveLength(1);
     });
 
     it('marks every wrong member and focuses the first one', async () => {
       await openFilled();
-      addMember('Marco Bianchi');
-      addMember('', 'abc');
+      addMember('Marco', 'Bianchi');
+      addMember('Luca', 'Verdi', 'abc');
       addMember();
       submit();
 
-      expect(memberName(1)).not.toHaveAttribute('aria-invalid');
+      expect(memberFirstName(1)).not.toHaveAttribute('aria-invalid');
       expect(memberPhone(2)).toHaveAttribute('aria-invalid', 'true');
-      expect(memberName(3)).toHaveAttribute('aria-invalid', 'true');
+      expect(memberFirstName(3)).toHaveAttribute('aria-invalid', 'true');
+      expect(memberLastName(3)).toHaveAttribute('aria-invalid', 'true');
       await waitFor(() => expect(memberPhone(2)).toHaveFocus());
     });
 
@@ -1200,21 +1262,23 @@ describe('RegisterHikePage (MH-23)', () => {
       addMember();
       submit();
 
-      expect(screen.getByText(TEXT.memberEmpty)).toBeInTheDocument();
+      expect(screen.getByText(TEXT.memberFirstNameEmpty)).toBeInTheDocument();
       await waitFor(() => expect(screen.getByLabelText(TEXT.destination)).toHaveFocus());
     });
 
-    it('registers once the member is fixed, and the message goes away', async () => {
+    it('registers once the member is fixed, and the messages go away', async () => {
       const fetchMock = await openFilled();
       addMember();
       submit();
-      expect(screen.getByText(TEXT.memberEmpty)).toBeInTheDocument();
+      expect(screen.getByText(TEXT.memberFirstNameEmpty)).toBeInTheDocument();
 
-      fireEvent.change(memberName(1), { target: { value: 'Luca Verdi' } });
+      fireEvent.change(memberFirstName(1), { target: { value: 'Luca' } });
+      fireEvent.change(memberLastName(1), { target: { value: 'Verdi' } });
       submit();
 
       expect(await screen.findByText(TEXT.registered)).toBeVisible();
-      expect(screen.queryByText(TEXT.memberEmpty)).not.toBeInTheDocument();
+      expect(screen.queryByText(TEXT.memberFirstNameEmpty)).not.toBeInTheDocument();
+      expect(screen.queryByText(TEXT.memberLastNameEmpty)).not.toBeInTheDocument();
       expect(posts(fetchMock)).toHaveLength(1);
     });
 

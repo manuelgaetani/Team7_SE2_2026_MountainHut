@@ -33,6 +33,7 @@ import { dateFull, fromIsoDate, toIsoDate } from '../lib/dates.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
 import { hikeDuration } from '../lib/hikeDuration.ts';
 import { nowMoment } from '../lib/hikeState.ts';
+import { memberFullName } from '../lib/partyMembers.ts';
 import { normalizeTime } from '../lib/time.ts';
 import './BookingPage.css';
 import './RegisterHikePage.css';
@@ -56,8 +57,10 @@ const TOO_LONG: Partial<Record<Field, string>> = {
 const RETURN_BEFORE_DEPARTURE = 'The expected return must be after the planned departure.';
 const DEPARTURE_PAST = 'The planned departure must be in the future.';
 const POINT_EMPTY = 'Enter the name of the place, or remove this passage point.';
-const MEMBER_EMPTY = 'Enter a name or a phone number, or remove this member.';
-const MEMBER_NAME = `Enter a name with letters, at most ${MAX_HIKE_MEMBER_NAME_LENGTH} characters.`;
+// MH-23: both names of a member are required, the phone is optional.
+const MEMBER_FIRST_NAME_EMPTY = 'Enter the first name, or remove this member.';
+const MEMBER_LAST_NAME_EMPTY = 'Enter the last name, or remove this member.';
+const MEMBER_NAME = `Use letters, at most ${MAX_HIKE_MEMBER_NAME_LENGTH} characters.`;
 const MEMBER_PHONE = 'Enter a phone number with 7-15 digits (digits, spaces, dashes).';
 const CHECK_PARTY = 'Check the party: there are more members than the party size allows.';
 // Next to the button: the red fields may be out of sight, and the button must not look dead.
@@ -74,11 +77,17 @@ const FIELD_IDS: Record<Field, string> = {
 };
 const POINT_TOO_LONG = `Use at most ${MAX_HIKE_PASSAGE_POINT_LENGTH} characters.`;
 
-// Only what was typed is sent. An empty row stays, so that it is reported next to itself.
-const toMember = ({ name, phone }: PartyMemberDraft) => ({
-  ...(name.trim() ? { name: name.trim() } : {}),
+// Both names are always sent, so that a missing one is reported next to its field; the phone
+// only when typed.
+const toMember = ({ firstName, lastName, phone }: PartyMemberDraft) => ({
+  firstName: firstName.trim(),
+  lastName: lastName.trim(),
   ...(phone.trim() ? { phone: phone.trim() } : {}),
 });
+
+// The message of a name of a member: missing, or present but not valid.
+const memberNameError = (value: string, empty: string): string =>
+  value.trim() ? MEMBER_NAME : empty;
 
 const people = (n: number): string => (n === 1 ? '1 person' : `${n} people`);
 
@@ -226,9 +235,13 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
       for (const issue of parsed.error.issues) {
         const [field, index, detail] = issue.path;
         if (field === 'partyMembers' && typeof index === 'number') {
-          const row = (foundMembers[members[index].key] ??= {});
+          const member = members[index];
+          const row = (foundMembers[member.key] ??= {});
           if (detail === 'phone') row.phone = MEMBER_PHONE;
-          else row.name = detail === 'name' ? MEMBER_NAME : MEMBER_EMPTY;
+          else if (detail === 'firstName')
+            row.firstName ??= memberNameError(member.firstName, MEMBER_FIRST_NAME_EMPTY);
+          else if (detail === 'lastName')
+            row.lastName ??= memberNameError(member.lastName, MEMBER_LAST_NAME_EMPTY);
         } else if (field === 'passagePoints' && typeof index === 'number') {
           foundPoints[points[index].key] ??=
             issue.code === 'too_big' ? POINT_TOO_LONG : POINT_EMPTY;
@@ -260,8 +273,9 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
         ...members
           .filter((m) => foundMembers[m.key])
           .map((m) => {
-            const detail = foundMembers[m.key]?.name ? 'name' : 'phone';
-            return `party-member-${detail}-${m.key}`;
+            const row = foundMembers[m.key] ?? {};
+            const detail = (['firstName', 'lastName', 'phone'] as const).find((f) => row[f]);
+            return `party-member-${detail ?? 'firstName'}-${m.key}`;
           }),
       ];
       focusAfterRender.current = order[0] ?? null;
@@ -306,7 +320,7 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
 
   const partySummary = [
     ...(partySize === null ? [] : [people(partySize)]),
-    ...members.map((m) => m.name.trim() || m.phone.trim()).filter(Boolean),
+    ...members.map(memberFullName).filter(Boolean),
   ];
 
   return (
