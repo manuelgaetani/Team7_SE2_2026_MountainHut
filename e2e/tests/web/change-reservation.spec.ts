@@ -5,7 +5,7 @@ import type { TestUser } from '../../fixtures/auth.js';
 import { bookingStatus, createSlot, deleteSlot, startSlot } from '../../fixtures/db.js';
 
 // MH-13 — Change a reservation, in the browser: from the floor plan of a slot the staff open a
-// group, press Change reservation, and change its people, tables and dietary requirements.
+// group, press Change reservation, and change its people and dietary requirements. The tables are left to the seat assignment.
 
 let slotIds: number[] = [];
 let clients: APIRequestContext[] = [];
@@ -79,29 +79,25 @@ const table = (page: Page, n: number): Locator =>
     .filter({ has: page.getByRole('heading', { name: `Table ${n}` }) });
 
 test.describe('MH-13 UI: Change a reservation from the floor plan', () => {
-  test('the staff move a party to other tables to make room', async ({
+  test('the staff add people: no tables to choose, the system seats the party again', async ({
     page,
     playwright,
     baseURL,
     employeeUser,
   }) => {
-    // Tables of 4 and 6: Bruno (4) at table 1, Anna (2) at table 2.
+    // Tables of 4 and 6: Mario's party of 3 sits at table 1, which has 4 seats.
     const slotId = slot([4, 6]);
-    await bookAs(playwright, baseURL, 'Bruno Verdi', slotId, 4);
-    await bookAs(playwright, baseURL, 'Anna Bianchi', slotId, 2);
+    await bookAs(playwright, baseURL, 'Mario Rossi', slotId, 3);
 
     await signIn(page, employeeUser);
-    const dialog = await openChange(page, slotId, 'Bruno Verdi');
+    const dialog = await openChange(page, slotId, 'Mario Rossi');
+    await expect(dialog.getByRole('radio')).toHaveCount(0);
+    await expect(dialog.getByLabel('Choose the tables')).toHaveCount(0);
 
-    await dialog.getByLabel('Choose the tables').check();
-    for (let i = 0; i < 4; i++) {
-      await dialog.getByRole('button', { name: 'Fewer seats at table 1' }).click();
+    // 6 people no longer fit at table 1: the party is seated again, at table 2.
+    for (let i = 0; i < 3; i++) {
+      await dialog.getByRole('button', { name: 'More guests' }).click();
     }
-    await expect(dialog.getByText('0 of 4 seated')).toBeVisible();
-    for (let i = 0; i < 4; i++) {
-      await dialog.getByRole('button', { name: 'More seats at table 2' }).click();
-    }
-    await expect(dialog.getByText('4 of 4 seated')).toBeVisible();
     await dialog.getByRole('button', { name: 'Save changes' }).click();
 
     await expect(page.getByText('Reservation updated. The hiker will get an email.')).toBeVisible();
@@ -126,12 +122,7 @@ test.describe('MH-13 UI: Change a reservation from the floor plan', () => {
     await expect(tables(page)).toContainText('2 tables · 4 / 10 seats taken');
   });
 
-  test('says when the seats do not match the party, or nothing has changed', async ({
-    page,
-    playwright,
-    baseURL,
-    employeeUser,
-  }) => {
+  test('says when nothing has changed', async ({ page, playwright, baseURL, employeeUser }) => {
     const slotId = slot([4, 4]);
     await bookAs(playwright, baseURL, 'Mario Rossi', slotId, 4);
 
@@ -141,13 +132,6 @@ test.describe('MH-13 UI: Change a reservation from the floor plan', () => {
     await dialog.getByRole('button', { name: 'Save changes' }).click();
     await expect(
       dialog.getByText('Nothing has changed: the reservation is the same as before.'),
-    ).toBeVisible();
-
-    await dialog.getByLabel('Choose the tables').check();
-    await dialog.getByRole('button', { name: 'Fewer seats at table 1' }).click();
-    await dialog.getByRole('button', { name: 'Save changes' }).click();
-    await expect(
-      dialog.getByText('Seat all 4 people: 3 are seated at the tables now.'),
     ).toBeVisible();
     await expect(dialog).toBeVisible();
   });
