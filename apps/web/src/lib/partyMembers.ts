@@ -1,12 +1,19 @@
 import { MAX_HIKE_MEMBER_NAME_LENGTH, type HikePartyMember } from '@mountain-hut/shared';
-import type {
-  PartyMemberDraft,
-  PartyMemberErrors,
-  PartyMemberField,
-} from '../components/PartyMembersEditor.tsx';
 
 // MH-23: the party of a hike as the forms edit it (rows of the PartyMembersEditor) and as the API
-// takes it. Shared by the registration of a hike and by the change of its party (R5).
+// takes it. Shared by the registration of a hike and by the change of its party (R5). The types
+// of the rows live here, not in the editor, so that lib depends on no component.
+
+// One row of the PartyMembersEditor: the key stays the same while the other rows come and go.
+export interface PartyMemberDraft {
+  key: number;
+  firstName: string;
+  lastName: string;
+  phone: string;
+}
+
+export type PartyMemberField = 'firstName' | 'lastName' | 'phone';
+export type PartyMemberErrors = Partial<Record<number, Partial<Record<PartyMemberField, string>>>>;
 
 const MEMBER_FIRST_NAME_EMPTY = 'Enter the first name, or remove this member.';
 const MEMBER_LAST_NAME_EMPTY = 'Enter the last name, or remove this member.';

@@ -1,19 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_HIKE_MEMBER_NAME_LENGTH, MAX_HIKE_PARTY_MEMBERS } from '@mountain-hut/shared';
-import { memberFullName } from '../lib/partyMembers.ts';
+import {
+  memberFullName,
+  type PartyMemberDraft,
+  type PartyMemberErrors,
+} from '../lib/partyMembers.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { useToast } from './useToast.ts';
-
-// One row of the editor: the key stays the same while the other rows come and go.
-export interface PartyMemberDraft {
-  key: number;
-  firstName: string;
-  lastName: string;
-  phone: string;
-}
-
-export type PartyMemberField = 'firstName' | 'lastName' | 'phone';
-export type PartyMemberErrors = Partial<Record<number, Partial<Record<PartyMemberField, string>>>>;
 
 interface PartyMembersEditorProps {
   value: PartyMemberDraft[];

@@ -1,11 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { MAX_HIKE_PARTY_MEMBERS, MAX_HIKE_PARTY_SIZE } from '@mountain-hut/shared';
 import { GuestStepper, MIN_GUESTS } from './GuestStepper.tsx';
-import {
-  PartyMembersEditor,
-  type PartyMemberDraft,
-  type PartyMemberErrors,
-} from './PartyMembersEditor.tsx';
+import type { PartyMemberDraft, PartyMemberErrors } from '../lib/partyMembers.ts';
+import { PartyMembersEditor } from './PartyMembersEditor.tsx';
 import './PartyFields.css';
 
 interface PartyFieldsProps {

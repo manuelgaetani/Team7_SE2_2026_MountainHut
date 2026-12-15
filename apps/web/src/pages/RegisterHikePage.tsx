@@ -18,7 +18,6 @@ import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { FormField } from '../components/FormField.tsx';
 import { HutHero } from '../components/HutHero.tsx';
 import { PartyFields } from '../components/PartyFields.tsx';
-import type { PartyMemberDraft, PartyMemberErrors } from '../components/PartyMembersEditor.tsx';
 import { PassagePointsEditor, type PassagePointDraft } from '../components/PassagePointsEditor.tsx';
 import { TimeField } from '../components/TimeField.tsx';
 import { useToast } from '../components/useToast.ts';
@@ -31,6 +30,8 @@ import {
   memberErrors as memberErrorsOf,
   memberFullName,
   partyInput,
+  type PartyMemberDraft,
+  type PartyMemberErrors,
 } from '../lib/partyMembers.ts';
 import { normalizeTime } from '../lib/time.ts';
 import './BookingPage.css';

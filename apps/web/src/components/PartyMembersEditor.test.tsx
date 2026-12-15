@@ -2,11 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_HIKE_MEMBER_NAME_LENGTH, MAX_HIKE_PARTY_MEMBERS } from '@mountain-hut/shared';
-import {
-  PartyMembersEditor,
-  type PartyMemberDraft,
-  type PartyMemberErrors,
-} from './PartyMembersEditor.tsx';
+import type { PartyMemberDraft, PartyMemberErrors } from '../lib/partyMembers.ts';
+import { PartyMembersEditor } from './PartyMembersEditor.tsx';
 import { ToastProvider } from './Toast.tsx';
 
 // MH-23 R2: the other people of the party, each with a first name and a last name, and a phone

@@ -11,10 +11,10 @@ import {
   partyInput,
   sameMembers,
   toMemberDrafts,
+  type PartyMemberErrors,
 } from '../lib/partyMembers.ts';
 import { ErrorNotice } from './ErrorNotice.tsx';
 import { PartyFields } from './PartyFields.tsx';
-import type { PartyMemberErrors } from './PartyMembersEditor.tsx';
 import { useToast } from './useToast.ts';
 import './ModifyBookingDialog.css';
 import './ChangePartyDialog.css';
