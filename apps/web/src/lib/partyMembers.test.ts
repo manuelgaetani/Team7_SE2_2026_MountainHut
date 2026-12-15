@@ -118,6 +118,12 @@ describe('party rows (MH-23)', () => {
       ]);
     });
 
+    it('opens the row of an issue on another detail of a member, with no message', () => {
+      // No such rule today: the form shows nothing rather than a wrong message.
+      expect(memberErrors([{ path: ['partyMembers', 0, 'nickname'] }], rows)).toEqual({ 4: {} });
+      expect(memberErrorIds(rows, { 4: {} })).toEqual([]);
+    });
+
     it('lists nothing without errors', () => {
       expect(memberErrorIds(rows, {})).toEqual([]);
     });

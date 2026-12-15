@@ -319,6 +319,18 @@ describe('ChangePartyDialog (MH-23 R5)', () => {
       await waitFor(() => expect(field(2, 'last name')).toHaveFocus());
       expect(sent(fetchMock)).toHaveLength(0);
     });
+    it('says to check the party when it has more members than its size allows', () => {
+      // A party stored before the rule, or changed elsewhere: no field of its own to mark.
+      const fetchMock = stubPut();
+      renderDialog(hike({ partySize: 2 }));
+      fireEvent.change(field(2, 'phone'), { target: { value: '3470001111' } });
+      confirm();
+
+      expect(dialog().getByRole('alert')).toHaveTextContent(
+        'Check the party: there are more members than the party size allows.',
+      );
+      expect(sent(fetchMock)).toHaveLength(0);
+    });
   });
 
   describe('errors of the API', () => {

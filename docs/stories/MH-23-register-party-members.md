@@ -147,6 +147,7 @@ Migration `20261212100000_party_member_names` (new clarifications):
 | `apps/web/src/components/PartyMembersEditor.test.tsx`               | Unit (web)       | Add, edit both names and phone, limit, remove with Undo, errors per field (R2)       |
 | `apps/web/src/lib/partyMembers.test.ts`                             | Unit (web)       | Full name, rows from the API, payload, sameness, errors per row and their order      |
 | `apps/web/src/components/ChangePartyDialog.test.tsx`                | Unit (web)       | Prefilled party, PUT, Undo, no change, validation, 422/401/500, closing, inert page  |
+| `apps/web/src/api/useHikes.test.tsx`                                | Unit (web)       | `useUpdateHikeParty`: cached list updated, no list created, both lists read again    |
 | `apps/web/src/pages/MyHikesPage.test.tsx`                           | Unit (web)       | "Modify party" on planned hikes only, the card updated after the change, 422 (R5)    |
 | `apps/web/src/components/GuestStepper.test.tsx`                     | Unit (web)       | Optional `min`                                                                       |
 | `apps/web/src/components/HikeCard.test.tsx`                         | Unit (web)       | Party size and members, `tel:` links (R3); "Modify party" on planned hikes (R5)      |
