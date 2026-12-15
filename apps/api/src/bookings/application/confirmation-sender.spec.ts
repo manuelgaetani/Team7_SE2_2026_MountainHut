@@ -90,9 +90,16 @@ describe('ConfirmationSender', () => {
       notifier.notifyChange.mockResolvedValue('SENT');
       await sender.sendChange(9);
       expect(notifier.notifyChange).toHaveBeenCalledOnce();
-      expect(notifier.notifyChange).toHaveBeenCalledWith(9);
+      expect(notifier.notifyChange).toHaveBeenCalledWith(9, undefined);
       expect(notifier.notify).not.toHaveBeenCalled();
       expect(repo.confirmBooking).not.toHaveBeenCalled();
+    });
+
+    it('passes the changes to the notifier (MH-14)', async () => {
+      notifier.notifyChange.mockResolvedValue('SENT');
+      const changes = { partySize: { before: 4, after: 5 } };
+      await sender.sendChange(9, changes);
+      expect(notifier.notifyChange).toHaveBeenCalledWith(9, changes);
     });
 
     it('does not retry a failed email', async () => {
