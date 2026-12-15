@@ -11,6 +11,7 @@ import {
   type HikeState,
 } from '../lib/hikeState.ts';
 import '../pages/MyBookingsPage.css';
+import { ChangePartyAction } from './ChangePartyAction.tsx';
 import { CompleteHikeAction } from './CompleteHikeAction.tsx';
 import { useToast } from './useToast.ts';
 import './HikeCard.css';
@@ -26,6 +27,8 @@ interface HikeCardProps {
   now?: Date;
   /** MH-22: offer the hiker to close the hike while it is open (safe arrival or cancellation). */
   canComplete?: boolean;
+  /** MH-23 R5: offer the hiker to change the party while the hike has not started. */
+  canChangeParty?: boolean;
 }
 
 // MH-21: the check-in of one hike, with its own request: clicks on different cards do not share
@@ -97,9 +100,15 @@ export function HikeCard({
   canCheckIn = false,
   now,
   canComplete = false,
+  canChangeParty = false,
 }: HikeCardProps) {
   const day = fromIsoDate(hike.departureDate);
   const titleId = `hike-${hike.id}-title`;
+  const partySize = hike.partySize ?? null;
+  const members = hike.partyMembers ?? [];
+  // The party changes until the departure (a planned hike is neither started nor closed).
+  const changesParty = canChangeParty && state === 'PLANNED';
+  const completes = canComplete && hike.completedAt === null;
   // For the staff the expected return of an open hike is the time to watch, so it stands out.
   const highlightReturn = hiker !== undefined && hike.completedAt === null;
 
@@ -168,10 +177,38 @@ export function HikeCard({
             <dd>{instant(hike.completedAt)}</dd>
           </div>
         )}
+        {/* MH-23: the size counts the hiker, so it is a fact of the hike, not a title of the list. */}
+        {partySize !== null && (
+          <div>
+            <dt>Party size</dt>
+            <dd>{partySize === 1 ? '1 person' : `${partySize} people`}</dd>
+          </div>
+        )}
       </dl>
+      {members.length > 0 && (
+        <div className="hike-card__party" role="group" aria-labelledby={`${titleId}-party`}>
+          <p id={`${titleId}-party`} className="hike-card__party-title">
+            Party members
+          </p>
+          <ul>
+            {members.map((member, i) => (
+              // The members never change on a card and have no id of their own.
+              <li key={i}>
+                <span>
+                  {member.firstName} {member.lastName}
+                </span>
+                {member.phone && <a href={`tel:${member.phone}`}>{member.phone}</a>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {state === 'NO_CHECK_IN' && canCheckIn && <CheckInButton hike={hike} />}
-      {canComplete && hike.completedAt === null && (
-        <CompleteHikeAction hike={hike} state={state} titleId={titleId} />
+      {(changesParty || completes) && (
+        <div className="booking-card__actions hike-card__actions">
+          {changesParty && <ChangePartyAction hike={hike} titleId={titleId} />}
+          {completes && <CompleteHikeAction hike={hike} state={state} titleId={titleId} />}
+        </div>
       )}
       {hiker && (
         <dl className="hike-card__hiker" role="group" aria-label="Hiker">

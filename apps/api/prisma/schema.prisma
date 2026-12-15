@@ -262,15 +262,35 @@ model Hike {
   // before the departure means cancelled. A CHECK keeps cancelled only on a completed hike.
   completedAt      DateTime? @map("completed_at") @db.Timestamptz(3)
   cancelled        Boolean   @default(false)
+  // MH-23: how many people take part, the registering hiker included (1-20, CHECK in the
+  // migration); null when the hiker did not say.
+  partySize        Int?      @map("party_size")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  hiker          Hiker           @relation(fields: [hikerId], references: [id], onDelete: Cascade)
-  predefinedHike PredefinedHike? @relation(fields: [predefinedHikeId], references: [id], onDelete: SetNull)
+  hiker          Hiker             @relation(fields: [hikerId], references: [id], onDelete: Cascade)
+  predefinedHike PredefinedHike?   @relation(fields: [predefinedHikeId], references: [id], onDelete: SetNull)
+  partyMembers   HikePartyMember[]
   alerts         HikeAlert[]
 
   @@index([hikerId, departureAt])
   @@index([predefinedHikeId])
   @@map("hikes")
+}
+
+// MH-23: one of the other people of the party of a hike, in the order the hiker gave them: first
+// and last name, and the phone if the hiker knows it (story clarification).
+model HikePartyMember {
+  id        Int     @id @default(autoincrement())
+  hikeId    Int     @map("hike_id")
+  position  Int
+  firstName String  @map("first_name")
+  lastName  String  @map("last_name")
+  phone     String?
+
+  hike Hike @relation(fields: [hikeId], references: [id], onDelete: Cascade)
+
+  @@unique([hikeId, position])
+  @@map("hike_party_members")
 }
 
 enum HikeAlertKind {

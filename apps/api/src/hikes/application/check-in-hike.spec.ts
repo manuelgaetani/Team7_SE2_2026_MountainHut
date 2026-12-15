@@ -111,6 +111,8 @@ describe('CheckInHike', () => {
         checkedInAt: '2026-11-28T09:00:00.000Z',
         completedAt: null,
         cancelled: false,
+        partySize: null,
+        partyMembers: [],
       });
       expect(repo.markCheckedIn).toHaveBeenCalledWith(12, NOW);
     });

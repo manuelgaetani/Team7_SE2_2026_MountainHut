@@ -43,6 +43,8 @@ describe('ListMyHikes', () => {
         checkedInAt: null,
         completedAt: null,
         cancelled: false,
+        partySize: null,
+        partyMembers: [],
       },
     ]);
     expect(repo.findHikerIdByUserId).toHaveBeenCalledWith(1);

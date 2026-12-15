@@ -146,6 +146,37 @@
   display: block;
 }
 
+/* MH-23: the other people of the party (the party size is with the times above). */
+.hike-card__party {
+  margin: 14px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.hike-card__party-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hike-card__party ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hike-card__party li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.hike-card__party a {
+  color: var(--green-dark);
+  font-weight: 600;
+}
+
 @media (max-width: 900px) {
   .hike-card__hiker {
     grid-template-columns: 1fr 1fr;
@@ -157,4 +188,19 @@
   .hike-card__hiker {
     grid-template-columns: 1fr;
   }
+}
+
+/* MH-22, MH-23: the actions of the hiker at the bottom of the card, on the right (Modify party,
+   then Cancel hike or Confirm safe arrival). An error of the closing action takes a row of its own. */
+.hike-card__actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  margin-top: 14px;
+}
+.hike-card__actions > .hike-card__complete {
+  margin-top: 0;
+}
+.hike-card__actions > .pill--outline {
+  color: var(--green-dark);
 }
