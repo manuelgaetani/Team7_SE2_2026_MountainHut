@@ -495,6 +495,23 @@ describe('ModifyBookingDialog', () => {
   });
 
   describe('closing', () => {
+    // guides/08-ui-conventions.md, section 8: keyboard reachable dialogs that return the focus.
+    it('makes the page under it inert while open, and gives the focus back to Modify', async () => {
+      setup();
+      const dialog = await openDialog();
+      const page = screen
+        .getByRole('button', { name: TEXT.modify })
+        .closest<HTMLElement>('body > *')!;
+      expect(page.inert).toBe(true);
+      // jsdom has no inert of its own: never set, it is undefined.
+      expect(dialog.closest<HTMLElement>('body > *')!.inert).not.toBe(true);
+
+      clickClose();
+
+      expect(page.inert).toBe(false);
+      expect(screen.getByRole('button', { name: TEXT.modify })).toHaveFocus();
+    });
+
     it.each([
       ['the Close button', () => clickClose()],
       ['the x button', () => clickCross()],

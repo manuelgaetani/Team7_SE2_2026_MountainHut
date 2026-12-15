@@ -3,9 +3,6 @@ import { Link, useNavigate } from 'react-router';
 import {
   hikeMoment,
   MAX_HIKE_DESTINATION_LENGTH,
-  MAX_HIKE_MEMBER_NAME_LENGTH,
-  MAX_HIKE_PARTY_MEMBERS,
-  MAX_HIKE_PARTY_SIZE,
   MAX_HIKE_PASSAGE_POINT_LENGTH,
   MAX_HIKE_ROUTE_LENGTH,
   registerHikeSchema,
@@ -19,13 +16,9 @@ import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { DateField } from '../components/DateField.tsx';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { FormField } from '../components/FormField.tsx';
-import { GuestStepper, MIN_GUESTS } from '../components/GuestStepper.tsx';
 import { HutHero } from '../components/HutHero.tsx';
-import {
-  PartyMembersEditor,
-  type PartyMemberDraft,
-  type PartyMemberErrors,
-} from '../components/PartyMembersEditor.tsx';
+import { PartyFields } from '../components/PartyFields.tsx';
+import type { PartyMemberDraft, PartyMemberErrors } from '../components/PartyMembersEditor.tsx';
 import { PassagePointsEditor, type PassagePointDraft } from '../components/PassagePointsEditor.tsx';
 import { TimeField } from '../components/TimeField.tsx';
 import { useToast } from '../components/useToast.ts';
@@ -33,7 +26,12 @@ import { dateFull, fromIsoDate, toIsoDate } from '../lib/dates.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
 import { hikeDuration } from '../lib/hikeDuration.ts';
 import { nowMoment } from '../lib/hikeState.ts';
-import { memberFullName } from '../lib/partyMembers.ts';
+import {
+  memberErrorIds,
+  memberErrors as memberErrorsOf,
+  memberFullName,
+  partyInput,
+} from '../lib/partyMembers.ts';
 import { normalizeTime } from '../lib/time.ts';
 import './BookingPage.css';
 import './RegisterHikePage.css';
@@ -57,11 +55,6 @@ const TOO_LONG: Partial<Record<Field, string>> = {
 const RETURN_BEFORE_DEPARTURE = 'The expected return must be after the planned departure.';
 const DEPARTURE_PAST = 'The planned departure must be in the future.';
 const POINT_EMPTY = 'Enter the name of the place, or remove this passage point.';
-// MH-23: both names of a member are required, the phone is optional.
-const MEMBER_FIRST_NAME_EMPTY = 'Enter the first name, or remove this member.';
-const MEMBER_LAST_NAME_EMPTY = 'Enter the last name, or remove this member.';
-const MEMBER_NAME = `Use letters, at most ${MAX_HIKE_MEMBER_NAME_LENGTH} characters.`;
-const MEMBER_PHONE = 'Enter a phone number with 7-15 digits (digits, spaces, dashes).';
 const CHECK_PARTY = 'Check the party: there are more members than the party size allows.';
 // Next to the button: the red fields may be out of sight, and the button must not look dead.
 const FIX_FIELDS = 'Some fields need a fix: see the messages in the form.';
@@ -76,18 +69,6 @@ const FIELD_IDS: Record<Field, string> = {
   returnTime: 'hike-return-time',
 };
 const POINT_TOO_LONG = `Use at most ${MAX_HIKE_PASSAGE_POINT_LENGTH} characters.`;
-
-// Both names are always sent, so that a missing one is reported next to its field; the phone
-// only when typed.
-const toMember = ({ firstName, lastName, phone }: PartyMemberDraft) => ({
-  firstName: firstName.trim(),
-  lastName: lastName.trim(),
-  ...(phone.trim() ? { phone: phone.trim() } : {}),
-});
-
-// The message of a name of a member: missing, or present but not valid.
-const memberNameError = (value: string, empty: string): string =>
-  value.trim() ? MEMBER_NAME : empty;
 
 const people = (n: number): string => (n === 1 ? '1 person' : `${n} people`);
 
@@ -223,25 +204,18 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
       returnDate,
       returnTime: normalizeTime(returnTime),
       ...(predefinedHikeId === null ? {} : { predefinedHikeId }),
-      ...(partySize === null ? {} : { partySize }),
-      ...(members.length === 0 ? {} : { partyMembers: members.map(toMember) }),
+      ...partyInput(partySize, members),
     };
     const parsed = registerHikeSchema.safeParse(input);
 
     const found: FieldErrors = {};
     const foundPoints: Partial<Record<number, string>> = {};
-    const foundMembers: PartyMemberErrors = {};
+    const foundMembers = parsed.success ? {} : memberErrorsOf(parsed.error.issues, members);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
-        const [field, index, detail] = issue.path;
-        if (field === 'partyMembers' && typeof index === 'number') {
-          const member = members[index];
-          const row = (foundMembers[member.key] ??= {});
-          if (detail === 'phone') row.phone = MEMBER_PHONE;
-          else if (detail === 'firstName')
-            row.firstName ??= memberNameError(member.firstName, MEMBER_FIRST_NAME_EMPTY);
-          else if (detail === 'lastName')
-            row.lastName ??= memberNameError(member.lastName, MEMBER_LAST_NAME_EMPTY);
+        const [field, index] = issue.path;
+        if (field === 'partyMembers') {
+          continue; // The members: foundMembers above.
         } else if (field === 'passagePoints' && typeof index === 'number') {
           foundPoints[points[index].key] ??=
             issue.code === 'too_big' ? POINT_TOO_LONG : POINT_EMPTY;
@@ -270,13 +244,7 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
         ...(['departureDate', 'departureTime', 'returnDate', 'returnTime'] as const)
           .filter((f) => found[f])
           .map((f) => FIELD_IDS[f]),
-        ...members
-          .filter((m) => foundMembers[m.key])
-          .map((m) => {
-            const row = foundMembers[m.key] ?? {};
-            const detail = (['firstName', 'lastName', 'phone'] as const).find((f) => row[f]);
-            return `party-member-${detail ?? 'firstName'}-${m.key}`;
-          }),
+        ...memberErrorIds(members, foundMembers),
       ];
       focusAfterRender.current = order[0] ?? null;
       // A rule with no field of its own (the form keeps it from happening): never a silent stop.
@@ -414,53 +382,12 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
             <h3 id="hike-party-title" className="field__label">
               Who is coming
             </h3>
-            {partySize === null ? (
-              <div className="hike-party__size">
-                <p className="field__hint">Optional. Party size: not specified.</p>
-                <button
-                  type="button"
-                  id="hike-party-add"
-                  className="pill pill--outline"
-                  onClick={() => {
-                    // The button gives way to the stepper: the focus follows it.
-                    focusAfterRender.current = 'hike-party-size';
-                    setPartySize(members.length + 1);
-                  }}
-                >
-                  Add the party size
-                </button>
-              </div>
-            ) : (
-              <div className="hike-party__size">
-                <GuestStepper
-                  id="hike-party-size"
-                  label="People in your party"
-                  hint="You included"
-                  value={partySize}
-                  min={Math.max(MIN_GUESTS, members.length + 1)}
-                  max={MAX_HIKE_PARTY_SIZE}
-                  onChange={setPartySize}
-                />
-                {/* Red like every other removal of the form: it is not a control of the counter. */}
-                <button
-                  type="button"
-                  className="pill pill--remove"
-                  id="hike-party-clear"
-                  aria-label="Clear the party size"
-                  onClick={() => {
-                    focusAfterRender.current = 'hike-party-add';
-                    setPartySize(null);
-                  }}
-                >
-                  Clear
-                </button>
-              </div>
-            )}
-            <PartyMembersEditor
-              value={members}
-              onChange={setMembers}
-              errors={memberErrors}
-              max={partySize === null ? MAX_HIKE_PARTY_MEMBERS : partySize - 1}
+            <PartyFields
+              size={partySize}
+              onSizeChange={setPartySize}
+              members={members}
+              onMembersChange={setMembers}
+              memberErrors={memberErrors}
             />
           </section>
         </div>

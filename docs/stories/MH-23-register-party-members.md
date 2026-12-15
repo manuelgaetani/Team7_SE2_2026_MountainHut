@@ -1,9 +1,9 @@
 # MH-23 — Register party members
 
-|                |                                                                                                                                              |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Status**     | API and data model updated to the new clarifications (two names, party changed until the departure); web app and tests to update by the team |
-| **Depends on** | MH-20 (register a hike), MH-21 (staff list of the hikes)                                                                                     |
+|                |                                                                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**     | API, data model and web app updated to the new clarifications (two names, party changed until the departure); API tests to update by the team |
+| **Depends on** | MH-20 (register a hike), MH-21 (staff list of the hikes)                                                                                      |
 
 ## User story
 
@@ -24,13 +24,13 @@ From the story in the course repository:
 
 ## Requirements
 
-| #   | Requirement                                                                          | Status | Implemented in                                                          |
-| --- | ------------------------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------- |
-| R1  | The hiker may give the party size, or leave it out                                   | Done   | `RegisterHikePage` ("Who is coming")                                    |
-| R2  | The hiker may give some of the members: first name and last name, and phone if known | Done   | `registerHikeSchema`, `PartyMembersEditor`, `RegisterHikePage`          |
-| R3  | Hiker and staff see the party on the hike                                            | Done   | `toRegisteredHike`, `HikeCard`                                          |
-| R4  | The API stores and returns the party size and the members                            | Done   | `RegisterHike`, `PrismaHikesRepository`                                 |
-| R5  | The hiker gives or changes the party until the planned departure, not after          | API    | `PUT /api/hikes/:id/party`, `UpdateHikeParty`; web app (My hikes) to do |
+| #   | Requirement                                                                          | Status | Implemented in                                                     |
+| --- | ------------------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------ |
+| R1  | The hiker may give the party size, or leave it out                                   | Done   | `RegisterHikePage` ("Who is coming")                               |
+| R2  | The hiker may give some of the members: first name and last name, and phone if known | Done   | `registerHikeSchema`, `PartyMembersEditor`, `RegisterHikePage`     |
+| R3  | Hiker and staff see the party on the hike                                            | Done   | `toRegisteredHike`, `HikeCard`                                     |
+| R4  | The API stores and returns the party size and the members                            | Done   | `RegisterHike`, `PrismaHikesRepository`                            |
+| R5  | The hiker gives or changes the party until the planned departure, not after          | Done   | `PUT /api/hikes/:id/party`, `UpdateHikeParty`, `ChangePartyDialog` |
 
 ### Decisions
 
@@ -98,7 +98,7 @@ The other errors of `POST /api/hikes` are those of MH-20.
 
 - **Register a hike** (`/hikes/new`): section "Who is coming". "Add the party size" shows a stepper, "Clear" (red, next to the stepper) takes the size back to not specified. `PartyMembersEditor` adds and removes members (confirmation, then Undo); each row has a first name and a last name (required) and a phone (optional). Both names are always sent, so a missing one is reported under its own field ("Enter the first name, or remove this member."); a name without letters or too long gets "Use letters, at most 100 characters.". The summary has a "Party size" line and a "Party members" list, one member per line with the phone next to the name (a row with no name yet is left out) and the confirmation names the party size.
 - **Hike cards** (hiker and staff lists): "Party size" with the departure and return times, and a "Party members" block with the members by full name (`firstName lastName`), phones as `tel:` links. Each is hidden when not given.
-- **To do:** an action on My hikes to change the party until the departure (`PUT /api/hikes/:id/party`, R5).
+- **Change the party** (My hikes, R5): a planned hike (not started, not closed) has "Modify party" next to "Cancel hike". It opens `ChangePartyDialog`, with the same fields as the registration (`PartyFields`) filled with the stored party. "Confirm changes" sends the whole party with `PUT /api/hikes/:id/party` (`{}` when everything was removed), then closes with the toast "Party updated: <destination>." with an Undo that sends the previous party again (as after Modify booking), and the card shows the new party. Nothing changed gives "Nothing has changed: the party is the same as before." without a request. Close, Escape and the backdrop ask "Discard your changes?" when something was changed. An error of the API (e.g. 422 once the hike has started) stays in the dialog. While it is open the rest of the page is inert (the toasts excepted), and on closing the focus goes back to "Modify party". The staff list shows the party but offers no change.
 
 ## Data model
 
@@ -118,7 +118,13 @@ Migration `20261212100000_party_member_names` (new clarifications):
 | ----------------------------------------------------- | ---------------------------------------------- |
 | `packages/shared/src/hikes.ts`                        | Party fields, limits and `HikePartyMember`     |
 | `apps/web/src/components/PartyMembersEditor.tsx`      | Rows of the party members                      |
-| `apps/web/src/lib/partyMembers.ts`                    | `memberFullName`: the name shown of a member   |
+| `apps/web/src/lib/partyMembers.ts`                    | Rows to and from the API, errors per row       |
+| `apps/web/src/components/PartyFields.tsx` / `.css`    | Party size and members, for both forms         |
+| `apps/web/src/components/ChangePartyDialog.tsx`       | Dialog that changes the party (R5)             |
+| `apps/web/src/components/ChangePartyAction.tsx`       | "Modify party" button on a planned hike        |
+| `apps/web/src/api/hikes.ts`, `useHikes.ts`            | `updateHikeParty`, `useUpdateHikeParty`, Undo  |
+| `apps/web/src/lib/useInertOutside.ts`                 | The page inert under an open dialog            |
+| `apps/web/src/lib/useFocusOnClose.ts`                 | Focus back to the opener of a dialog           |
 | `apps/web/src/components/GuestStepper.tsx`            | Optional `min`                                 |
 | `apps/web/src/pages/RegisterHikePage.tsx` / `.css`    | "Who is coming" section, summary, validation   |
 | `apps/web/src/components/HikeCard.tsx` / `.css`       | "Party" block                                  |
@@ -139,9 +145,11 @@ Migration `20261212100000_party_member_names` (new clarifications):
 | `apps/api/src/hikes/infrastructure/prisma-hikes.repository.spec.ts` | Unit (white box) | Members created in order with their position, read back on every read of a hike      |
 | `apps/api/src/hikes/presentation/hikes.controller.spec.ts`          | Unit (black box) | `POST /hikes` with the party (201), invalid party (400) without calling the use case |
 | `apps/web/src/components/PartyMembersEditor.test.tsx`               | Unit (web)       | Add, edit both names and phone, limit, remove with Undo, errors per field (R2)       |
-| `apps/web/src/lib/partyMembers.test.ts`                             | Unit (web)       | `memberFullName`: both names, one name, none, trimmed                                |
+| `apps/web/src/lib/partyMembers.test.ts`                             | Unit (web)       | Full name, rows from the API, payload, sameness, errors per row and their order      |
+| `apps/web/src/components/ChangePartyDialog.test.tsx`                | Unit (web)       | Prefilled party, PUT, Undo, no change, validation, 422/401/500, closing, inert page  |
+| `apps/web/src/pages/MyHikesPage.test.tsx`                           | Unit (web)       | "Modify party" on planned hikes only, the card updated after the change, 422 (R5)    |
 | `apps/web/src/components/GuestStepper.test.tsx`                     | Unit (web)       | Optional `min`                                                                       |
-| `apps/web/src/components/HikeCard.test.tsx`                         | Unit (web)       | "Party" block: size, members by full name, `tel:` links, hidden without party (R3)   |
+| `apps/web/src/components/HikeCard.test.tsx`                         | Unit (web)       | Party size and members, `tel:` links (R3); "Modify party" on planned hikes (R5)      |
 | `apps/web/src/pages/RegisterHikePage.test.tsx`                      | Unit (web)       | "Who is coming": size, members, recap, question, payload, client validation (R1, R2) |
 | `apps/api/test/hike-party-members.int-spec.ts`                      | Integration      | CHECK constraints, order of the members, cascade on delete                           |
 | `apps/api/test/hikes.int-spec.ts`                                   | Integration      | Party fields of a hike registered without a party                                    |
@@ -152,3 +160,6 @@ The web specs above are updated for the two names. The other specs were written 
 
 1. Start the stack with `docker compose up --build -d` and sign in as a hiker.
 2. Open `/hikes/new`, fill the hike, add the party size and some members, and register.
+3. Open `/hikes` (My hikes): the card shows "Party size" and "Party members". Sign in as staff and open the hikes list: the same party is there, without "Modify party".
+4. Back as the hiker, press "Modify party" on the planned hike, add a member and remove another, then "Confirm changes": the toast says "Party updated: …" and the card shows the new party.
+5. A hike whose departure has come has no "Modify party"; the API refuses a change with `422` (see the curl above).

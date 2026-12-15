@@ -295,4 +295,57 @@ describe('HikeCard (MH-21)', () => {
       expect(within(members()!).queryByRole('link')).not.toBeInTheDocument();
     });
   });
+  // MH-23 R5: the hiker changes the party until the departure.
+  describe('modify party (MH-23 R5)', () => {
+    const modify = () => card().queryByRole('button', { name: 'Modify party' });
+
+    it('offers it on a planned hike of the hiker, read with the title of the card', () => {
+      renderCards(<HikeCard hike={hike()} state="PLANNED" canChangeParty />);
+      expect(modify()).toHaveAttribute('type', 'button');
+      expect(modify()).toHaveAccessibleDescription('Monte Vettore');
+    });
+
+    it('is not offered without canChangeParty (the staff list)', () => {
+      renderCards(<HikeCard hike={hike()} state="PLANNED" />);
+      expect(modify()).not.toBeInTheDocument();
+    });
+
+    it.each(['UNDER_WAY', 'NO_CHECK_IN', 'PAST', 'COMPLETED', 'CANCELLED'] as const)(
+      'is not offered once the hike is %s',
+      (state) => {
+        renderCards(<HikeCard hike={hike()} state={state} canChangeParty />);
+        expect(modify()).not.toBeInTheDocument();
+      },
+    );
+
+    it('comes before Cancel hike, in the same row', () => {
+      renderCards(<HikeCard hike={hike()} state="PLANNED" canChangeParty canComplete />);
+      const actions = card()
+        .getAllByRole('button')
+        .map((b) => b.textContent);
+      expect(actions).toEqual(['Modify party', 'Cancel hike']);
+      expect(modify()!.parentElement).toHaveClass('hike-card__actions');
+    });
+
+    it('opens the dialog with the party, and gives the focus back when it closes', () => {
+      renderCards(
+        <HikeCard
+          hike={hike({
+            partySize: 2,
+            partyMembers: [{ firstName: 'Luca', lastName: 'Verdi', phone: null }],
+          })}
+          state="PLANNED"
+          canChangeParty
+        />,
+      );
+      fireEvent.click(modify()!);
+
+      const dialog = screen.getByRole('dialog', { name: 'Modify party' });
+      expect(within(dialog).getByLabelText('Member 1 first name')).toHaveValue('Luca');
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(modify()).toHaveFocus();
+    });
+  });
 });

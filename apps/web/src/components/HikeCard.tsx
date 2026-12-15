@@ -10,6 +10,7 @@ import {
   type HikeState,
 } from '../lib/hikeState.ts';
 import '../pages/MyBookingsPage.css';
+import { ChangePartyAction } from './ChangePartyAction.tsx';
 import { CompleteHikeAction } from './CompleteHikeAction.tsx';
 import { useToast } from './useToast.ts';
 import './HikeCard.css';
@@ -25,6 +26,8 @@ interface HikeCardProps {
   now?: Date;
   /** MH-22: offer the hiker to close the hike while it is open (safe arrival or cancellation). */
   canComplete?: boolean;
+  /** MH-23 R5: offer the hiker to change the party while the hike has not started. */
+  canChangeParty?: boolean;
 }
 
 // MH-21: the check-in of one hike, with its own request: clicks on different cards do not share
@@ -84,11 +87,15 @@ export function HikeCard({
   canCheckIn = false,
   now,
   canComplete = false,
+  canChangeParty = false,
 }: HikeCardProps) {
   const day = fromIsoDate(hike.departureDate);
   const titleId = `hike-${hike.id}-title`;
   const partySize = hike.partySize ?? null;
   const members = hike.partyMembers ?? [];
+  // The party changes until the departure (a planned hike is neither started nor closed).
+  const changesParty = canChangeParty && state === 'PLANNED';
+  const completes = canComplete && hike.completedAt === null;
 
   return (
     <article
@@ -170,8 +177,11 @@ export function HikeCard({
         </div>
       )}
       {state === 'NO_CHECK_IN' && canCheckIn && <CheckInButton hike={hike} />}
-      {canComplete && hike.completedAt === null && (
-        <CompleteHikeAction hike={hike} state={state} titleId={titleId} />
+      {(changesParty || completes) && (
+        <div className="booking-card__actions hike-card__actions">
+          {changesParty && <ChangePartyAction hike={hike} titleId={titleId} />}
+          {completes && <CompleteHikeAction hike={hike} state={state} titleId={titleId} />}
+        </div>
       )}
       {hiker && (
         <dl className="hike-card__hiker" role="group" aria-label="Hiker">
