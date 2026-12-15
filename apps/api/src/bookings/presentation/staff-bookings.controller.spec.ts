@@ -269,20 +269,16 @@ describe('StaffBookingsController', () => {
 
     describe('valid requests', () => {
       it.each([
-        ['the tables', { tables: [{ tableNumber: 1, assignedSeats: 4 }] }],
         ['the party size', { partySize: 6 }],
         [
           'the requirements',
           { requirements: [{ restrictions: ['NUT_FREE'], allergies: false, description: '' }] },
         ],
         [
-          'party size and tables together',
+          'party size and requirements together',
           {
             partySize: 5,
-            tables: [
-              { tableNumber: 1, assignedSeats: 3 },
-              { tableNumber: 2, assignedSeats: 2 },
-            ],
+            requirements: [{ restrictions: ['VEGAN'], allergies: false, description: '' }],
           },
         ],
       ])('passes %s with the booking id', async (_case, body) => {
@@ -290,26 +286,19 @@ describe('StaffBookingsController', () => {
         await patch(body).expect(200);
         expect(changeStaffBooking.execute).toHaveBeenCalledWith(42, body);
       });
+
+      it('drops tables placed by hand: the staff cannot move people (clarification)', async () => {
+        changeStaffBooking.execute.mockResolvedValue(changed);
+        await patch({ partySize: 5, tables: [{ tableNumber: 1, assignedSeats: 5 }] }).expect(200);
+        expect(changeStaffBooking.execute).toHaveBeenCalledWith(42, { partySize: 5 });
+      });
     });
 
     describe('invalid requests: 400 without changing the booking', () => {
       it.each([
         ['an empty body', {}],
         ['only a new slot', { slotId: 9 }],
-        ['an empty list of tables', { tables: [] }],
-        [
-          'the same table twice',
-          {
-            tables: [
-              { tableNumber: 1, assignedSeats: 2 },
-              { tableNumber: 1, assignedSeats: 2 },
-            ],
-          },
-        ],
-        [
-          'seats that do not add up to the party size',
-          { partySize: 5, tables: [{ tableNumber: 1, assignedSeats: 4 }] },
-        ],
+        ['only tables placed by hand', { tables: [{ tableNumber: 1, assignedSeats: 4 }] }],
         ['a party of 0', { partySize: 0 }],
         ['requirements as free text', { requirements: 'no nuts' }],
       ])('%s', async (_case, body) => {
@@ -329,11 +318,8 @@ describe('StaffBookingsController', () => {
         [404, 'NOT_FOUND', 'Booking not found'],
         [409, 'CONFLICT', 'A cancelled booking cannot be changed'],
         [409, 'CONFLICT', 'A rejected booking cannot be changed'],
-        [409, 'CONFLICT', 'Not enough free seats at table 1'],
         [409, 'CONFLICT', 'Insufficient seats available for the updated booking'],
         [422, 'UNPROCESSABLE', 'The slot has already started'],
-        [422, 'UNPROCESSABLE', 'The assigned seats must add up to the party size'],
-        [422, 'UNPROCESSABLE', 'Table 9 is not in the slot'],
       ])('answers %i "%s: %s"', async (status, code, message) => {
         changeStaffBooking.execute.mockRejectedValue(new DomainError(code, message));
         const res = await patch({ partySize: 5 }).expect(status);

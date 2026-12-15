@@ -56,7 +56,7 @@ export class StaffBookingsController {
     return this.getStaffBooking.execute(id);
   }
 
-  // PATCH /api/staff/bookings/:id (MH-13): party size, requirements and tables.
+  // PATCH /api/staff/bookings/:id (MH-13): party size and requirements.
   @Patch(':id')
   @ApiZodBody(changeStaffBookingSchema)
   change(

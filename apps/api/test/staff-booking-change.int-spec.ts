@@ -107,9 +107,24 @@ describe('Staff change a reservation with PostgreSQL (integration) - MH-13', () 
     await prisma.$disconnect();
   });
 
-  describe('tables chosen by the staff (R2)', () => {
-    it('makes room by moving another party first', async () => {
-      // Tables of 2, 4 and 6 seats. Bruno's 4 must become 6, but table 3 holds Anna's 2.
+  describe('people added or removed: the usual MH-01 algorithm (R2, R3)', () => {
+    it('seats a larger party again even when it still fits at its table', async () => {
+      // No moving by hand (clarification): the 5 people go to table 1, the smallest that fits.
+      const anna = await createHiker(prisma, 'anna@example.test');
+      const slot = await createSlot(prisma, DAY, '19:00', '21:00', [6, 8]);
+      const booking = await createBooking(prisma, anna.hikerId, slot, 'CONFIRMED', [
+        { tableNumber: 2, assignedSeats: 3 },
+      ]);
+
+      const result = await change.execute(booking, { partySize: 5 }, NOW);
+
+      expect(result.tables).toEqual([{ tableNumber: 1, assignedSeats: 5 }]);
+      expect(await tablesOf(booking)).toEqual(['1:5']);
+      expect(await seatsAt(slot, 2)).toBe(0);
+    });
+
+    it('uses the room left by a cancellation when people are added', async () => {
+      // Tables of 2, 4 and 6 seats. Anna's 2 at table 3 leave Bruno's 6 no table of their own.
       const anna = await createHiker(prisma, 'anna@example.test');
       const bruno = await createHiker(prisma, 'bruno@example.test');
       const slot = await createSlot(prisma, DAY, '19:00', '21:00', [2, 4, 6]);
@@ -119,74 +134,46 @@ describe('Staff change a reservation with PostgreSQL (integration) - MH-13', () 
       const b = await createBooking(prisma, bruno.hikerId, slot, 'CONFIRMED', [
         { tableNumber: 2, assignedSeats: 4 },
       ]);
-      const sixAtTable3 = { partySize: 6, tables: [{ tableNumber: 3, assignedSeats: 6 }] };
+      // Cancelled as MH-08 does: the tables stay as history and their seats are free.
+      await prisma.booking.update({ where: { id: a }, data: { status: 'CANCELLED' } });
 
-      await expect(change.execute(b, sixAtTable3, NOW)).rejects.toMatchObject({
-        code: 'CONFLICT',
-      });
-      await change.execute(a, { tables: [{ tableNumber: 1, assignedSeats: 2 }] }, NOW);
-      await change.execute(b, sixAtTable3, NOW);
+      await change.execute(b, { partySize: 6 }, NOW);
 
-      expect(await tablesOf(a)).toEqual(['1:2']);
       expect(await tablesOf(b)).toEqual(['3:6']);
       expect(await seatsAt(slot, 2)).toBe(0);
     });
 
-    it('splits a party over its own full table and a free one, stored by table number', async () => {
-      // Table 1 is full with the party itself: its own seats count as free.
+    it('brings a split party together at one table when one is enough', async () => {
       const anna = await createHiker(prisma, 'anna@example.test');
-      const slot = await createSlot(prisma, DAY, '19:00', '21:00', [4, 4]);
+      const slot = await createSlot(prisma, DAY, '19:00', '21:00', [4, 4, 8]);
       const booking = await createBooking(prisma, anna.hikerId, slot, 'CONFIRMED', [
-        { tableNumber: 1, assignedSeats: 4 },
-      ]);
-
-      const result = await change.execute(
-        booking,
-        {
-          tables: [
-            { tableNumber: 2, assignedSeats: 2 },
-            { tableNumber: 1, assignedSeats: 2 },
-          ],
-        },
-        NOW,
-      );
-
-      expect(result.tables).toEqual([
         { tableNumber: 1, assignedSeats: 2 },
         { tableNumber: 2, assignedSeats: 2 },
-      ]);
-      expect(await tablesOf(booking)).toEqual(['1:2', '2:2']);
-    });
-
-    it('refuses a table of another slot (422), changing nothing', async () => {
-      const anna = await createHiker(prisma, 'anna@example.test');
-      const lunch = await createSlot(prisma, DAY, '12:00', '14:00', [4]);
-      await createSlot(prisma, DAY, '19:00', '21:00', [4, 6]);
-      const booking = await createBooking(prisma, anna.hikerId, lunch, 'CONFIRMED', [
-        { tableNumber: 1, assignedSeats: 2 },
-      ]);
-      const before = await snapshot(booking);
-
-      await expect(
-        change.execute(booking, { tables: [{ tableNumber: 2, assignedSeats: 2 }] }, NOW),
-      ).rejects.toMatchObject({ code: 'UNPROCESSABLE', message: 'Table 2 is not in the slot' });
-
-      expect(await snapshot(booking)).toEqual(before);
-    });
-  });
-
-  describe('people added or removed (R3)', () => {
-    it('keeps a larger party at its table while it fits there', async () => {
-      // A hiker's change (MH-06) would move the 5 people to table 1, the smallest that fits.
-      const anna = await createHiker(prisma, 'anna@example.test');
-      const slot = await createSlot(prisma, DAY, '19:00', '21:00', [6, 8]);
-      const booking = await createBooking(prisma, anna.hikerId, slot, 'CONFIRMED', [
-        { tableNumber: 2, assignedSeats: 3 },
       ]);
 
       await change.execute(booking, { partySize: 5 }, NOW);
 
-      expect(await tablesOf(booking)).toEqual(['2:5']);
+      expect(await tablesOf(booking)).toEqual(['3:5']);
+    });
+
+    it('refuses more people than the free seats (409), changing nothing', async () => {
+      const anna = await createHiker(prisma, 'anna@example.test');
+      const bruno = await createHiker(prisma, 'bruno@example.test');
+      const slot = await createSlot(prisma, DAY, '19:00', '21:00', [4, 4]);
+      const a = await createBooking(prisma, anna.hikerId, slot, 'CONFIRMED', [
+        { tableNumber: 1, assignedSeats: 2 },
+      ]);
+      await createBooking(prisma, bruno.hikerId, slot, 'PENDING', [
+        { tableNumber: 2, assignedSeats: 4 },
+      ]);
+      const before = await snapshot(a);
+
+      await expect(change.execute(a, { partySize: 5 }, NOW)).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: 'Insufficient seats available for the updated booking',
+      });
+
+      expect(await snapshot(a)).toEqual(before);
     });
 
     it('frees the seats left by a smaller party for the other parties', async () => {
@@ -269,7 +256,7 @@ describe('Staff change a reservation with PostgreSQL (integration) - MH-13', () 
   });
 
   describe('nothing half done, changes at the same time (R7)', () => {
-    it('lets only one of two moves take the last seats of a table, without overbooking', async () => {
+    it('lets only one of two larger parties take the last seats, without overbooking', async () => {
       const anna = await createHiker(prisma, 'anna@example.test');
       const bruno = await createHiker(prisma, 'bruno@example.test');
       const carla = await createHiker(prisma, 'carla@example.test');
@@ -283,19 +270,18 @@ describe('Staff change a reservation with PostgreSQL (integration) - MH-13', () 
       await createBooking(prisma, carla.hikerId, slot, 'CONFIRMED', [
         { tableNumber: 2, assignedSeats: 2 },
       ]);
-      // Table 2 has 2 free seats: both parties ask for them.
-      const toTable2 = { tables: [{ tableNumber: 2, assignedSeats: 2 }] };
+      // 2 seats are free: each party grows by 2, so only one of them can have them.
 
       const results = await Promise.allSettled([
-        change.execute(a, toTable2, NOW),
-        change.execute(b, toTable2, NOW),
+        change.execute(a, { partySize: 4 }, NOW),
+        change.execute(b, { partySize: 4 }, NOW),
       ]);
 
       const refused = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
       expect(refused).toHaveLength(1);
       expect(refused[0].reason).toMatchObject({ code: 'CONFLICT' });
+      expect(await seatsAt(slot, 1)).toBe(4);
       expect(await seatsAt(slot, 2)).toBe(4);
-      expect(await seatsAt(slot, 1)).toBe(2);
     });
 
     it('rolls back the whole change when writing the new tables fails', async () => {
@@ -309,11 +295,7 @@ describe('Staff change a reservation with PostgreSQL (integration) - MH-13', () 
       vi.spyOn(repo, 'createBookingTables').mockRejectedValueOnce(new Error('database down'));
 
       await expect(
-        change.execute(
-          booking,
-          { partySize: 3, tables: [{ tableNumber: 2, assignedSeats: 3 }], requirements: [] },
-          NOW,
-        ),
+        change.execute(booking, { partySize: 3, requirements: [] }, NOW),
       ).rejects.toThrow('database down');
 
       // The old tables, deleted before the failure, are back with the old party size.
@@ -325,29 +307,20 @@ describe('Staff change a reservation with PostgreSQL (integration) - MH-13', () 
   describe('change email (R8)', () => {
     it('emails the hiker the new tables, recorded as a change', async () => {
       const anna = await createHiker(prisma, 'anna@example.test');
-      const slot = await createSlot(prisma, DAY, '19:00', '21:00', [4, 4]);
+      // Two tables of 2: the party of 4 is split by the MH-01 algorithm.
+      const slot = await createSlot(prisma, DAY, '19:00', '21:00', [2, 2]);
       const booking = await createBooking(prisma, anna.hikerId, slot, 'CONFIRMED', [
         { tableNumber: 1, assignedSeats: 2 },
       ]);
 
-      await change.execute(
-        booking,
-        {
-          partySize: 4,
-          tables: [
-            { tableNumber: 1, assignedSeats: 3 },
-            { tableNumber: 2, assignedSeats: 1 },
-          ],
-        },
-        NOW,
-      );
+      await change.execute(booking, { partySize: 4 }, NOW);
       await emailsSettled();
 
       expect(mailer.sent).toHaveLength(1);
       const [email] = mailer.sent;
       expect(email.to).toBe('anna@example.test');
       expect(email.subject).toMatch(new RegExp(`^Booking n. ${booking} changed - `));
-      expect(email.text).toContain('Tables: 1 (3 people), 2 (1 person)');
+      expect(email.text).toContain('Tables: 1 (2 people), 2 (2 people)');
       expect(
         await prisma.notification.findMany({
           where: { bookingId: booking },
