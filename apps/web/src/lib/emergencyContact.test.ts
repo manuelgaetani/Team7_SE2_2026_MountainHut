@@ -24,4 +24,25 @@ describe('splitEmergencyContact', () => {
       expect(splitEmergencyContact(text)).toEqual({ name: text, phone: null });
     },
   );
+
+  it.each([
+    ['Maria Rossi (+39 333 9876543)  ', 'Maria Rossi', '+39 333 9876543'],
+    ['Anna Rossi: 3471122334', 'Anna Rossi', '3471122334'],
+  ])('splits "%s" with spaces or a colon around the number', (text, name, phone) => {
+    expect(splitEmergencyContact(text)).toEqual({ name, phone });
+  });
+
+  it.each(['Maria +39 333 98+76543', 'Maria 333 98765-', 'Maria +-333'])(
+    'keeps "%s" whole when the number at the end is not well formed',
+    (text) => {
+      expect(splitEmergencyContact(text)).toEqual({ name: text, phone: null });
+    },
+  );
+
+  it('handles a long text that is almost a phone number in linear time', () => {
+    const text = `+1${' '.repeat(50_000)}-`;
+    const start = performance.now();
+    expect(splitEmergencyContact(text).phone).toBeNull();
+    expect(performance.now() - start).toBeLessThan(200);
+  });
 });
