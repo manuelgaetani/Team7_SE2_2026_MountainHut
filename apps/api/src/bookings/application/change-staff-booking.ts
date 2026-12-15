@@ -8,8 +8,8 @@ import type { StaffChangeDecision } from '../domain/staff-change-policy.js';
 import { BookingsRepository } from './bookings.repository.port.js';
 import { ConfirmationSender } from './confirmation-sender.js';
 
-// MH-13: an employee or the warden changes the party size, the requirements or the tables of a
-// reservation, to manage last minute issues. Any reservation, made online or by the staff.
+// MH-13: an employee or the warden changes the party size or the requirements of a reservation,
+// to manage last minute issues. Any reservation, made online or by the staff.
 @Injectable()
 export class ChangeStaffBooking {
   constructor(
@@ -49,7 +49,6 @@ export class ChangeStaffBooking {
         partySize,
         current: await this.bookings.findBookingTables(booking.id),
         free: await this.bookings.findFreeSeatsByTable(booking.slotId, booking.id),
-        tables: input.tables,
       });
       if (!decision.ok) throw refusal(decision);
 
@@ -79,16 +78,7 @@ export class ChangeStaffBooking {
 }
 
 function refusal(decision: Exclude<StaffChangeDecision, { ok: true }>): DomainError {
-  switch (decision.reason) {
-    case 'SLOT_STARTED':
-      return new DomainError('UNPROCESSABLE', 'The slot has already started');
-    case 'SEATS_MISMATCH':
-      return new DomainError('UNPROCESSABLE', 'The assigned seats must add up to the party size');
-    case 'UNKNOWN_TABLE':
-      return new DomainError('UNPROCESSABLE', `Table ${decision.tableNumber} is not in the slot`);
-    case 'TABLE_FULL':
-      return new DomainError('CONFLICT', `Not enough free seats at table ${decision.tableNumber}`);
-    case 'NOT_ENOUGH_SEATS':
-      return new DomainError('CONFLICT', 'Insufficient seats available for the updated booking');
-  }
+  return decision.reason === 'SLOT_STARTED'
+    ? new DomainError('UNPROCESSABLE', 'The slot has already started')
+    : new DomainError('CONFLICT', 'Insufficient seats available for the updated booking');
 }
