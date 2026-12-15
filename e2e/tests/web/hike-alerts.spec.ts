@@ -96,12 +96,12 @@ test.describe('MH-24 UI: Overdue hikers for the staff', () => {
     const cards = page.getByRole('tabpanel').getByRole('article');
     await expect(cards).toHaveCount(2);
     await expect(cards.nth(0)).toContainText('Monte Priora');
-    await expect(cards.nth(0)).toContainText('Overdue');
+    await expect(cards.nth(0)).toContainText('Missing');
     await expect(cards.nth(0)).toContainText(/2h \d+m late/);
     await expect(cards.nth(1)).toContainText('Monte Sibilla');
     await expect(cards.nth(1)).toContainText('Late');
     await expect(cards.nth(1)).toContainText(/\d+m late/);
-    await expect(cards.nth(1)).not.toContainText('Overdue');
+    await expect(cards.nth(1)).not.toContainText('Missing');
   });
 
   test('the overdue hiker completes the hike: the staff get a "hiker back" toast', async ({
