@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router';
 import type { AuthUser } from '@mountain-hut/shared';
 import { isStaff, ROLE_LABEL } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
+import { HikeAlertsBell } from './HikeAlertsBell.tsx';
 import { useSignOut } from './useSignOut.ts';
 
 // "name@domain" with a line-break opportunity before the "@".
@@ -166,11 +167,11 @@ export function NavBar() {
         </>
       ) : (
         <>
-          <NavLink to="/book" className={navClass} onClick={closeMenu}>
-            Book a table
-          </NavLink>
           <NavLink to="/availability" className={navClass} onClick={closeMenu}>
             Availability
+          </NavLink>
+          <NavLink to="/book" className={navClass} onClick={closeMenu}>
+            Book a table
           </NavLink>
           <NavLink to="/meals" className={navClass} onClick={closeMenu}>
             Meal times &amp; menu
@@ -180,7 +181,13 @@ export function NavBar() {
           </NavLink>
         </>
       );
-      account = <ProfileMenu user={user} />;
+      account = (
+        <>
+          {/* MH-24: the alerts about overdue hikers, for the staff. */}
+          {isStaff(user) && <HikeAlertsBell />}
+          <ProfileMenu user={user} />
+        </>
+      );
     } else {
       links = (
         <>

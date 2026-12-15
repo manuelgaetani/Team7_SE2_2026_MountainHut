@@ -26,7 +26,7 @@ export function BookingSummary({
   children,
 }: BookingSummaryProps) {
   return (
-    <aside className="summary" aria-label="Booking Summary">
+    <aside className="summary booking-summary" aria-label="Booking Summary">
       <h3 className="summary__title">Your booking</h3>
       <dl className="summary__list">
         <div>

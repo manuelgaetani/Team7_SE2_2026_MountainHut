@@ -54,4 +54,9 @@ describe('GuestStepper', () => {
       expect(screen.getByRole('button', { name: 'Fewer guests' })).toBeEnabled();
     });
   });
+
+  it('still announces the number when it can be typed', () => {
+    const { container } = render(<GuestStepper value={3} editable onChange={vi.fn()} />);
+    expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('3');
+  });
 });

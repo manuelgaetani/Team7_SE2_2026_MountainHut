@@ -18,6 +18,7 @@ import { scheduleErrorMessage } from '../lib/slotTables.ts';
 import './BookingPage.css';
 import './SlotsPage.css';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
+import { HutHero } from '../components/HutHero.tsx';
 import { useToast } from '../components/useToast.ts';
 
 function SlotsManager() {
@@ -157,14 +158,12 @@ export function SlotsPage() {
 
   return (
     <div className="page">
-      <div className="page__body">
-        <h2 className="page__title">Time slots and tables</h2>
-        <p className="page__subtitle">
-          Set the tables and seats of each time slot, so the hut never takes more guests than it can
-          serve.
-        </p>
-        {content}
-      </div>
+      <HutHero
+        eyebrow="Staff area / Time slots"
+        title="Time slots and tables"
+        subtitle="Create meal time slots, configure tables and seats, and manage menus for each service."
+      />
+      <div className="page__body">{content}</div>
     </div>
   );
 }
