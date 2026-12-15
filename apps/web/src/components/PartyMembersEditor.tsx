@@ -103,8 +103,9 @@ export function PartyMembersEditor({ value, onChange, errors = {}, max }: PartyM
     <fieldset className="party-members">
       <legend className="field__label">Party members</legend>
       <p className="field__hint" id="party-members-hint">
-        Optional. The people coming with you: first and last name, and a phone number if you have
-        it.{limitHint}
+        Optional. The people coming with you: first and last name, and a phone number{' '}
+        {/* Stands out: the phone is the one detail of a member that may be left empty. */}
+        <strong className="party-members__optional">if you have it</strong>.{limitHint}
       </p>
       {value.length > 0 && (
         <ol className="party-members__list" ref={listRef}>

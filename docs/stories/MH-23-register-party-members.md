@@ -96,8 +96,8 @@ The other errors of `POST /api/hikes` are those of MH-20.
 
 ## Web app
 
-- **Register a hike** (`/hikes/new`): section "Who is coming". "Add the party size" shows a stepper, "Clear" removes the size. `PartyMembersEditor` adds and removes members (confirmation, then Undo); each row has a first name and a last name (required) and a phone (optional). Both names are always sent, so a missing one is reported under its own field ("Enter the first name, or remove this member."); a name without letters or too long gets "Use letters, at most 100 characters.". The summary has a "Party" line with the size and the full names (a row with no name yet is left out) and the confirmation names the party size.
-- **Hike cards** (hiker and staff lists): a "Party" block with the size and the members by full name (`firstName lastName`), phones as `tel:` links. Hidden when the hike has neither.
+- **Register a hike** (`/hikes/new`): section "Who is coming". "Add the party size" shows a stepper, "Clear" (red, next to the stepper) takes the size back to not specified. `PartyMembersEditor` adds and removes members (confirmation, then Undo); each row has a first name and a last name (required) and a phone (optional). Both names are always sent, so a missing one is reported under its own field ("Enter the first name, or remove this member."); a name without letters or too long gets "Use letters, at most 100 characters.". The summary has a "Party size" line and a "Party members" list, one member per line with the phone next to the name (a row with no name yet is left out) and the confirmation names the party size.
+- **Hike cards** (hiker and staff lists): "Party size" with the departure and return times, and a "Party members" block with the members by full name (`firstName lastName`), phones as `tel:` links. Each is hidden when not given.
 - **To do:** an action on My hikes to change the party until the departure (`PUT /api/hikes/:id/party`, R5).
 
 ## Data model

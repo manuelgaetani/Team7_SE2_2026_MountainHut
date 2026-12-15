@@ -129,26 +129,30 @@ export function HikeCard({
             <dd>{instant(hike.completedAt)}</dd>
           </div>
         )}
+        {/* MH-23: the size counts the hiker, so it is a fact of the hike, not a title of the list. */}
+        {partySize !== null && (
+          <div>
+            <dt>Party size</dt>
+            <dd>{partySize === 1 ? '1 person' : `${partySize} people`}</dd>
+          </div>
+        )}
       </dl>
-      {(partySize !== null || members.length > 0) && (
-        <div className="hike-card__party" role="group" aria-label="Party">
-          <p className="hike-card__party-title">
-            Party
-            {partySize !== null && ` · ${partySize === 1 ? '1 person' : `${partySize} people`}`}
+      {members.length > 0 && (
+        <div className="hike-card__party" role="group" aria-labelledby={`${titleId}-party`}>
+          <p id={`${titleId}-party`} className="hike-card__party-title">
+            Party members
           </p>
-          {members.length > 0 && (
-            <ul>
-              {members.map((member, i) => (
-                // The members never change on a card and have no id of their own.
-                <li key={i}>
-                  <span>
-                    {member.firstName} {member.lastName}
-                  </span>
-                  {member.phone && <a href={`tel:${member.phone}`}>{member.phone}</a>}
-                </li>
-              ))}
-            </ul>
-          )}
+          <ul>
+            {members.map((member, i) => (
+              // The members never change on a card and have no id of their own.
+              <li key={i}>
+                <span>
+                  {member.firstName} {member.lastName}
+                </span>
+                {member.phone && <a href={`tel:${member.phone}`}>{member.phone}</a>}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {state === 'NO_CHECK_IN' && canCheckIn && <CheckInButton hike={hike} />}

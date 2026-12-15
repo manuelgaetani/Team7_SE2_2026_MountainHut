@@ -318,10 +318,10 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
       : null;
   const filledPoints = points.map((p) => p.value.trim()).filter(Boolean);
 
-  const partySummary = [
-    ...(partySize === null ? [] : [people(partySize)]),
-    ...members.map(memberFullName).filter(Boolean),
-  ];
+  // The members in the recap, one per line with their phone; a row with no name yet is left out.
+  const namedMembers = members
+    .map((m) => ({ key: m.key, name: memberFullName(m), phone: m.phone.trim() }))
+    .filter((m) => m.name);
 
   return (
     <>
@@ -441,9 +441,10 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
                   max={MAX_HIKE_PARTY_SIZE}
                   onChange={setPartySize}
                 />
+                {/* Red like every other removal of the form: it is not a control of the counter. */}
                 <button
                   type="button"
-                  className="pill pill--outline"
+                  className="pill pill--remove"
                   id="hike-party-clear"
                   aria-label="Clear the party size"
                   onClick={() => {
@@ -490,10 +491,25 @@ function RegisterHikeForm({ onReset }: { onReset: () => void }) {
                 <dt>Expected return</dt>
                 <dd>{expectedReturn ?? '—'}</dd>
               </div>
-              {partySummary.length > 0 && (
+              {partySize !== null && (
                 <div>
-                  <dt>Party</dt>
-                  <dd>{partySummary.join(' · ')}</dd>
+                  <dt>Party size</dt>
+                  <dd>{people(partySize)}</dd>
+                </div>
+              )}
+              {namedMembers.length > 0 && (
+                <div>
+                  <dt>Party members</dt>
+                  <dd>
+                    <ul className="hike-summary__members">
+                      {namedMembers.map((m) => (
+                        <li key={m.key}>
+                          <span>{m.name}</span>
+                          {m.phone && <span className="hike-summary__phone">{m.phone}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
                 </div>
               )}
               {away && (

@@ -212,7 +212,9 @@ describe('HikeCard (MH-21)', () => {
 
   // MH-23 R3: the party of the hike, on the cards of the hiker and of the staff.
   describe('party (MH-23)', () => {
-    const party = () => card().queryByRole('group', { name: 'Party' });
+    // The members under "Party members"; the size with the times, as "Party size".
+    const members = () => card().queryByRole('group', { name: 'Party members' });
+    const size = () => card().queryByText('Party size', { selector: 'dt' })?.closest('div') ?? null;
     const marco = { firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' };
     const luca = { firstName: 'Luca', lastName: 'Verdi', phone: null };
 
@@ -221,29 +223,54 @@ describe('HikeCard (MH-21)', () => {
       ['missing', {}],
     ])('is hidden when the size and the members are %s', (_c, patch) => {
       renderCards(<HikeCard hike={hike(patch)} state="PLANNED" />);
-      expect(party()).not.toBeInTheDocument();
+      expect(size()).not.toBeInTheDocument();
+      expect(members()).not.toBeInTheDocument();
     });
 
-    it('shows the party size alone', () => {
+    it('shows the party size with the times, without a list of members', () => {
       renderCards(<HikeCard hike={hike({ partySize: 4, partyMembers: [] })} state="PLANNED" />);
-      expect(party()).toHaveTextContent('Party · 4 people');
-      expect(within(party()!).queryByRole('list')).not.toBeInTheDocument();
+      expect(size()).toHaveTextContent(/^Party size4 people$/);
+      expect(size()!.closest('dl')).toHaveClass('hike-card__times');
+      expect(members()).not.toBeInTheDocument();
     });
 
     it('says one person in the singular', () => {
       renderCards(<HikeCard hike={hike({ partySize: 1 })} state="PLANNED" />);
-      expect(party()).toHaveTextContent('Party · 1 person');
+      expect(size()).toHaveTextContent(/^Party size1 person$/);
     });
 
-    it('shows the members without the size, in their order', () => {
+    it('shows the members under Party members, in their order, without the size', () => {
       renderCards(<HikeCard hike={hike({ partyMembers: [marco, luca] })} state="PLANNED" />);
-      const title = within(party()!).getByText(/^Party/);
-      expect(title).toHaveTextContent(/^Party$/);
-      const items = within(party()!).getAllByRole('listitem');
+      expect(size()).not.toBeInTheDocument();
+      expect(within(members()!).getByText('Party members')).toBeInTheDocument();
+      const items = within(members()!).getAllByRole('listitem');
       expect(items.map((i) => i.textContent)).toEqual([
         'Marco Bianchi+39 333 999 8888',
         'Luca Verdi',
       ]);
+    });
+
+    it('shows both the size and the members', () => {
+      renderCards(
+        <HikeCard hike={hike({ partySize: 3, partyMembers: [marco, luca] })} state="PLANNED" />,
+      );
+      expect(size()).toHaveTextContent('3 people');
+      expect(within(members()!).getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    it('names the members of each card apart', () => {
+      renderCards(
+        <>
+          <HikeCard hike={hike({ partyMembers: [marco] })} state="PLANNED" />
+          <HikeCard
+            hike={hike({ id: 13, destination: 'Lago di Pilato', partyMembers: [luca] })}
+            state="PLANNED"
+          />
+        </>,
+      );
+      expect(within(members()!).getByText('Marco Bianchi')).toBeInTheDocument();
+      const other = card('Lago di Pilato').getByRole('group', { name: 'Party members' });
+      expect(within(other).getByText('Luca Verdi')).toBeInTheDocument();
     });
 
     it('links each phone to a call, next to the full name', () => {
@@ -251,7 +278,7 @@ describe('HikeCard (MH-21)', () => {
       renderCards(
         <HikeCard hike={hike({ partySize: 3, partyMembers: [marco, giulia] })} state="UNDER_WAY" />,
       );
-      const list = within(party()!);
+      const list = within(members()!);
       expect(list.getByRole('link', { name: '+39 333 999 8888' })).toHaveAttribute(
         'href',
         'tel:+39 333 999 8888',
@@ -265,7 +292,7 @@ describe('HikeCard (MH-21)', () => {
 
     it('shows no link for a member without a phone', () => {
       renderCards(<HikeCard hike={hike({ partyMembers: [luca] })} state="PAST" />);
-      expect(within(party()!).queryByRole('link')).not.toBeInTheDocument();
+      expect(within(members()!).queryByRole('link')).not.toBeInTheDocument();
     });
   });
 });

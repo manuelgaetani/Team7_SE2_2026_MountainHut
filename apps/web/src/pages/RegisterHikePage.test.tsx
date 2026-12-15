@@ -74,7 +74,8 @@ const TEXT = {
   memberPhone: 'Enter a phone number with 7-15 digits (digits, spaces, dashes).',
   removeMemberTitle: 'Remove this member?',
   memberRemoved: 'Member removed.',
-  partyRecap: 'Party',
+  sizeRecap: 'Party size',
+  membersRecap: 'Party members',
   confirmParty: 'Monte Vettore, departure Friday 27 November 2026 at 08:00, party of 3.',
 } as const;
 
@@ -898,8 +899,16 @@ describe('RegisterHikePage (MH-23)', () => {
     if (phone) fireEvent.change(memberPhone(n), { target: { value: phone } });
   }
   // The "Party" row of the recap, or null when the recap leaves it out.
-  const partyRecap = (): HTMLElement | null =>
-    screen.queryByText(TEXT.partyRecap, { selector: 'dt' })?.closest('div') ?? null;
+  // A row of the recap ("Party size", "Party members"), or null when the recap leaves it out.
+  const recapRow = (label: string): HTMLElement | null =>
+    screen.queryByText(label, { selector: 'dt' })?.closest('div') ?? null;
+  const sizeRecap = () => recapRow(TEXT.sizeRecap);
+  const membersRecap = () => recapRow(TEXT.membersRecap);
+  // The members listed in the recap, one line each.
+  const recapMembers = () =>
+    within(membersRecap()!)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
 
   async function openFilled() {
     const fetchMock = stub();
@@ -918,7 +927,8 @@ describe('RegisterHikePage (MH-23)', () => {
       expect(section.getByRole('button', { name: TEXT.addSize })).toBeInTheDocument();
       expect(section.getByRole('button', { name: TEXT.addMember })).toBeEnabled();
       expect(screen.queryByLabelText(TEXT.size)).not.toBeInTheDocument();
-      expect(partyRecap()).toBeNull();
+      expect(sizeRecap()).toBeNull();
+      expect(membersRecap()).toBeNull();
     });
 
     it('shows the stepper at 1, the hiker, and moves the focus to it', async () => {
@@ -944,6 +954,19 @@ describe('RegisterHikePage (MH-23)', () => {
       expect(screen.queryByLabelText(TEXT.size)).not.toBeInTheDocument();
       expect(screen.getByText(TEXT.sizeNotGiven)).toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole('button', { name: TEXT.addSize })).toHaveFocus());
+    });
+
+    it('offers to clear the size with a red removal button, next to the stepper', async () => {
+      stub();
+      await openPage();
+      addSize();
+
+      const remove = screen.getByRole('button', { name: TEXT.clearSize });
+      expect(remove).toHaveClass('pill--remove');
+      expect(remove).toHaveAttribute('type', 'button');
+      // It comes after the + button, so it is read and reached after the counter.
+      const more = screen.getByRole('button', { name: TEXT.more });
+      expect(more.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it(`stops the size at ${MAX_HIKE_PARTY_SIZE}`, async () => {
@@ -1010,31 +1033,44 @@ describe('RegisterHikePage (MH-23)', () => {
   });
 
   describe('recap and question', () => {
-    it('lists the size and the members in the recap, by their full names', async () => {
+    it('shows the size and the members in the recap, one member per line with the phone', async () => {
       stub();
       await openPage();
       addSize();
       more(3);
-      addMember('  Marco ', ' Bianchi ', '+39 333 999 8888');
+      addMember('  Marco ', ' Bianchi ', ' +39 333 999 8888 ');
       addMember('Luca');
       addMember('', '', '3470001111');
 
-      // A member with no name typed yet is left out of the recap.
-      expect(partyRecap()).toHaveTextContent(/^Party4 people · Marco Bianchi · Luca$/);
+      expect(sizeRecap()).toHaveTextContent(/^Party size4 people$/);
+      // Trimmed; a member with no name typed yet is left out, even with a phone.
+      expect(recapMembers()).toEqual(['Marco Bianchi+39 333 999 8888', 'Luca']);
+      expect(within(membersRecap()!).getByText('+39 333 999 8888')).toHaveClass(
+        'hike-summary__phone',
+      );
     });
 
     it('uses the singular for a party of one', async () => {
       stub();
       await openPage();
       addSize();
-      expect(partyRecap()).toHaveTextContent('1 person');
+      expect(sizeRecap()).toHaveTextContent(/^Party size1 person$/);
+      expect(membersRecap()).toBeNull();
     });
 
     it('lists the members without a size', async () => {
       stub();
       await openPage();
       addMember('Luca', 'Verdi');
-      expect(partyRecap()).toHaveTextContent(/^PartyLuca Verdi$/);
+      expect(sizeRecap()).toBeNull();
+      expect(recapMembers()).toEqual(['Luca Verdi']);
+    });
+
+    it('leaves the members out of the recap while no name is typed', async () => {
+      stub();
+      await openPage();
+      addMember('', '', '3470001111');
+      expect(membersRecap()).toBeNull();
     });
 
     it('names the party size in the question before registering', async () => {

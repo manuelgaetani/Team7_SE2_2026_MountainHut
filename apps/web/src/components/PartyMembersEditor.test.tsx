@@ -102,7 +102,10 @@ describe('PartyMembersEditor (MH-23)', () => {
     it('says the members are optional and offers to add one, with no rows', () => {
       renderEditor();
       expect(screen.getByRole('group', { name: TEXT.legend })).toBeInTheDocument();
-      expect(screen.getByText(TEXT.hint)).toBeInTheDocument();
+      const hint = screen.getByRole('group', { name: TEXT.legend }).querySelector('.field__hint');
+      expect(hint).toHaveTextContent(TEXT.hint);
+      // The phone is the optional detail: its words stand out in the hint.
+      expect(within(hint as HTMLElement).getByText('if you have it').tagName).toBe('STRONG');
       expect(screen.queryByRole('list')).not.toBeInTheDocument();
       const add = screen.getByRole('button', { name: TEXT.add });
       expect(add).toBeEnabled();
