@@ -54,3 +54,12 @@ export interface HikeHikerContact {
 export interface HikeWithHiker extends Hike {
   hiker: HikeHikerContact;
 }
+
+// MH-25: the hiker as the warden needs them in an emergency, with the notes of their profile.
+export interface HikeEmergencyContact extends HikeHikerContact {
+  notes: string | null;
+}
+
+export interface HikeWithEmergencyContact extends Hike {
+  hiker: HikeEmergencyContact;
+}

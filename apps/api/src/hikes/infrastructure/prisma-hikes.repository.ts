@@ -5,7 +5,9 @@ import { TransactionContext } from '../../infrastructure/prisma/transaction-cont
 import { HikesRepository } from '../application/hikes.repository.port.js';
 import type {
   Hike,
+  HikeHikerContact,
   HikeParty,
+  HikeWithEmergencyContact,
   HikeWithHiker,
   LocalMoment,
   NewHike,
@@ -66,6 +68,32 @@ const toHike = (row: HikeRow): Hike => ({
   cancelled: row.cancelled,
   partySize: row.partySize,
   partyMembers: row.partyMembers ?? [],
+});
+
+// The hiker of a hike as the staff see it: the email comes from the account (none for a
+// temporary hiker).
+const HIKER_CONTACT = {
+  id: true,
+  fullName: true,
+  phone: true,
+  emergencyContact: true,
+  user: { select: { email: true } },
+};
+
+interface HikerContactRow {
+  id: number;
+  fullName: string;
+  phone: string | null;
+  emergencyContact: string | null;
+  user: { email: string } | null;
+}
+
+const toHikerContact = (hiker: HikerContactRow): HikeHikerContact => ({
+  id: hiker.id,
+  fullName: hiker.fullName,
+  email: hiker.user?.email ?? null,
+  phone: hiker.phone,
+  emergencyContact: hiker.emergencyContact,
 });
 
 // Range of a Postgres INTEGER key: an id outside it cannot exist, and Prisma would fail on it.
@@ -174,36 +202,29 @@ export class PrismaHikesRepository extends HikesRepository {
 
   async findAllWithHiker(): Promise<HikeWithHiker[]> {
     const rows = await this.db().hike.findMany({
-      include: {
-        ...WITH_PARTY,
-        hiker: {
-          select: {
-            id: true,
-            fullName: true,
-            phone: true,
-            emergencyContact: true,
-            user: { select: { email: true } },
-          },
-        },
-      },
+      include: { ...WITH_PARTY, hiker: { select: HIKER_CONTACT } },
       orderBy: [{ departureAt: 'desc' }, { id: 'desc' }],
     });
-    return rows.map((row) => ({
-      ...toHike(row),
-      hiker: {
-        id: row.hiker.id,
-        fullName: row.hiker.fullName,
-        email: row.hiker.user?.email ?? null,
-        phone: row.hiker.phone,
-        emergencyContact: row.hiker.emergencyContact,
-      },
-    }));
+    return rows.map((row) => ({ ...toHike(row), hiker: toHikerContact(row.hiker) }));
   }
 
   async findById(id: number): Promise<Hike | null> {
     if (!isDbId(id)) return null;
     const row = await this.db().hike.findUnique({ where: { id }, include: WITH_PARTY });
     return row ? toHike(row) : null;
+  }
+
+  async findWithEmergencyContact(id: number): Promise<HikeWithEmergencyContact | null> {
+    if (!isDbId(id)) return null;
+    const row = await this.db().hike.findUnique({
+      where: { id },
+      include: { ...WITH_PARTY, hiker: { select: { ...HIKER_CONTACT, notes: true } } },
+    });
+    if (!row) return null;
+    return {
+      ...toHike(row),
+      hiker: { ...toHikerContact(row.hiker), notes: row.hiker.notes },
+    };
   }
 
   async markCheckedIn(id: number, at: Date): Promise<void> {
