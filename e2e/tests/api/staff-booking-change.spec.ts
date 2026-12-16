@@ -4,16 +4,19 @@ import { expect, test } from '../../fixtures/auth.js';
 import {
   bookingStatus,
   createSlot,
+  createSlotOn,
+  createStartedSlot,
   deleteSlot,
   partyRequirements,
   setBookingStatus,
+  slotStart,
   startSlot,
 } from '../../fixtures/db.js';
 import { waitForEmails } from '../../fixtures/mailpit.js';
 
-// MH-13 — Change a reservation: the staff rearrange a party across the tables of its slot, add or
-// remove people and change the dietary requirements, to manage last minute issues
-// (GET and PATCH /api/staff/bookings/:id).
+// MH-13 — Change a reservation: the staff move a party to another slot, add or remove people and
+// change the dietary requirements, to manage last minute issues (GET and PATCH
+// /api/staff/bookings/:id). The tables are always chosen by the MH-01 algorithm (clarification).
 
 interface Reservation {
   id: number;
@@ -167,145 +170,140 @@ test.describe('MH-13: Change a reservation', () => {
     });
   });
 
-  test.describe('Rearranging people across tables', () => {
-    test('moves a party to make room, as in the story', async ({
+  test.describe('Rearranging people across tables: only the MH-01 algorithm', () => {
+    test('the seats of a cancelled booking make room for a larger party, as in the story', async ({
       playwright,
       baseURL,
       employeeRequest,
     }) => {
-      // Tables of 4 and 6: Bruno (4) at table 1, Anna (2) at table 2.
+      // Tables of 4 and 6: Bruno (4) at table 1, Anna (5) at table 2.
       const slotId = slot([4, 6]);
       const bruno = await book(await hiker(playwright, baseURL, 'Bruno Verdi'), slotId, 4);
-      const anna = await book(await hiker(playwright, baseURL, 'Anna Bianchi'), slotId, 2);
-      expect((await reservation(employeeRequest, bruno)).tables).toEqual([
-        { tableNumber: 1, assignedSeats: 4 },
-      ]);
+      const annaHiker = await hiker(playwright, baseURL, 'Anna Bianchi');
+      const anna = await book(annaHiker, slotId, 5);
+      await refused(
+        await change(employeeRequest, bruno, { partySize: 6 }),
+        409,
+        'Insufficient seats available for the updated booking',
+      );
 
-      const moved = await changed(employeeRequest, bruno, {
-        tables: [{ tableNumber: 2, assignedSeats: 4 }],
-      });
+      expect((await annaHiker.client.post(`/api/bookings/${anna}/cancel`)).status()).toBe(200);
+      const moved = await changed(employeeRequest, bruno, { partySize: 6 });
 
-      expect(moved.tables).toEqual([{ tableNumber: 2, assignedSeats: 4 }]);
-      // Table 1 is free now, table 2 is full.
+      expect(moved.tables).toEqual([{ tableNumber: 2, assignedSeats: 6 }]);
       const floor = (await (await employeeRequest.get(`/api/slots/${slotId}/floor`)).json()) as {
-        tables: { tableNumber: number; occupiedSeats: number }[];
+        tables: { occupiedSeats: number }[];
       };
       expect(floor.tables.map((t) => t.occupiedSeats)).toEqual([0, 6]);
-      expect((await reservation(employeeRequest, anna)).tables).toEqual([
-        { tableNumber: 2, assignedSeats: 2 },
+    });
+
+    test('tables placed by hand are refused alone (400) and ignored with other changes', async ({
+      playwright,
+      baseURL,
+      employeeRequest,
+    }) => {
+      const id = await book(await hiker(playwright, baseURL, 'Mario Rossi'), slot([4, 6]), 3);
+      const tables = [{ tableNumber: 2, assignedSeats: 4 }];
+      expect((await change(employeeRequest, id, { tables })).status()).toBe(400);
+      expect((await changed(employeeRequest, id, { partySize: 4, tables })).tables).toEqual([
+        { tableNumber: 1, assignedSeats: 4 },
       ]);
     });
 
-    test('splits a party over two tables, and brings it back to one', async ({
-      playwright,
-      baseURL,
-      employeeRequest,
-    }) => {
-      const slotId = slot([4, 4]);
-      const id = await book(await hiker(playwright, baseURL, 'Mario Rossi'), slotId, 4);
-
-      const split = await changed(employeeRequest, id, {
-        tables: [
-          { tableNumber: 1, assignedSeats: 2 },
-          { tableNumber: 2, assignedSeats: 2 },
-        ],
-      });
-      expect(split.tables).toEqual([
-        { tableNumber: 1, assignedSeats: 2 },
-        { tableNumber: 2, assignedSeats: 2 },
-      ]);
-
-      // Its own seats count as free: the party regroups on one of its tables.
-      const back = await changed(employeeRequest, id, {
-        tables: [{ tableNumber: 2, assignedSeats: 4 }],
-      });
-      expect(back.tables).toEqual([{ tableNumber: 2, assignedSeats: 4 }]);
-    });
-
-    test('refuses a table without enough free seats, and changes nothing (409)', async ({
-      playwright,
-      baseURL,
-      employeeRequest,
-    }) => {
-      const slotId = slot([4, 6]);
-      await book(await hiker(playwright, baseURL, 'Bruno Verdi'), slotId, 4);
-      const anna = await book(await hiker(playwright, baseURL, 'Anna Bianchi'), slotId, 2);
-
-      await refused(
-        await change(employeeRequest, anna, { tables: [{ tableNumber: 1, assignedSeats: 2 }] }),
-        409,
-        'Not enough free seats at table 1',
-      );
-      expect((await reservation(employeeRequest, anna)).tables).toEqual([
-        { tableNumber: 2, assignedSeats: 2 },
-      ]);
-    });
-
-    test('refuses seats that do not add up to the party (422)', async ({
-      playwright,
-      baseURL,
-      employeeRequest,
-    }) => {
-      const id = await book(await hiker(playwright, baseURL, 'Mario Rossi'), slot([4, 4]), 3);
-      await refused(
-        await change(employeeRequest, id, { tables: [{ tableNumber: 2, assignedSeats: 2 }] }),
-        422,
-        'The assigned seats must add up to the party size',
-      );
-    });
-
-    test('refuses a table that is not in the slot (422)', async ({
-      playwright,
-      baseURL,
-      employeeRequest,
-    }) => {
-      const id = await book(await hiker(playwright, baseURL, 'Mario Rossi'), slot([4]), 2);
-      await refused(
-        await change(employeeRequest, id, { tables: [{ tableNumber: 9, assignedSeats: 2 }] }),
-        422,
-        'Table 9 is not in the slot',
-      );
-    });
-
-    test('of two moves for the last seats of a table at the same time, one is refused', async ({
+    test('of two parties growing into the last seats at the same time, one is refused', async ({
       playwright,
       baseURL,
       employeeRequest,
       wardenRequest,
     }) => {
-      // Table 1 has 3 seats; two parties of 2 at tables 2 and 3 both ask for it.
-      const slotId = slot([3, 2, 2]);
+      // 6 seats, two parties of 2: each wants the 2 seats left.
+      const slotId = slot([6]);
       const a = await book(await hiker(playwright, baseURL, 'Mario Rossi'), slotId, 2);
       const b = await book(await hiker(playwright, baseURL, 'Anna Bianchi'), slotId, 2);
-      const toTable1 = { tables: [{ tableNumber: 1, assignedSeats: 2 }] };
 
       const answers = await Promise.all([
-        change(employeeRequest, a, toTable1),
-        change(wardenRequest, b, toTable1),
+        change(employeeRequest, a, { partySize: 4 }),
+        change(wardenRequest, b, { partySize: 4 }),
       ]);
 
       expect(answers.map((r) => r.status()).sort()).toEqual([200, 409]);
       const floor = (await (await employeeRequest.get(`/api/slots/${slotId}/floor`)).json()) as {
         tables: { occupiedSeats: number }[];
       };
-      expect(floor.tables[0]?.occupiedSeats).toBe(2);
+      expect(floor.tables[0]?.occupiedSeats).toBe(6);
     });
   });
 
-  test.describe('Adding and removing people', () => {
-    test('a party that still fits stays at its table', async ({
+  test.describe('Moving to another slot', () => {
+    test('moves the party with its requirements, and frees its old seats', async ({
       playwright,
       baseURL,
       employeeRequest,
     }) => {
-      const id = await book(await hiker(playwright, baseURL, 'Mario Rossi'), slot([4, 6]), 3);
+      const from = slot([4]);
+      const to = slot([8, 4]);
+      const id = await book(await hiker(playwright, baseURL, 'Mario Rossi'), from, 3);
+      const vegan = { restrictions: ['VEGAN'], allergies: false, description: '' };
+      await changed(employeeRequest, id, { requirements: [vegan] });
+
+      expect(await changed(employeeRequest, id, { slotId: to })).toMatchObject({
+        slotId: to,
+        partySize: 3,
+        status: 'CONFIRMED',
+        requirements: [vegan],
+        tables: [{ tableNumber: 2, assignedSeats: 3 }],
+      });
+      expect(await reservation(employeeRequest, id)).toMatchObject({
+        slotId: to,
+        date: slotStart(to).date,
+      });
+      // The whole old slot is free again.
+      await book(await hiker(playwright, baseURL, 'Anna Bianchi'), from, 4);
+    });
+
+    test('refuses a slot that is unknown, full, started or already booked by the hiker', async ({
+      playwright,
+      baseURL,
+      employeeRequest,
+    }) => {
+      const from = slot([4]);
+      const who = await hiker(playwright, baseURL, 'Mario Rossi');
+      const id = await book(who, from, 2);
+
+      const full = slot([4]);
+      await book(await hiker(playwright, baseURL, 'Anna Bianchi'), full, 4);
+      const twice = slot([6]);
+      await book(who, twice, 2);
+      const started = createStartedSlot([4]);
+      slotIds.push(started);
+
+      const cases: [number, number, string][] = [
+        [2_000_000_000, 404, 'Target slot not found'],
+        [full, 409, 'Insufficient seats available for the updated booking'],
+        [twice, 409, 'The hiker already has a booking for this slot'],
+        [started, 422, 'The new slot has already started'],
+      ];
+      for (const [slotId, status, message] of cases) {
+        await refused(await change(employeeRequest, id, { slotId }), status, message);
+      }
+      expect((await reservation(employeeRequest, id)).slotId).toBe(from);
+    });
+  });
+
+  test.describe('Adding and removing people', () => {
+    test('the party moves to the smallest table that fits it', async ({
+      playwright,
+      baseURL,
+      employeeRequest,
+    }) => {
+      const id = await book(await hiker(playwright, baseURL, 'Mario Rossi'), slot([4, 2]), 3);
       expect(await changed(employeeRequest, id, { partySize: 4 })).toMatchObject({
         partySize: 4,
         tables: [{ tableNumber: 1, assignedSeats: 4 }],
       });
       expect(await changed(employeeRequest, id, { partySize: 1 })).toMatchObject({
         partySize: 1,
-        tables: [{ tableNumber: 1, assignedSeats: 1 }],
+        tables: [{ tableNumber: 2, assignedSeats: 1 }],
       });
     });
 
@@ -318,25 +316,6 @@ test.describe('MH-13: Change a reservation', () => {
       expect(await changed(employeeRequest, id, { partySize: 6 })).toMatchObject({
         partySize: 6,
         tables: [{ tableNumber: 2, assignedSeats: 6 }],
-      });
-    });
-
-    test('people and tables together', async ({ playwright, baseURL, employeeRequest }) => {
-      const id = await book(await hiker(playwright, baseURL, 'Mario Rossi'), slot([4, 6]), 3);
-      expect(
-        await changed(employeeRequest, id, {
-          partySize: 5,
-          tables: [
-            { tableNumber: 1, assignedSeats: 1 },
-            { tableNumber: 2, assignedSeats: 4 },
-          ],
-        }),
-      ).toMatchObject({
-        partySize: 5,
-        tables: [
-          { tableNumber: 1, assignedSeats: 1 },
-          { tableNumber: 2, assignedSeats: 4 },
-        ],
       });
     });
 
@@ -383,33 +362,14 @@ test.describe('MH-13: Change a reservation', () => {
   });
 
   test.describe('What cannot be changed', () => {
-    test('an empty change, or seats that do not add up to the new party (400)', async ({
+    test('an empty change, or a slot that is not valid (400)', async ({
       playwright,
       baseURL,
       employeeRequest,
     }) => {
       const id = await book(await hiker(playwright, baseURL, 'Mario Rossi'), slot([4]), 2);
       expect((await change(employeeRequest, id, {})).status()).toBe(400);
-      expect(
-        (
-          await change(employeeRequest, id, {
-            partySize: 3,
-            tables: [{ tableNumber: 1, assignedSeats: 2 }],
-          })
-        ).status(),
-      ).toBe(400);
-    });
-
-    test('the slot of the reservation stays the same', async ({
-      playwright,
-      baseURL,
-      employeeRequest,
-    }) => {
-      const slotId = slot([4]);
-      const other = slot([4]);
-      const id = await book(await hiker(playwright, baseURL, 'Mario Rossi'), slotId, 2);
-      const after = await changed(employeeRequest, id, { slotId: other, partySize: 3 });
-      expect(after.slotId).toBe(slotId);
+      expect((await change(employeeRequest, id, { slotId: 0 })).status()).toBe(400);
     });
 
     test('a cancelled or rejected reservation (409)', async ({
@@ -450,6 +410,12 @@ test.describe('MH-13: Change a reservation', () => {
         422,
         'The slot has already started',
       );
+      // Not even to a later slot: no late change is allowed (clarification).
+      await refused(
+        await change(employeeRequest, id, { slotId: slot([4]) }),
+        422,
+        'The slot has already started',
+      );
     });
 
     test('a pending reservation stays pending', async ({
@@ -464,7 +430,7 @@ test.describe('MH-13: Change a reservation', () => {
   });
 
   test.describe('The hiker is told', () => {
-    test('the hiker gets the change by email, with the new tables', async ({
+    test('the hiker gets the change by email, with the new time and tables', async ({
       playwright,
       baseURL,
       employeeRequest,
@@ -475,12 +441,15 @@ test.describe('MH-13: Change a reservation', () => {
       // The confirmation of the booking first.
       await waitForEmails(request, who.email, 1);
 
-      await changed(employeeRequest, id, { tables: [{ tableNumber: 2, assignedSeats: 3 }] });
+      // The seeded slots start at 19:00: this one starts at noon.
+      const noon = createSlotOn(slotStart(slot([4])).date, '12:00', '14:00');
+      slotIds.push(noon);
+      await changed(employeeRequest, id, { slotId: noon });
 
       const emails = await waitForEmails(request, who.email, 2);
-      const changeEmail = emails.find((m) => m.Text.includes('Table: 2'));
+      const changeEmail = emails.find((m) => m.Text.includes('12:00'));
       expect(changeEmail).toBeDefined();
-      expect(changeEmail?.Text).toContain('3');
+      expect(changeEmail?.Text).toContain('Table: 1');
     });
   });
 });

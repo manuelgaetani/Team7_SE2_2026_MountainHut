@@ -7,9 +7,10 @@ import { decideStaffChange } from '../domain/staff-change-policy.js';
 import type { StaffChangeDecision } from '../domain/staff-change-policy.js';
 import { BookingsRepository } from './bookings.repository.port.js';
 import { ConfirmationSender } from './confirmation-sender.js';
+import { lockSlots } from './lock-slots.js';
 
-// MH-13: an employee or the warden changes the party size or the requirements of a reservation,
-// to manage last minute issues. Any reservation, made online or by the staff.
+// MH-13: an employee or the warden changes the slot, the party size or the requirements of a
+// reservation, to manage last minute issues. Any reservation, made online or by the staff.
 @Injectable()
 export class ChangeStaffBooking {
   constructor(
@@ -25,7 +26,7 @@ export class ChangeStaffBooking {
     now = new Date(),
   ): Promise<BookingResult> {
     const result = await this.uow.run(async () => {
-      // Booking first, then slot: the same order as the changes of the hikers (MH-06).
+      // Booking first, then slots: the same order as the changes of the hikers (MH-06).
       const booking = await this.bookings.lockBooking(bookingId);
       if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
       if (booking.status === 'CANCELLED') {
@@ -35,29 +36,43 @@ export class ChangeStaffBooking {
         throw new DomainError('CONFLICT', 'A rejected booking cannot be changed');
       }
 
-      // The slot does not change; its lock makes the other bookings on its tables wait.
-      const startsAt = await this.bookings.lockSlotAndGetStart(
-        booking.slotId,
+      // The locks make the other bookings on the tables of both slots wait.
+      const slotId = input.slotId ?? booking.slotId;
+      const movesSlot = slotId !== booking.slotId;
+      const starts = await lockSlots(
+        this.bookings,
+        [booking.slotId, slotId],
         this.config.bookingTimeZone,
       );
+      const startsAt = starts.get(booking.slotId);
       if (!startsAt) throw new DomainError('NOT_FOUND', 'Slot not found');
+      const newStartsAt = movesSlot ? starts.get(slotId) : undefined;
+      if (movesSlot && !newStartsAt) {
+        throw new DomainError('NOT_FOUND', 'Target slot not found');
+      }
 
       const partySize = input.partySize ?? booking.partySize;
       const decision = decideStaffChange({
         startsAt,
+        newStartsAt,
         now,
         partySize,
         current: await this.bookings.findBookingTables(booking.id),
-        free: await this.bookings.findFreeSeatsByTable(booking.slotId, booking.id),
+        free: await this.bookings.findFreeSeatsByTable(slotId, booking.id),
       });
       if (!decision.ok) throw refusal(decision);
+      // One active booking per hiker and slot, as when it is entered (MH-01, MH-07).
+      if (movesSlot && (await this.bookings.hasActiveBooking(booking.hikerId, slotId))) {
+        throw new DomainError('CONFLICT', 'The hiker already has a booking for this slot');
+      }
 
+      // The old assignments go first: they point to the booking with its old slot.
       await this.bookings.deleteBookingTables(booking.id);
       const stored = await this.bookings.updateBooking(booking.id, {
-        slotId: booking.slotId,
+        slotId,
         partySize,
       });
-      await this.bookings.createBookingTables(booking.id, booking.slotId, decision.tables);
+      await this.bookings.createBookingTables(booking.id, slotId, decision.tables);
 
       // A list sent by the staff replaces the old one as a whole (MH-05); without it they stay.
       let requirements = input.requirements;
@@ -78,7 +93,12 @@ export class ChangeStaffBooking {
 }
 
 function refusal(decision: Exclude<StaffChangeDecision, { ok: true }>): DomainError {
-  return decision.reason === 'SLOT_STARTED'
-    ? new DomainError('UNPROCESSABLE', 'The slot has already started')
-    : new DomainError('CONFLICT', 'Insufficient seats available for the updated booking');
+  switch (decision.reason) {
+    case 'SLOT_STARTED':
+      return new DomainError('UNPROCESSABLE', 'The slot has already started');
+    case 'NEW_SLOT_STARTED':
+      return new DomainError('UNPROCESSABLE', 'The new slot has already started');
+    case 'NOT_ENOUGH_SEATS':
+      return new DomainError('CONFLICT', 'Insufficient seats available for the updated booking');
+  }
 }

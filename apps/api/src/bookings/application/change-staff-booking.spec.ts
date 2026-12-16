@@ -34,6 +34,7 @@ describe('ChangeStaffBooking', () => {
   const bookings = {
     lockBooking: vi.fn(),
     lockSlotAndGetStart: vi.fn(),
+    hasActiveBooking: vi.fn(),
     findBookingTables: vi.fn(),
     findFreeSeatsByTable: vi.fn(),
     deleteBookingTables: vi.fn(),
@@ -66,8 +67,10 @@ describe('ChangeStaffBooking', () => {
       { tableNumber: 2, freeSeats: 4 },
       { tableNumber: 3, freeSeats: 6 },
     ]);
-    bookings.updateBooking.mockImplementation((id: number, c: { partySize: number }) =>
-      Promise.resolve({ id, slotId: 3, partySize: c.partySize, status: 'CONFIRMED' }),
+    bookings.hasActiveBooking.mockResolvedValue(false);
+    bookings.updateBooking.mockImplementation(
+      (id: number, c: { slotId: number; partySize: number }) =>
+        Promise.resolve({ id, ...c, status: 'CONFIRMED' }),
     );
     bookings.findRequirements.mockResolvedValue([vegan]);
     confirmationSender.sendChange.mockResolvedValue(undefined);
@@ -115,6 +118,101 @@ describe('ChangeStaffBooking', () => {
 
       it('answers 409 when the free seats are not enough', async () => {
         await expect(change({ partySize: 13 })).rejects.toMatchObject({
+          code: 'CONFLICT',
+          message: 'Insufficient seats available for the updated booking',
+        });
+        expect(bookings.updateBooking).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('move to another slot (clarification: the time slot can change)', () => {
+      // Slot 3 is the one of the reservation; slot 9 starts later.
+      const LATER = new Date('2026-12-11T18:00:00.000Z');
+      const starts = (bySlot: Record<number, Date | null>) =>
+        bookings.lockSlotAndGetStart.mockImplementation((id: number) =>
+          Promise.resolve(bySlot[id] ?? null),
+        );
+
+      it('moves the party and seats it again in the new slot with MH-01', async () => {
+        starts({ 3: SOON, 9: LATER });
+        bookings.findFreeSeatsByTable.mockResolvedValue([
+          { tableNumber: 2, freeSeats: 8 },
+          { tableNumber: 5, freeSeats: 4 },
+        ]);
+        const result = await change({ slotId: 9 });
+        expect(result).toEqual({
+          id: 42,
+          slotId: 9,
+          partySize: 4,
+          status: 'CONFIRMED',
+          requirements: [vegan],
+          tables: [at(5, 4)],
+        });
+        expect(bookings.findFreeSeatsByTable).toHaveBeenCalledWith(9, 42);
+        expect(bookings.updateBooking).toHaveBeenCalledWith(42, { slotId: 9, partySize: 4 });
+        expect(bookings.createBookingTables).toHaveBeenCalledWith(42, 9, [at(5, 4)]);
+        expect(confirmationSender.sendChange).toHaveBeenCalledWith(42);
+      });
+
+      it('moves the party with new people and requirements in one change', async () => {
+        starts({ 3: SOON, 9: LATER });
+        const result = await change({ slotId: 9, partySize: 6, requirements: [nuts] });
+        expect(result).toMatchObject({
+          slotId: 9,
+          partySize: 6,
+          requirements: [nuts],
+          tables: [at(3, 6)],
+        });
+      });
+
+      it('moves to a slot that starts in less than 2 hours: no online limits for the staff', async () => {
+        starts({ 3: LATER, 9: SOON });
+        await expect(change({ slotId: 9 })).resolves.toMatchObject({ slotId: 9 });
+      });
+
+      it('treats its own slot as no move: the party stays at its table', async () => {
+        bookings.hasActiveBooking.mockResolvedValue(true);
+        const result = await change({ slotId: 3 });
+        expect(result).toMatchObject({ slotId: 3, tables: [at(2, 4)] });
+      });
+
+      it.each<[string, Record<number, Date | null>, string, string]>([
+        ['a new slot that does not exist', { 3: SOON }, 'NOT_FOUND', 'Target slot not found'],
+        [
+          'a new slot that has started',
+          { 3: SOON, 9: NOW },
+          'UNPROCESSABLE',
+          'The new slot has already started',
+        ],
+        [
+          'a reservation whose slot has started, even towards a later slot',
+          { 3: NOW, 9: LATER },
+          'UNPROCESSABLE',
+          'The slot has already started',
+        ],
+      ])('refuses %s, writing nothing', async (_case, bySlot, code, message) => {
+        starts(bySlot);
+        await expect(change({ slotId: 9 })).rejects.toMatchObject({ code, message });
+        expect(bookings.deleteBookingTables).not.toHaveBeenCalled();
+        expect(bookings.updateBooking).not.toHaveBeenCalled();
+        expect(confirmationSender.sendChange).not.toHaveBeenCalled();
+      });
+
+      it('refuses a slot where the hiker has another booking (409)', async () => {
+        starts({ 3: SOON, 9: LATER });
+        bookings.hasActiveBooking.mockResolvedValue(true);
+        await expect(change({ slotId: 9 })).rejects.toMatchObject({
+          code: 'CONFLICT',
+          message: 'The hiker already has a booking for this slot',
+        });
+        expect(bookings.hasActiveBooking).toHaveBeenCalledWith(7, 9);
+        expect(bookings.deleteBookingTables).not.toHaveBeenCalled();
+      });
+
+      it('refuses a new slot without enough free seats (409)', async () => {
+        starts({ 3: SOON, 9: LATER });
+        bookings.findFreeSeatsByTable.mockResolvedValue([{ tableNumber: 1, freeSeats: 3 }]);
+        await expect(change({ slotId: 9 })).rejects.toMatchObject({
           code: 'CONFLICT',
           message: 'Insufficient seats available for the updated booking',
         });
@@ -234,6 +332,18 @@ describe('ChangeStaffBooking', () => {
       expect(order(bookings.lockBooking)).toBeLessThan(order(bookings.lockSlotAndGetStart));
     });
 
+    it.each([
+      ['a later id', 3, 9],
+      ['an earlier id', 9, 3],
+    ])('locks both slots in id order when moving to %s', async (_case, from, to) => {
+      bookings.lockBooking.mockResolvedValue({ ...locked, slotId: from });
+      await change({ slotId: to });
+      expect(bookings.lockSlotAndGetStart.mock.calls).toEqual([
+        [3, 'Europe/Rome'],
+        [9, 'Europe/Rome'],
+      ]);
+    });
+
     it('counts the seats of the booking itself as free', async () => {
       await change({ partySize: 3 });
       expect(bookings.findFreeSeatsByTable).toHaveBeenCalledWith(3, 42);
@@ -248,7 +358,7 @@ describe('ChangeStaffBooking', () => {
       expect(order(bookings.deleteBookingTables)).toBeLessThan(order(bookings.createBookingTables));
     });
 
-    it('keeps the slot of the booking', async () => {
+    it('keeps the slot of the booking when none is sent', async () => {
       await change({ partySize: 6 });
       expect(bookings.updateBooking).toHaveBeenCalledWith(42, { slotId: 3, partySize: 6 });
     });

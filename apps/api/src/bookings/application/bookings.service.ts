@@ -14,6 +14,7 @@ import { decideCancellation } from '../domain/booking-cancellation-policy.js';
 import { canAccommodatePartyChange } from '../domain/change-seat-allocation.js';
 import { BookingsRepository } from './bookings.repository.port.js';
 import { ConfirmationSender } from './confirmation-sender.js';
+import { lockSlots } from './lock-slots.js';
 
 @Injectable()
 export class BookingsService {
@@ -134,7 +135,11 @@ export class BookingsService {
       const partySize = input.partySize ?? booking.partySize;
       const movesSlot = slotId !== booking.slotId;
 
-      const starts = await this.lockSlots([booking.slotId, slotId]);
+      const starts = await lockSlots(
+        this.repo,
+        [booking.slotId, slotId],
+        this.config.bookingTimeZone,
+      );
       const now = new Date();
       if (!isChangeAdmitted(starts.get(booking.slotId)!, now)) {
         throw new DomainError(
@@ -185,16 +190,5 @@ export class BookingsService {
     // After the commit and not awaited, like the confirmation email.
     void this.confirmationSender.sendChange(result.id);
     return result;
-  }
-
-  // Locks the given slots in id order, so two changes that lock the same slots never wait for
-  // each other in a circle. Returns when each existing slot starts.
-  private async lockSlots(slotIds: number[]): Promise<Map<number, Date>> {
-    const starts = new Map<number, Date>();
-    for (const id of [...new Set(slotIds)].sort((a, b) => a - b)) {
-      const startsAt = await this.repo.lockSlotAndGetStart(id, this.config.bookingTimeZone);
-      if (startsAt) starts.set(id, startsAt);
-    }
-    return starts;
   }
 }

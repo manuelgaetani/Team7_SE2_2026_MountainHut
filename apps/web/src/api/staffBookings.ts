@@ -23,7 +23,7 @@ export function fetchStaffReservation(id: number): Promise<StaffReservation> {
   return apiGet<StaffReservation>(`/staff/bookings/${id}`);
 }
 
-// MH-13: people, tables or dietary requirements of a reservation.
+// MH-13: slot, people or dietary requirements of a reservation.
 export function changeStaffBooking(id: number, input: ChangeStaffBookingInput): Promise<unknown> {
   return apiPatch<unknown>(`/staff/bookings/${id}`, input);
 }

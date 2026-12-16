@@ -9,7 +9,7 @@ Detailed notes for each release are in [docs/release-notes](docs/release-notes/)
 
 ### Added
 
-- Change a reservation (MH-13), in the web app: from the floor plan the staff change the number of people, the tables and the dietary requirements of a reservation.
+- Change a reservation (MH-13), in the web app: from the floor plan the staff change the date and time, the number of people and the dietary requirements of a reservation. The tables are always chosen by the seat assignment of MH-01.
 
 ## [release-2] - 2026-12-07
 

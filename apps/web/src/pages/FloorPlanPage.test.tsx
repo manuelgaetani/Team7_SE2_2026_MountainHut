@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FloorPlan } from '@mountain-hut/shared';
 import { routes } from '../router.tsx';
 
@@ -18,6 +18,8 @@ const TEXT = {
   assignment: 'Group assignment',
   showAll: 'Show all groups',
   hideAll: 'Hide all groups',
+  change: 'Change reservation',
+  started: 'The slot has already started.',
 } as const;
 
 const employeeUser = { id: 2, email: 'employee@hut.test', role: 'EMPLOYEE' };
@@ -460,6 +462,50 @@ describe('FloorPlanPage', () => {
       );
       expect(tableCard(1)).toHaveClass('floor-table--selected');
       expect(tableCard(4)).not.toHaveClass('floor-table--selected');
+    });
+  });
+
+  // MH-13: from the floor plan the staff open the reservation of a group.
+  describe('changing a reservation', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const selectFerrari = async () =>
+      fireEvent.click(await screen.findByRole('button', { name: /, Ferrari$/ }));
+    const changeButton = () => screen.getByRole('button', { name: TEXT.change });
+
+    it('opens the reservation of the selected group and closes it again', async () => {
+      vi.setSystemTime(new Date(2026, 10, 14, 12, 29, 59));
+      const fetchMock = stubApi();
+      renderFloorPage();
+      await selectFerrari();
+      expect(screen.queryByText(TEXT.started)).not.toBeInTheDocument();
+      fireEvent.click(changeButton());
+
+      const dialog = await screen.findByRole('dialog', { name: TEXT.change });
+      expect(fetchMock).toHaveBeenCalledWith('/api/staff/bookings/2', expect.anything());
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('blocks the change from the start of the slot on, and says why (R6)', async () => {
+      vi.setSystemTime(new Date(2026, 10, 14, 12, 30, 0));
+      stubApi();
+      renderFloorPage();
+      await selectFerrari();
+      expect(changeButton()).toBeDisabled();
+      expect(screen.getByText(TEXT.started)).toBeVisible();
+    });
+
+    it('offers no change until a group is selected', async () => {
+      stubApi();
+      renderFloorPage();
+      await screen.findByRole('button', { name: /, Ferrari$/ });
+      expect(screen.queryByRole('button', { name: TEXT.change })).not.toBeInTheDocument();
     });
   });
 

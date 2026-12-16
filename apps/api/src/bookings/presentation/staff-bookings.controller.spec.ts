@@ -269,6 +269,7 @@ describe('StaffBookingsController', () => {
 
     describe('valid requests', () => {
       it.each([
+        ['a new slot', { slotId: 9 }],
         ['the party size', { partySize: 6 }],
         [
           'the requirements',
@@ -297,7 +298,7 @@ describe('StaffBookingsController', () => {
     describe('invalid requests: 400 without changing the booking', () => {
       it.each([
         ['an empty body', {}],
-        ['only a new slot', { slotId: 9 }],
+        ['a slot id of 0', { slotId: 0 }],
         ['only tables placed by hand', { tables: [{ tableNumber: 1, assignedSeats: 4 }] }],
         ['a party of 0', { partySize: 0 }],
         ['requirements as free text', { requirements: 'no nuts' }],
@@ -318,8 +319,11 @@ describe('StaffBookingsController', () => {
         [404, 'NOT_FOUND', 'Booking not found'],
         [409, 'CONFLICT', 'A cancelled booking cannot be changed'],
         [409, 'CONFLICT', 'A rejected booking cannot be changed'],
+        [404, 'NOT_FOUND', 'Target slot not found'],
+        [409, 'CONFLICT', 'The hiker already has a booking for this slot'],
         [409, 'CONFLICT', 'Insufficient seats available for the updated booking'],
         [422, 'UNPROCESSABLE', 'The slot has already started'],
+        [422, 'UNPROCESSABLE', 'The new slot has already started'],
       ])('answers %i "%s: %s"', async (status, code, message) => {
         changeStaffBooking.execute.mockRejectedValue(new DomainError(code, message));
         const res = await patch({ partySize: 5 }).expect(status);

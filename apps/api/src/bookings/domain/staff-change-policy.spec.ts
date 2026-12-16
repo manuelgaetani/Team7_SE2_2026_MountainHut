@@ -3,7 +3,7 @@ import { decideStaffChange } from './staff-change-policy.js';
 import type { StaffChangeRequest } from './staff-change-policy.js';
 
 // MH-13: the tables of a reservation changed by the staff. The staff cannot move people to other
-// tables: only the MH-01 algorithm seats the party again, when people are added or removed.
+// tables: only the MH-01 algorithm seats the party again, when its slot or its size changes.
 
 const NOW = new Date('2026-12-10T10:00:00.000Z');
 const at = (tableNumber: number, assignedSeats: number) => ({ tableNumber, assignedSeats });
@@ -35,6 +35,38 @@ describe('decideStaffChange', () => {
       expect(decide({ startsAt: NOW, partySize: 99 })).toEqual({
         ok: false,
         reason: 'SLOT_STARTED',
+      });
+    });
+  });
+
+  describe('a new slot (clarification: the time slot can change)', () => {
+    const newStartsAt = new Date('2026-12-11T11:00:00.000Z');
+
+    it.each([
+      ['1 ms before the start', new Date(NOW.getTime() + 1), true],
+      ['exactly at the start', NOW, false],
+      ['after the start', new Date(NOW.getTime() - 60_000), false],
+    ])('%s of the new slot', (_case, start, ok) => {
+      const decision = decide({ newStartsAt: start });
+      expect(decision.ok).toBe(ok);
+      if (!ok) expect(decision).toEqual({ ok: false, reason: 'NEW_SLOT_STARTED' });
+    });
+
+    it('checks the current slot first: no late change, not even to a later slot', () => {
+      expect(decide({ startsAt: NOW, newStartsAt })).toEqual({
+        ok: false,
+        reason: 'SLOT_STARTED',
+      });
+    });
+
+    it('seats the party again with MH-01 even when its size does not change', () => {
+      expect(decide({ newStartsAt })).toEqual({ ok: true, tables: [at(2, 4)] });
+    });
+
+    it('refuses a new slot without enough free seats', () => {
+      expect(decide({ newStartsAt, free: [free(1, 3)] })).toEqual({
+        ok: false,
+        reason: 'NOT_ENOUGH_SEATS',
       });
     });
   });

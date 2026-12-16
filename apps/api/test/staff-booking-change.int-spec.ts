@@ -195,6 +195,86 @@ describe('Staff change a reservation with PostgreSQL (integration) - MH-13', () 
     });
   });
 
+  describe('another slot (clarification: the time slot can change)', () => {
+    it('moves the party, freeing its old seats, and emails the new date and tables', async () => {
+      const anna = await createHiker(prisma, 'anna@example.test');
+      const from = await createSlot(prisma, DAY, '19:00', '21:00', [4]);
+      const to = await createSlot(prisma, '2031-07-12', '12:00', '14:00', [8, 4]);
+      const booking = await createBooking(prisma, anna.hikerId, from, 'CONFIRMED', [
+        { tableNumber: 1, assignedSeats: 3 },
+      ]);
+      await prisma.partyRequirement.create({ data: { bookingId: booking, ...vegan } });
+
+      const result = await change.execute(booking, { slotId: to }, NOW);
+      await emailsSettled();
+
+      expect(result).toMatchObject({
+        slotId: to,
+        partySize: 3,
+        requirements: [vegan],
+        tables: [{ tableNumber: 2, assignedSeats: 3 }],
+      });
+      expect(await read.execute(booking)).toMatchObject({ slotId: to, date: '2031-07-12' });
+      expect(await seatsAt(from, 1)).toBe(0);
+      expect(await seatsAt(to, 2)).toBe(3);
+      expect(mailer.sent).toHaveLength(1);
+      expect(mailer.sent[0].text).toContain('12:00');
+      expect(mailer.sent[0].text).toContain('Table: 2');
+    });
+
+    it.each([
+      ['is full', 'CONFLICT', 'Insufficient seats available for the updated booking'],
+      ['has another booking of the hiker', 'CONFLICT', 'The hiker already has a booking'],
+      ['does not exist', 'NOT_FOUND', 'Target slot not found'],
+      ['has started', 'UNPROCESSABLE', 'The new slot has already started'],
+    ])('changes nothing when the new slot %s', async (why, code, message) => {
+      const anna = await createHiker(prisma, 'anna@example.test');
+      const bruno = await createHiker(prisma, 'bruno@example.test');
+      const from = await createSlot(prisma, DAY, '19:00', '21:00', [4]);
+      const day = why === 'has started' ? '2031-06-30' : '2031-07-12';
+      const to = await createSlot(prisma, day, '12:00', '14:00', [4]);
+      const booking = await createBooking(prisma, anna.hikerId, from, 'CONFIRMED', [
+        { tableNumber: 1, assignedSeats: 2 },
+      ]);
+      if (why === 'is full' || why === 'has another booking of the hiker') {
+        const [hikerId, assignedSeats] = why === 'is full' ? [bruno.hikerId, 4] : [anna.hikerId, 1];
+        await createBooking(prisma, hikerId, to, 'CONFIRMED', [{ tableNumber: 1, assignedSeats }]);
+      }
+      const before = await snapshot(booking);
+      const target = why === 'does not exist' ? to + 1000 : to;
+
+      await expect(change.execute(booking, { slotId: target }, NOW)).rejects.toMatchObject({
+        code,
+        message: expect.stringContaining(message),
+      });
+
+      expect(await snapshot(booking)).toEqual(before);
+    });
+
+    it('lets two parties swap their slots at the same time without a deadlock', async () => {
+      const anna = await createHiker(prisma, 'anna@example.test');
+      const bruno = await createHiker(prisma, 'bruno@example.test');
+      const first = await createSlot(prisma, DAY, '19:00', '21:00', [4]);
+      const second = await createSlot(prisma, '2031-07-12', '19:00', '21:00', [4]);
+      const a = await createBooking(prisma, anna.hikerId, first, 'CONFIRMED', [
+        { tableNumber: 1, assignedSeats: 2 },
+      ]);
+      const b = await createBooking(prisma, bruno.hikerId, second, 'CONFIRMED', [
+        { tableNumber: 1, assignedSeats: 2 },
+      ]);
+
+      await Promise.all([
+        change.execute(a, { slotId: second }, NOW),
+        change.execute(b, { slotId: first }, NOW),
+      ]);
+
+      expect(await seatsAt(first, 1)).toBe(2);
+      expect(await seatsAt(second, 1)).toBe(2);
+      expect((await read.execute(a)).slotId).toBe(second);
+      expect((await read.execute(b)).slotId).toBe(first);
+    });
+  });
+
   describe('requirements (R4)', () => {
     it('replaces the list of one booking only, keeping its tables, and removes it with []', async () => {
       // A hiker's change (MH-06) would seat the party again at table 1.

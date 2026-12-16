@@ -3,7 +3,7 @@ import { MAX_REQUIREMENTS_COUNT, type DietaryCode } from './bookings.js';
 import { MAX_DB_INT } from './primitives.js';
 import { changeStaffBookingSchema } from './staff-bookings.js';
 
-// MH-13: what an employee can change in a reservation: people and requirements, not the tables.
+// MH-13: what an employee can change in a reservation: slot, people and requirements, not the tables.
 
 const need = (description: string, allergies = false) => ({
   restrictions: [] as DietaryCode[],
@@ -15,10 +15,11 @@ const at = (tableNumber: number, assignedSeats: number) => ({ tableNumber, assig
 describe('changeStaffBookingSchema (Black-box)', () => {
   describe('Equivalence Partitioning: valid changes', () => {
     it.each([
+      ['only the slot (clarification: the time slot can change)', { slotId: 9 }],
       ['only the party size (people added)', { partySize: 6 }],
       ['only the requirements', { requirements: [need('1 nut allergy', true)] }],
       ['an empty list, which removes the requirements', { requirements: [] }],
-      ['both', { partySize: 3, requirements: [need('vegan')] }],
+      ['all of them', { slotId: 9, partySize: 3, requirements: [need('vegan')] }],
     ])('accepts %s', (_case, body) => {
       const res = changeStaffBookingSchema.safeParse(body);
       expect(res.success).toBe(true);
@@ -32,10 +33,8 @@ describe('changeStaffBookingSchema (Black-box)', () => {
       expect(res.requirements).toEqual([need('2 vegetarians')]);
     });
 
-    it.each([
-      ['a new slot', { partySize: 2, slotId: 9 }],
-      ['tables placed by hand (clarification)', { partySize: 2, tables: [at(1, 2)] }],
-    ])('drops %s', (_case, body) => {
+    it('drops tables placed by hand (clarification)', () => {
+      const body = { partySize: 2, tables: [at(1, 2)] };
       expect(changeStaffBookingSchema.parse(body)).toEqual({ partySize: 2 });
     });
   });
@@ -43,8 +42,11 @@ describe('changeStaffBookingSchema (Black-box)', () => {
   describe('Equivalence Partitioning: invalid changes', () => {
     it.each([
       ['an empty body', {}],
-      ['only a new slot', { slotId: 9 }],
       ['only tables placed by hand (clarification)', { tables: [at(1, 2)] }],
+      ['a slot id of 0', { slotId: 0 }],
+      ['a negative slot id', { slotId: -1 }],
+      ['a decimal slot id', { slotId: 1.5 }],
+      ['a slot id as text', { slotId: '9' }],
       ['a party of 0', { partySize: 0 }],
       ['a negative party', { partySize: -1 }],
       ['a decimal party', { partySize: 2.5 }],
@@ -58,13 +60,16 @@ describe('changeStaffBookingSchema (Black-box)', () => {
     it('explains an empty change', () => {
       const res = changeStaffBookingSchema.safeParse({ tables: [at(1, 2)] });
       expect(res.error?.issues[0]?.message).toBe(
-        'At least one field (partySize, requirements) must be provided',
+        'At least one field (slotId, partySize, requirements) must be provided',
       );
     });
   });
 
   describe('Boundary Values', () => {
     it.each([
+      ['slot id 1', { slotId: 1 }, true],
+      ['slot id MAX_DB_INT', { slotId: MAX_DB_INT }, true],
+      ['slot id MAX_DB_INT + 1', { slotId: MAX_DB_INT + 1 }, false],
       ['party size 1', { partySize: 1 }, true],
       ['party size MAX_DB_INT', { partySize: MAX_DB_INT }, true],
       ['party size MAX_DB_INT + 1', { partySize: MAX_DB_INT + 1 }, false],
