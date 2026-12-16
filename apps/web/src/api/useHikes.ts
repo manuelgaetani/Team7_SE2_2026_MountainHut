@@ -4,6 +4,7 @@ import type { RegisteredHike, UpdateHikePartyInput } from '@mountain-hut/shared'
 import {
   checkInHike,
   completeHike,
+  fetchHikeEmergency,
   fetchMyHikes,
   fetchPredefinedHikes,
   fetchStaffHikes,
@@ -14,6 +15,7 @@ import {
 const PREDEFINED_HIKES_KEY = ['hikes', 'predefined'] as const;
 const MY_HIKES_KEY = ['hikes', 'mine'] as const;
 const STAFF_HIKES_KEY = ['hikes', 'staff'] as const;
+const hikeEmergencyKey = (id: number) => ['hikes', 'emergency', id] as const;
 
 // The hut's predefined hikes: reference data, it rarely changes.
 export function usePredefinedHikes() {
@@ -34,6 +36,17 @@ export function useStaffHikes() {
   return useQuery({
     queryKey: STAFF_HIKES_KEY,
     queryFn: fetchStaffHikes,
+    refetchInterval: 60 * 1000,
+  });
+}
+
+// MH-25: the emergency details of one hike, for the warden. A refusal (404, 409, 422) is an answer,
+// not a glitch: it is not retried. Read again every minute, as the hiker may close the hike.
+export function useHikeEmergency(id: number) {
+  return useQuery({
+    queryKey: hikeEmergencyKey(id),
+    queryFn: () => fetchHikeEmergency(id),
+    retry: false,
     refetchInterval: 60 * 1000,
   });
 }

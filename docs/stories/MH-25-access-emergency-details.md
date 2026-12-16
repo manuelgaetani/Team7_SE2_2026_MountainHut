@@ -2,7 +2,7 @@
 
 |                |                                                                                                                        |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Status**     | API complete (checked by hand); web app on `feature/MH-25-UI`, to be moved to this API; tests to be written            |
+| **Status**     | API complete (checked by hand); web app moved to this API (`feature/MH-25-UI`); API tests to be written                |
 | **Depends on** | MH-20 (registered hikes, hiker profile), MH-21 (check-in), MH-22 (`completed_at`), MH-23 (party), MH-24 (overdue rule) |
 
 ## User story
@@ -113,7 +113,13 @@ Dates and times are the hut's local time; `checkedInAt`, `completedAt` and `expe
 
 ## Web app
 
-The page is on `feature/MH-25-UI` (`/staff/hikes/:id/emergency`, warden only, linked from the overdue hikes of `/staff/hikes`). It was written before this API and reads the hike from the staff list (`useStaffHikes`), deciding on its own when a hike is overdue. To do there: read `GET /api/staff/hikes/:id/emergency` instead, show the `409`/`422`/`404` messages, count the time late from `expectedReturnAt`, and show the hiker's `notes`.
+The page is `/staff/hikes/:id/emergency` (`HikeEmergencyPage`), warden only, linked from the overdue hikes of `/staff/hikes` (the `Emergency details` button, shown for a warden when the staff state of the hike is `OVERDUE`, MH-24).
+
+- **One request.** `useHikeEmergency(id)` reads `GET /api/staff/hikes/:id/emergency`; the page no longer reads the staff list. The query is not retried (a refusal is an answer) and is read again every minute, so the page shows a hike the hiker closed in the meantime.
+- **The API decides.** The page does not check whether the hike is overdue: `404`, `409` and `422` show the message of the API in an error notice, with a link back to the hikes. Any other failure shows a general message, `401` the session notice.
+- **Time overdue** is counted from `expectedReturnAt` (a real instant), not from the local date and time of the hut.
+- **Notes of the profile** are shown with the emergency contact and added to the rescue summary that the warden copies.
+- **Party** comes as sent (`partySize` and `partyMembers` always present): no fallback in the page.
 
 ## Data model
 
@@ -145,4 +151,3 @@ To be written in the testing tasks of the story (unit, integration, E2E). What t
 ## Open points
 
 - **Employees and the emergency contact.** The staff list of MH-20 already sends the hiker's emergency contact and the party to employees and wardens. MH-25 does not change that list; if "warden only" should also hide those fields from employees there, it is a change to MH-20 to agree on.
-- **Web app.** `feature/MH-25-UI` must move to this endpoint (see Web app).
