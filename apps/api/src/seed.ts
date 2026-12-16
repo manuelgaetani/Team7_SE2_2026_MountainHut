@@ -828,6 +828,21 @@ async function seedHikes(
       returnAt: hutMomentFromNow(now, -420),
       checkedInAt: instantFromNow(now, -655),
     },
+    // Returned (MH-24: was alerted "2 hours late", the hiker completed the hike 5 minutes ago).
+    // The overdue check (every minute) raises the "Hiker back" alert and emails it to every staff
+    // member: the email arrives in Mailpit (http://localhost:8025) within a minute of API start.
+    {
+      hikerId: hikerIdOf('chiara.moretti@mountainhut.com'),
+      predefinedHikeId: predefinedIds.get('Monte Vettore') ?? null,
+      destination: 'Monte Vettore',
+      route: 'From Forca di Presta via Rifugio Zilioli',
+      passagePoints: ['Forca di Presta', 'Rifugio Tito Zilioli'],
+      departureAt: hutMomentFromNow(now, -420),
+      returnAt: hutMomentFromNow(now, -150),
+      checkedInAt: instantFromNow(now, -415),
+      completedAt: instantFromNow(now, -5),
+      alerts: { create: { kind: 'OVERDUE' as const, hoursOverdue: 2 } },
+    },
     // Planned (tomorrow) — Demo Hiker: enables demonstrating overlap rejection in MH-20.
     {
       hikerId: hikerIdOf('hiker@mountainhut.com'),
@@ -879,7 +894,10 @@ async function seedHikes(
   }
 
   console.log(
-    `Seeded ${demoHikes.length} hikes (4 active, 1 late, 3 overdue within 24h, 2 planned, 2 past)`,
+    'Overdue and returned hikes: the staff receive their alert emails in Mailpit (http://localhost:8025) within a minute of the API start',
+  );
+  console.log(
+    `Seeded ${demoHikes.length} hikes (4 active, 1 late, 3 overdue within 24h, 1 returned, 2 planned, 2 past)`,
   );
 }
 
