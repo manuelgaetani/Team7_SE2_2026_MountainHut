@@ -2,7 +2,7 @@
 
 |                |                                                                                                                        |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Status**     | API complete (checked by hand); web app moved to this API (`feature/MH-25-UI`); API tests to be written                |
+| **Status**     | API complete; web app on this API; E2E tests done; unit and integration tests to be written                            |
 | **Depends on** | MH-20 (registered hikes, hiker profile), MH-21 (check-in), MH-22 (`completed_at`), MH-23 (party), MH-24 (overdue rule) |
 
 ## User story
@@ -140,13 +140,26 @@ No change. Tables read: `hikes`, `hike_party_members` (MH-23), `hikers` (`full_n
 
 ## Testing
 
-To be written in the testing tasks of the story (unit, integration, E2E). What to cover:
+Unit and integration tests are to be written in the testing tasks of the story. What to cover:
 
 | Area        | What to check                                                                                                                                                                                                                                                                       |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unit        | `decideEmergencyAccess`: cancelled first, completed, 2 h − 1 ms / 2 h, days later; `GetHikeEmergency`: `404`, each refusal, the mapping (party always sent, notes, `expectedReturnAt` in winter and summer); the controller: `WARDEN` `200`, `EMPLOYEE`/`HIKER` `403`, `401`, `400` |
 | Integration | Real PostgreSQL: party members in order, hiker without account (no email), notes and emergency contact, missing hike                                                                                                                                                                |
-| E2E         | Over HTTP: who can read it; an overdue hike with party and emergency contact; `409` after the hiker completes it; `422` before the 2 hours; `404`                                                                                                                                   |
+
+Run the E2E tests on the Docker Compose stack:
+
+```bash
+docker compose up --build -d --wait
+npm run test:e2e -- tests/api/hike-emergency.spec.ts tests/web/hike-emergency.spec.ts
+```
+
+The hikes are registered through the API with their party, by a hiker with an emergency contact and notes, then moved into the past in the database (`setHikeTimes`, `lateBy` in `e2e/fixtures/hike-emergency.ts`): the API registers only hikes that have not departed yet. Deleting the hiker at the end deletes its hikes.
+
+| Spec                                   | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `e2e/tests/api/hike-emergency.spec.ts` | R1–R7 over HTTP: `401`; `403` for an employee and for the hiker, also on their own hike; `404` (also an id too large for the database) and `400`; the whole answer for a hike 2 h 10 late with a party of 4 (members in order, one without phone), check-in, emergency contact and notes, `expectedReturnAt` as the real instant; a hike with none of them (`null`, `[]`); three days late still `200`; `422` at 1 h 50 and before the departure; `409` once the hiker completes it and for a cancelled hike; the staff list does not send the notes                                                                                   |
+| `e2e/tests/web/hike-emergency.spec.ts` | In the browser: the warden opens **Emergency details** from the overdue hike of `/staff/hikes` and reads the time overdue, the emergency contact with notes and `tel:`/`mailto:` links, route and passage points, no check-in, the party (declared size with the unnamed member, phones, "Phone not provided"), back to the hikes; **Copy rescue summary** (toast and the text in the clipboard); a late hike not overdue yet has no button and its address shows the `422` message; reloaded after the hiker completes it, the `409` message; an employee has no button and the page is for the warden; a visitor is asked to sign in |
 
 ## Open points
 
