@@ -5,7 +5,8 @@ import type { TestUser } from '../../fixtures/auth.js';
 import { bookingStatus, createSlot, deleteSlot, startSlot } from '../../fixtures/db.js';
 
 // MH-13 — Change a reservation, in the browser: from the floor plan of a slot the staff open a
-// group, press Change reservation, and change its people and dietary requirements. The tables are left to the seat assignment.
+// group, press Change reservation, and change its people and dietary requirements. The tables are
+// left to the seat assignment of the system (MH-01).
 
 let slotIds: number[] = [];
 let clients: APIRequestContext[] = [];
@@ -79,22 +80,21 @@ const table = (page: Page, n: number): Locator =>
     .filter({ has: page.getByRole('heading', { name: `Table ${n}` }) });
 
 test.describe('MH-13 UI: Change a reservation from the floor plan', () => {
-  test('the staff add people: no tables to choose, the system seats the party again', async ({
+  test('a party that grows is seated again at another table', async ({
     page,
     playwright,
     baseURL,
     employeeUser,
   }) => {
-    // Tables of 4 and 6: Mario's party of 3 sits at table 1, which has 4 seats.
+    // Tables of 4 and 6: Mario (3) at table 1.
     const slotId = slot([4, 6]);
     await bookAs(playwright, baseURL, 'Mario Rossi', slotId, 3);
 
     await signIn(page, employeeUser);
     const dialog = await openChange(page, slotId, 'Mario Rossi');
+    // The staff never choose the tables (clarification).
+    await expect(dialog.getByText('Choose the tables')).toHaveCount(0);
     await expect(dialog.getByRole('radio')).toHaveCount(0);
-    await expect(dialog.getByLabel('Choose the tables')).toHaveCount(0);
-
-    // 6 people no longer fit at table 1: the party is seated again, at table 2.
     for (let i = 0; i < 3; i++) {
       await dialog.getByRole('button', { name: 'More guests' }).click();
     }
@@ -102,6 +102,9 @@ test.describe('MH-13 UI: Change a reservation from the floor plan', () => {
 
     await expect(page.getByText('Reservation updated. The hiker will get an email.')).toBeVisible();
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Groups' })).toContainText(
+      'Mario Rossi · 6 people',
+    );
     await expect(table(page, 1)).toContainText('0 / 4 taken');
     await expect(table(page, 2)).toContainText('full');
   });

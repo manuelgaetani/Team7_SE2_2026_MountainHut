@@ -60,3 +60,71 @@ describe('GuestStepper', () => {
     expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('3');
   });
 });
+
+// MH-13: the staff can also type the number of people of a reservation.
+describe('GuestStepper, typed number', () => {
+  const field = () => screen.getByRole('textbox', { name: 'People' });
+  const type = (value: string) => fireEvent.change(field(), { target: { value } });
+
+  function renderEditable(min?: number) {
+    const onChange = vi.fn();
+    render(
+      <GuestStepper value={4} min={min} max={8} editable label="People" onChange={onChange} />,
+    );
+    return onChange;
+  }
+
+  it('shows no text field unless it is editable', () => {
+    render(<GuestStepper value={4} onChange={vi.fn()} />);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a number in the range', '6', 6],
+    ['the maximum', '8', 8],
+    ['more than the maximum', '9', 8],
+    ['zero, below the minimum', '0', 1],
+    ['a number mixed with other characters', '5 people', 5],
+  ])('takes %s', (_case, text, expected) => {
+    const onChange = renderEditable();
+    type(text);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(expected);
+  });
+
+  it('keeps the number at the given minimum', () => {
+    const onChange = renderEditable(3);
+    type('2');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(3);
+  });
+
+  it('has no upper bound without a maximum', () => {
+    const onChange = vi.fn();
+    render(<GuestStepper value={4} editable label="People" onChange={onChange} />);
+    type('500');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(500);
+  });
+
+  it('ignores a text without digits', () => {
+    const onChange = renderEditable();
+    type('abc');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(field()).toHaveValue('4');
+  });
+
+  it('stays empty while it is retyped and shows the number again when it is left', () => {
+    const onChange = renderEditable();
+    type('');
+    expect(field()).toHaveValue('');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(1);
+    fireEvent.blur(field());
+    expect(field()).toHaveValue('4');
+  });
+
+  it('selects the number on focus, so typing replaces it', () => {
+    renderEditable();
+    const input = field() as HTMLInputElement;
+    input.setSelectionRange(1, 1);
+    fireEvent.focus(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 1]);
+  });
+});

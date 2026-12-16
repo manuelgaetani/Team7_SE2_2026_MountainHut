@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isMenuEditable } from './slotStart.ts';
+import { hasSlotStarted, isMenuEditable } from './slotStart.ts';
 
 describe('isMenuEditable', () => {
   // Local time, like the slot dates and times of the hut.
@@ -42,5 +42,36 @@ describe('isMenuEditable', () => {
     vi.setSystemTime(new Date(2026, 10, 28, 12, 0));
     expect(isMenuEditable('2026-11-28', '12:01')).toBe(true);
     expect(isMenuEditable('2026-11-28', '12:00')).toBe(false);
+  });
+});
+
+// MH-13: a reservation cannot be changed from the start of its slot on (PO: "no late change").
+describe('hasSlotStarted', () => {
+  const now = new Date(2026, 11, 16, 12, 0);
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['a later day', '2026-12-17', '09:00', false],
+    ['one minute before the start', '2026-12-16', '12:01', false],
+    ['exactly at the start', '2026-12-16', '12:00', true],
+    ['one minute after the start', '2026-12-16', '11:59', true],
+    ['an earlier day', '2026-12-15', '19:00', true],
+  ])('%s', (_case, date, startTime, started) => {
+    expect(hasSlotStarted(date, startTime, now)).toBe(started);
+  });
+
+  it('has not started 1 millisecond before the start', () => {
+    const before = new Date(2026, 11, 16, 11, 59, 59, 999);
+    expect(hasSlotStarted('2026-12-16', '12:00', before)).toBe(false);
+  });
+
+  it('uses the current system time when now is omitted', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+    expect(hasSlotStarted('2026-12-16', '12:00')).toBe(true);
+    expect(hasSlotStarted('2026-12-16', '12:01')).toBe(false);
   });
 });

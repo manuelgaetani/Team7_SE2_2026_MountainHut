@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FloorPlan } from '@mountain-hut/shared';
+import type { FloorPlan, StaffReservation } from '@mountain-hut/shared';
 import { routes } from '../router.tsx';
 
 const TEXT = {
@@ -18,6 +18,11 @@ const TEXT = {
   assignment: 'Group assignment',
   showAll: 'Show all groups',
   hideAll: 'Hide all groups',
+  change: 'Change reservation',
+  started: 'The slot has already started.',
+  people: 'Number of people',
+  save: 'Save changes',
+  updated: 'Reservation updated. The hiker will get an email.',
 } as const;
 
 const employeeUser = { id: 2, email: 'employee@hut.test', role: 'EMPLOYEE' };
@@ -112,14 +117,21 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 interface MockApiOptions {
   user?: unknown;
   floor?: (id: string) => Response | Promise<Response>;
+  // MH-13: the answer of GET and PATCH /api/staff/bookings/:id.
+  booking?: () => Response;
 }
 
-function stubApi({ user = employeeUser, floor = () => json(fullPlan) }: MockApiOptions = {}) {
+function stubApi({
+  user = employeeUser,
+  floor = () => json(fullPlan),
+  booking,
+}: MockApiOptions = {}) {
   const fetchMock = vi.fn((url: string) => {
     if (url === '/api/auth/me') return Promise.resolve(user ? json(user) : json({}, 401));
     if (url === '/api/auth/refresh') return Promise.resolve(json({}, 401));
     const match = url.match(/^\/api\/slots\/(\d+)\/floor$/);
     if (match) return Promise.resolve(floor(match[1]!));
+    if (booking && url.startsWith('/api/staff/bookings/')) return Promise.resolve(booking());
     return Promise.reject(new Error(`Unexpected request: ${url}`));
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -147,6 +159,7 @@ const tableCard = (n: number) =>
 
 describe('FloorPlanPage', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -460,6 +473,83 @@ describe('FloorPlanPage', () => {
       );
       expect(tableCard(1)).toHaveClass('floor-table--selected');
       expect(tableCard(4)).not.toHaveClass('floor-table--selected');
+    });
+  });
+
+  describe('changing a reservation (MH-13)', () => {
+    // The slot is on 14 November 2026, 12:30.
+    const setNow = (hours: number, minutes: number) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 10, 14, hours, minutes));
+    };
+
+    const ferrari: StaffReservation = {
+      id: 2,
+      slotId: 5,
+      date: '2026-11-14',
+      startTime: '12:30',
+      endTime: '13:30',
+      partySize: 8,
+      status: 'CONFIRMED',
+      requirements: [],
+      tables: [
+        { tableNumber: 4, assignedSeats: 6 },
+        { tableNumber: 5, assignedSeats: 2 },
+      ],
+      hiker: { id: 9, fullName: 'Ferrari', email: 'ferrari@example.test', phone: null },
+    };
+
+    async function openFerrari() {
+      fireEvent.click(await screen.findByRole('button', { name: 'Group F, Ferrari' }));
+      return screen.getByRole('button', { name: TEXT.change });
+    }
+
+    it('opens the reservation of the group, up to the free seats plus its own', async () => {
+      setNow(12, 29);
+      const fetchMock = stubApi({ booking: () => json(ferrari) });
+      renderFloorPage();
+      fireEvent.click(await openFerrari());
+
+      const dialog = await screen.findByRole('dialog', { name: TEXT.change });
+      expect(await within(dialog).findByText('Up to 14 in this slot')).toBeInTheDocument();
+      expect(within(dialog).getByRole('textbox', { name: TEXT.people })).toHaveValue('8');
+      expect(fetchMock).toHaveBeenCalledWith('/api/staff/bookings/2', expect.anything());
+    });
+
+    it('closes the dialog and reloads the plan after the change', async () => {
+      setNow(12, 0);
+      const fetchMock = stubApi({ booking: () => json(ferrari) });
+      renderFloorPage();
+      fireEvent.click(await openFerrari());
+      fireEvent.change(await screen.findByRole('textbox', { name: TEXT.people }), {
+        target: { value: '9' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: TEXT.save }));
+
+      expect(await screen.findByText(TEXT.updated)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(floorRequests(fetchMock)).toHaveLength(2));
+    });
+
+    it('closes the dialog without reloading when nothing is changed', async () => {
+      setNow(12, 0);
+      const fetchMock = stubApi({ booking: () => json(ferrari) });
+      renderFloorPage();
+      fireEvent.click(await openFerrari());
+      await screen.findByRole('textbox', { name: TEXT.people });
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(floorRequests(fetchMock)).toHaveLength(1);
+    });
+
+    it('cannot change a reservation from the start of the slot on, and says why', async () => {
+      setNow(12, 30);
+      stubApi();
+      renderFloorPage();
+
+      expect(await openFerrari()).toBeDisabled();
+      expect(screen.getByText(TEXT.started)).toBeInTheDocument();
     });
   });
 
