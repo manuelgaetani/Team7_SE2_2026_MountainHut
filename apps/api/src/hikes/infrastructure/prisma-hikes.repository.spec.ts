@@ -9,8 +9,18 @@ import { PrismaHikesRepository } from './prisma-hikes.repository.js';
 // as TIMESTAMP without time zone: Prisma maps them to Dates in UTC with the same wall clock.
 // MH-22 white box: the lock and the completion of a hike, and completed hikes left out of the
 // overlap check (R5, R6, R8).
+// MH-23 white box: the party size and the party members stored with the hike, in the order
+// given, and read back (ordered by position) wherever the hike is returned.
 
 const MAX_DB_INT = 2_147_483_647;
+
+// MH-23: what the repository asks Prisma for the members: both names and phone, by position.
+const WITH_PARTY = {
+  partyMembers: {
+    select: { firstName: true, lastName: true, phone: true },
+    orderBy: { position: 'asc' },
+  },
+};
 
 const row = {
   id: 12,
@@ -24,6 +34,7 @@ const row = {
   completedAt: null,
   cancelled: false,
   partySize: null,
+  partyMembers: [],
   createdAt: new Date('2026-11-27T14:45:00.000Z'),
 };
 
@@ -40,11 +51,6 @@ const hike = {
   cancelled: false,
   partySize: null,
   partyMembers: [],
-};
-
-// MH-23: every read that returns a hike takes the members with it, in the order given.
-const withParty = {
-  partyMembers: { select: { name: true, phone: true }, orderBy: { position: 'asc' } },
 };
 
 const invalidIds = [0, -1, 1.5, Number.NaN, MAX_DB_INT + 1];
@@ -201,7 +207,7 @@ describe('PrismaHikesRepository', () => {
           partySize: null,
           partyMembers: { create: [] },
         },
-        include: withParty,
+        include: WITH_PARTY,
       });
     });
 
@@ -226,7 +232,7 @@ describe('PrismaHikesRepository', () => {
       const res = await repository.create({ ...hike, predefinedHikeId: null, passagePoints: [] });
       expect(client.hike.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ predefinedHikeId: null, passagePoints: [] }),
-        include: withParty,
+        include: WITH_PARTY,
       });
       expect(res).toMatchObject({ predefinedHikeId: null, passagePoints: [] });
     });
@@ -244,7 +250,7 @@ describe('PrismaHikesRepository', () => {
       expect(values).toEqual([12]);
       expect(client.hike.findUnique).toHaveBeenCalledWith({
         where: { id: 12 },
-        include: withParty,
+        include: WITH_PARTY,
       });
       // The lock comes first, so the hike is read once nobody else can change it.
       expect(client.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
@@ -304,7 +310,7 @@ describe('PrismaHikesRepository', () => {
       expect(client.hike.update).toHaveBeenCalledWith({
         where: { id: 12 },
         data: { completedAt: at, cancelled: false },
-        include: withParty,
+        include: WITH_PARTY,
       });
     });
 
@@ -314,7 +320,7 @@ describe('PrismaHikesRepository', () => {
       expect(client.hike.update).toHaveBeenCalledWith({
         where: { id: 12 },
         data: { completedAt: at, cancelled: true },
-        include: withParty,
+        include: WITH_PARTY,
       });
     });
 
@@ -338,7 +344,7 @@ describe('PrismaHikesRepository', () => {
       await expect(repository.findByHiker(7)).resolves.toEqual([hike]);
       expect(client.hike.findMany).toHaveBeenCalledWith({
         where: { hikerId: 7 },
-        include: withParty,
+        include: WITH_PARTY,
         orderBy: [{ departureAt: 'desc' }, { id: 'desc' }],
       });
     });
@@ -363,7 +369,7 @@ describe('PrismaHikesRepository', () => {
       await repository.findAllWithHiker();
       expect(client.hike.findMany).toHaveBeenCalledWith({
         include: {
-          ...withParty,
+          ...WITH_PARTY,
           hiker: {
             select: {
               id: true,
@@ -415,7 +421,7 @@ describe('PrismaHikesRepository', () => {
       await expect(repository.findById(12)).resolves.toEqual({ ...hike, checkedInAt: null });
       expect(client.hike.findUnique).toHaveBeenCalledWith({
         where: { id: 12 },
-        include: withParty,
+        include: WITH_PARTY,
       });
     });
 
@@ -442,7 +448,7 @@ describe('PrismaHikesRepository', () => {
       await repository.findById(MAX_DB_INT);
       expect(client.hike.findUnique).toHaveBeenCalledWith({
         where: { id: MAX_DB_INT },
-        include: withParty,
+        include: WITH_PARTY,
       });
     });
   });
@@ -469,6 +475,171 @@ describe('PrismaHikesRepository', () => {
       const failure = new Error('connection lost');
       client.hike.updateMany.mockRejectedValue(failure);
       await expect(repository.markCheckedIn(12, at)).rejects.toBe(failure);
+    });
+  });
+
+  // MH-23: the party of the hike.
+  describe('party (MH-23)', () => {
+    const members = [
+      { firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' },
+      { firstName: 'Luca', lastName: 'Verdi', phone: null },
+      { firstName: 'Giulia', lastName: 'Neri', phone: '+39 347 000 1111' },
+    ];
+
+    it('stores the party size and creates the members in the order given', async () => {
+      client.hike.create.mockResolvedValue({ ...row, partySize: 4, partyMembers: members });
+      const res = await repository.create({ ...hike, partySize: 4, partyMembers: members });
+      expect(client.hike.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          partySize: 4,
+          partyMembers: {
+            create: [
+              { position: 0, firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' },
+              { position: 1, firstName: 'Luca', lastName: 'Verdi', phone: null },
+              { position: 2, firstName: 'Giulia', lastName: 'Neri', phone: '+39 347 000 1111' },
+            ],
+          },
+        }),
+        include: WITH_PARTY,
+      });
+      expect(res).toMatchObject({ partySize: 4, partyMembers: members });
+    });
+
+    it('stores a null party size and no member when the hiker gave none', async () => {
+      client.hike.create.mockResolvedValue(row);
+      // A hike as before MH-23: neither the party size nor the members.
+      const withoutParty: NewHike = {
+        hikerId: hike.hikerId,
+        predefinedHikeId: hike.predefinedHikeId,
+        destination: hike.destination,
+        route: hike.route,
+        passagePoints: hike.passagePoints,
+        departureAt: hike.departureAt,
+        returnAt: hike.returnAt,
+      };
+      const res = await repository.create(withoutParty);
+      expect(client.hike.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ partySize: null, partyMembers: { create: [] } }),
+        include: WITH_PARTY,
+      });
+      expect(res).toMatchObject({ partySize: null, partyMembers: [] });
+    });
+
+    it('stores the members without the party size, and the size without members', async () => {
+      client.hike.create.mockResolvedValue(row);
+      await repository.create({ ...hike, partySize: null, partyMembers: [members[1]] });
+      await repository.create({ ...hike, partySize: 3, partyMembers: [] });
+      const [first, second] = client.hike.create.mock.calls.map(
+        (call) => (call[0] as { data: { partySize: unknown; partyMembers: unknown } }).data,
+      );
+      expect(first).toMatchObject({
+        partySize: null,
+        partyMembers: {
+          create: [{ position: 0, firstName: 'Luca', lastName: 'Verdi', phone: null }],
+        },
+      });
+      expect(second).toMatchObject({ partySize: 3, partyMembers: { create: [] } });
+    });
+
+    it('reads the members back with the hike, as Prisma orders them', async () => {
+      client.hike.findUnique.mockResolvedValue({ ...row, partySize: 4, partyMembers: members });
+      await expect(repository.findById(12)).resolves.toEqual({
+        ...hike,
+        partySize: 4,
+        partyMembers: members,
+      });
+    });
+
+    it('returns the party of the hikes of the hiker and of the staff list', async () => {
+      const party = { partySize: 2, partyMembers: [members[0]] };
+      client.hike.findMany.mockResolvedValueOnce([{ ...row, ...party }]);
+      client.hike.findMany.mockResolvedValueOnce([
+        {
+          ...row,
+          ...party,
+          hiker: {
+            id: 7,
+            fullName: 'Anna Bianchi',
+            phone: null,
+            emergencyContact: null,
+            user: null,
+          },
+        },
+      ]);
+      const [mine] = await repository.findByHiker(7);
+      const [forStaff] = await repository.findAllWithHiker();
+      expect(mine).toMatchObject(party);
+      expect(forStaff).toMatchObject(party);
+    });
+
+    it('returns the party of a locked and of a completed hike', async () => {
+      const party = { partySize: 3, partyMembers: members.slice(0, 2) };
+      client.$queryRaw.mockResolvedValue([{ id: 12 }]);
+      client.hike.findUnique.mockResolvedValue({ ...row, ...party });
+      client.hike.update.mockResolvedValue({ ...row, ...party, cancelled: true });
+      await expect(repository.lockHike(12)).resolves.toMatchObject(party);
+      await expect(
+        repository.complete(12, new Date('2026-11-28T15:20:00.000Z'), true),
+      ).resolves.toMatchObject(party);
+    });
+
+    describe('replaceParty', () => {
+      it('replaces size and members in one update, the new members in order', async () => {
+        client.hike.update.mockResolvedValue({
+          ...row,
+          partySize: 3,
+          partyMembers: members.slice(0, 2),
+        });
+        const res = await repository.replaceParty(12, {
+          partySize: 3,
+          partyMembers: members.slice(0, 2),
+        });
+        expect(client.hike.update).toHaveBeenCalledWith({
+          where: { id: 12 },
+          data: {
+            partySize: 3,
+            partyMembers: {
+              deleteMany: {},
+              create: [
+                { position: 0, firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' },
+                { position: 1, firstName: 'Luca', lastName: 'Verdi', phone: null },
+              ],
+            },
+          },
+          include: WITH_PARTY,
+        });
+        expect(res).toEqual({ ...hike, partySize: 3, partyMembers: members.slice(0, 2) });
+      });
+
+      it('removes every member and the size with an empty party', async () => {
+        client.hike.update.mockResolvedValue(row);
+        const res = await repository.replaceParty(12, { partySize: null, partyMembers: [] });
+        expect(client.hike.update).toHaveBeenCalledWith({
+          where: { id: 12 },
+          data: { partySize: null, partyMembers: { deleteMany: {}, create: [] } },
+          include: WITH_PARTY,
+        });
+        expect(res).toMatchObject({ partySize: null, partyMembers: [] });
+      });
+
+      it('numbers the new members from 0 again', async () => {
+        client.hike.update.mockResolvedValue(row);
+        await repository.replaceParty(12, { partySize: null, partyMembers: [members[2]] });
+        const [arg] = client.hike.update.mock.calls[0] as [
+          { data: { partyMembers: { create: { position: number }[] } } },
+        ];
+        expect(arg.data.partyMembers.create.map((m) => m.position)).toEqual([0]);
+      });
+    });
+
+    it('does not read the members for the overlap check, and maps none', async () => {
+      // Without the include, Prisma returns the row without the members.
+      const overlapRow: Partial<typeof row> = { ...row, partySize: null };
+      delete overlapRow.partyMembers;
+      client.hike.findFirst.mockResolvedValue({ ...overlapRow, partySize: 2 });
+      const clash = await repository.findOverlapping(7, '2026-11-28T10:00', '2026-11-28T12:00');
+      expect(client.hike.findFirst.mock.calls[0][0]).not.toHaveProperty('include');
+      expect(clash).toMatchObject({ partySize: 2, partyMembers: [] });
     });
   });
 

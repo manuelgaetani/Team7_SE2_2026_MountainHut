@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_HIKE_MEMBER_NAME_LENGTH, MAX_HIKE_PARTY_MEMBERS } from '@mountain-hut/shared';
+import {
+  memberFullName,
+  type PartyMemberDraft,
+  type PartyMemberErrors,
+} from '../lib/partyMembers.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { useToast } from './useToast.ts';
-
-// One row of the editor: the key stays the same while the other rows come and go.
-export interface PartyMemberDraft {
-  key: number;
-  name: string;
-  phone: string;
-}
-
-export type PartyMemberErrors = Partial<Record<number, { name?: string; phone?: string }>>;
 
 interface PartyMembersEditorProps {
   value: PartyMemberDraft[];
@@ -22,11 +18,13 @@ interface PartyMembersEditorProps {
 }
 
 const FIELDS = [
-  { field: 'name', label: 'name', placeholder: 'Name', type: 'text' },
+  { field: 'firstName', label: 'first name', placeholder: 'First name', type: 'text' },
+  { field: 'lastName', label: 'last name', placeholder: 'Last name', type: 'text' },
   { field: 'phone', label: 'phone', placeholder: 'Phone number', type: 'tel' },
 ] as const;
 
-// MH-23: the other people of the party. Every detail is optional, one per member is enough.
+// MH-23: the other people of the party. The members are optional, but each member given has a
+// first name and a last name; the phone is optional.
 export function PartyMembersEditor({ value, onChange, errors = {}, max }: PartyMembersEditorProps) {
   const toast = useToast();
   // The latest rows, limit and handler, read by an Undo pressed after later edits.
@@ -46,7 +44,7 @@ export function PartyMembersEditor({ value, onChange, errors = {}, max }: PartyM
   useEffect(() => {
     if (focusKey.current === null) return;
     listRef.current
-      ?.querySelector<HTMLInputElement>(`#party-member-name-${focusKey.current}`)
+      ?.querySelector<HTMLInputElement>(`#party-member-firstName-${focusKey.current}`)
       ?.focus();
     focusKey.current = null;
   });
@@ -82,7 +80,7 @@ export function PartyMembersEditor({ value, onChange, errors = {}, max }: PartyM
   function add() {
     lastKey.current = value.reduce((last, r) => Math.max(last, r.key), lastKey.current) + 1;
     focusKey.current = lastKey.current;
-    onChange([...value, { key: lastKey.current, name: '', phone: '' }]);
+    onChange([...value, { key: lastKey.current, firstName: '', lastName: '', phone: '' }]);
   }
 
   const full = value.length >= max;
@@ -98,7 +96,9 @@ export function PartyMembersEditor({ value, onChange, errors = {}, max }: PartyM
     <fieldset className="party-members">
       <legend className="field__label">Party members</legend>
       <p className="field__hint" id="party-members-hint">
-        Optional. The people coming with you: a name, a phone number or both.{limitHint}
+        Optional. The people coming with you: first and last name, and a phone number{' '}
+        {/* Stands out: the phone is the one detail of a member that may be left empty. */}
+        <strong className="party-members__optional">if you have it</strong>.{limitHint}
       </p>
       {value.length > 0 && (
         <ol className="party-members__list" ref={listRef}>
@@ -120,7 +120,8 @@ export function PartyMembersEditor({ value, onChange, errors = {}, max }: PartyM
                       type={type}
                       className="party-members__input"
                       placeholder={placeholder}
-                      maxLength={field === 'name' ? MAX_HIKE_MEMBER_NAME_LENGTH : undefined}
+                      maxLength={field === 'phone' ? undefined : MAX_HIKE_MEMBER_NAME_LENGTH}
+                      aria-required={field === 'phone' ? undefined : true}
                       value={row[field]}
                       aria-invalid={error ? true : undefined}
                       aria-describedby={error ? `${id}-error` : undefined}
@@ -164,7 +165,7 @@ export function PartyMembersEditor({ value, onChange, errors = {}, max }: PartyM
       {removing && (
         <ConfirmDialog
           title="Remove this member?"
-          text={`${removing.row.name.trim() || `Member ${removing.index + 1}`} will be removed from the party.`}
+          text={`${memberFullName(removing.row) || `Member ${removing.index + 1}`} will be removed from the party.`}
           keepLabel="Keep member"
           confirmLabel="Remove"
           onKeep={keep}

@@ -6,6 +6,7 @@ import { DomainError } from '../../shared-kernel/domain-error.js';
 import { UnitOfWork } from '../../shared-kernel/unit-of-work.js';
 import { decideHikeRegistration, localMoment } from '../domain/hike-registration-policy.js';
 import { HikesRepository } from './hikes.repository.port.js';
+import { toHikeParty } from './to-hike-party.js';
 import { toRegisteredHike } from './to-registered-hike.js';
 
 // MH-20: a hiker registers a planned hike before departure.
@@ -61,12 +62,7 @@ export class RegisterHike {
         passagePoints: input.passagePoints,
         departureAt,
         returnAt,
-        // MH-23: both optional (clarifications): a missing detail is stored as null.
-        partySize: input.partySize ?? null,
-        partyMembers: (input.partyMembers ?? []).map((m) => ({
-          name: m.name ?? null,
-          phone: m.phone ?? null,
-        })),
+        ...toHikeParty(input),
       });
     });
 

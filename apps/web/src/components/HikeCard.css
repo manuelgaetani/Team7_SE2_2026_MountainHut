@@ -148,7 +148,7 @@
   display: block;
 }
 
-/* MH-23: the other people of the party. */
+/* MH-23: the other people of the party (the party size is with the times above). */
 .hike-card__party {
   margin: 14px 0 0;
   font-size: 14px;
@@ -190,4 +190,19 @@
   .hike-card__hiker {
     grid-template-columns: 1fr;
   }
+}
+
+/* MH-22, MH-23: the actions of the hiker at the bottom of the card, on the right (Modify party,
+   then Cancel hike or Confirm safe arrival). An error of the closing action takes a row of its own. */
+.hike-card__actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  margin-top: 14px;
+}
+.hike-card__actions > .hike-card__complete {
+  margin-top: 0;
+}
+.hike-card__actions > .pill--outline {
+  color: var(--green-dark);
 }

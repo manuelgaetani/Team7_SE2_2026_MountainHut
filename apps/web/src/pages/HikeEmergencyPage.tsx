@@ -1,16 +1,15 @@
 import type { ReactNode } from 'react';
+import type { HikeEmergency } from '@mountain-hut/shared';
 import { Link, useLocation, useParams } from 'react-router';
-import type { StaffHike } from '@mountain-hut/shared';
 import { isWarden } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
-import { useStaffHikes } from '../api/useHikes.ts';
+import { useHikeEmergency } from '../api/useHikes.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
 import { useToast } from '../components/useToast.ts';
 import { dateFull, fromIsoDate } from '../lib/dates.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
 import {
   formatRescueSummary,
-  isHikeOverdue,
   memberDisplayName,
   overdueDuration,
   parseHikeId,
@@ -30,9 +29,9 @@ const formatCheckInTime = (iso: string): string => {
   return `${dateFull(d)}, ${hh}:${mm}`;
 };
 
-function PartySection({ hike }: { hike: StaffHike }) {
-  const members = hike.partyMembers ?? [];
-  const partySize = hike.partySize ?? null;
+function PartySection({ hike }: { hike: HikeEmergency }) {
+  const members = hike.partyMembers;
+  const partySize = hike.partySize;
   const unnamedCount = partySize !== null ? Math.max(0, partySize - 1 - members.length) : 0;
 
   let summaryText: string;
@@ -115,7 +114,7 @@ function PartySection({ hike }: { hike: StaffHike }) {
   );
 }
 
-function EmergencyDossier({ hike, now }: { hike: StaffHike; now: Date }) {
+function EmergencyDossier({ hike, now }: { hike: HikeEmergency; now: Date }) {
   const toast = useToast();
 
   async function handleCopy() {
@@ -146,7 +145,9 @@ function EmergencyDossier({ hike, now }: { hike: StaffHike; now: Date }) {
       <section className="emergency-banner" aria-label="Overdue status">
         <div className="emergency-banner__top">
           <span className="badge emergency-badge">Overdue</span>
-          <span className="emergency-banner__duration">{overdueDuration(hike, now)}</span>
+          <span className="emergency-banner__duration">
+            {overdueDuration(hike.expectedReturnAt, now)}
+          </span>
         </div>
         <h2 className="emergency-banner__title">{hike.destination}</h2>
         <p className="emergency-banner__meta">
@@ -197,6 +198,10 @@ function EmergencyDossier({ hike, now }: { hike: StaffHike; now: Date }) {
                   'Not provided'
                 )}
               </dd>
+            </div>
+            <div>
+              <dt>Profile notes</dt>
+              <dd>{hike.hiker.notes ?? 'None'}</dd>
             </div>
           </dl>
         </section>
@@ -255,22 +260,26 @@ function EmergencyDossier({ hike, now }: { hike: StaffHike; now: Date }) {
   );
 }
 
+// What the API answers when it refuses the hike: not found (404), closed (409, cancelled or
+// completed) or not overdue yet (422). Its message says which.
+const REFUSALS = [403, 404, 409, 422] as const;
+
 function HikeEmergencyView({ id }: { id: number }) {
-  const hikesQuery = useStaffHikes();
+  const emergencyQuery = useHikeEmergency(id);
   const now = useNow();
 
-  if (hikesQuery.isPending) {
+  if (emergencyQuery.isPending) {
     return <p role="status">Loading emergency details…</p>;
   }
 
-  if (hikesQuery.isError) {
+  if (emergencyQuery.isError) {
     return (
       <div className="emergency__fallback">
         <ErrorNotice
           message={apiErrorMessage(
-            hikesQuery.error,
+            emergencyQuery.error,
             'Emergency details could not be loaded. Please try again.',
-            [403, 404],
+            REFUSALS,
           )}
         />
         <Link to="/staff/hikes" className="pill pill--outline">
@@ -280,37 +289,7 @@ function HikeEmergencyView({ id }: { id: number }) {
     );
   }
 
-  const hike = hikesQuery.data.find((h) => h.id === id);
-  if (!hike) {
-    return (
-      <div className="emergency__fallback">
-        <ErrorNotice message="Hike not found." />
-        <Link to="/staff/hikes" className="pill pill--outline">
-          Back to hikes
-        </Link>
-      </div>
-    );
-  }
-
-  if (!isHikeOverdue(hike, now)) {
-    const statusText =
-      hike.completedAt !== null
-        ? hike.cancelled
-          ? 'This hike was cancelled before departure. Emergency details are only shown for overdue hikes.'
-          : 'This hike has already been marked as safely completed. Emergency details are only shown for overdue hikes.'
-        : 'This hike is not overdue yet. Emergency details become available once a party is at least 2 hours past its expected return.';
-
-    return (
-      <div className="emergency__fallback">
-        <p className="notice notice--ok">{statusText}</p>
-        <Link to="/staff/hikes" className="pill pill--outline">
-          Back to hikes
-        </Link>
-      </div>
-    );
-  }
-
-  return <EmergencyDossier hike={hike} now={now} />;
+  return <EmergencyDossier hike={emergencyQuery.data} now={now} />;
 }
 
 // MH-25: dedicated emergency dossier for the hut warden when a party is overdue.

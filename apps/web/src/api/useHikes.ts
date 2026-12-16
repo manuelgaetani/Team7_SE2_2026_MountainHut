@@ -1,17 +1,21 @@
+import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { RegisteredHike } from '@mountain-hut/shared';
+import type { RegisteredHike, UpdateHikePartyInput } from '@mountain-hut/shared';
 import {
   checkInHike,
   completeHike,
+  fetchHikeEmergency,
   fetchMyHikes,
   fetchPredefinedHikes,
   fetchStaffHikes,
   registerHike,
+  updateHikeParty,
 } from './hikes.ts';
 
 const PREDEFINED_HIKES_KEY = ['hikes', 'predefined'] as const;
 const MY_HIKES_KEY = ['hikes', 'mine'] as const;
 const STAFF_HIKES_KEY = ['hikes', 'staff'] as const;
+const hikeEmergencyKey = (id: number) => ['hikes', 'emergency', id] as const;
 
 // The hut's predefined hikes: reference data, it rarely changes.
 export function usePredefinedHikes() {
@@ -32,6 +36,17 @@ export function useStaffHikes() {
   return useQuery({
     queryKey: STAFF_HIKES_KEY,
     queryFn: fetchStaffHikes,
+    refetchInterval: 60 * 1000,
+  });
+}
+
+// MH-25: the emergency details of one hike, for the warden. A refusal (404, 409, 422) is an answer,
+// not a glitch: it is not retried. Read again every minute, as the hiker may close the hike.
+export function useHikeEmergency(id: number) {
+  return useQuery({
+    queryKey: hikeEmergencyKey(id),
+    queryFn: () => fetchHikeEmergency(id),
+    retry: false,
     refetchInterval: 60 * 1000,
   });
 }
@@ -73,4 +88,42 @@ export function useCompleteHike() {
       void queryClient.invalidateQueries({ queryKey: MY_HIKES_KEY });
     },
   });
+}
+
+// MH-23 R5: the changed hike replaces the old one in the hiker's list at once; both lists are then
+// read again, also after a refusal (e.g. 422 once the hike has started), so they show it as it is.
+export function useUpdateHikeParty() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: UpdateHikePartyInput }) =>
+      updateHikeParty(id, input),
+    onSuccess: (changed) => {
+      queryClient.setQueryData<RegisteredHike[]>(MY_HIKES_KEY, (hikes) =>
+        hikes?.map((hike) => (hike.id === changed.id ? changed : hike)),
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: MY_HIKES_KEY });
+      void queryClient.invalidateQueries({ queryKey: STAFF_HIKES_KEY });
+    },
+  });
+}
+
+// MH-23 R5: sends a party outside of a mounted dialog, e.g. from the Undo of a toast after the
+// dialog closed. Both lists are read again either way.
+export function useSendHikeParty() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (id: number, input: UpdateHikePartyInput) => {
+      try {
+        return await updateHikeParty(id, input);
+      } finally {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: MY_HIKES_KEY }),
+          queryClient.invalidateQueries({ queryKey: STAFF_HIKES_KEY }),
+        ]);
+      }
+    },
+    [queryClient],
+  );
 }

@@ -112,4 +112,30 @@ describe('toRegisteredHike', () => {
   it('returns a null check-in time when it is null', () => {
     expect(toRegisteredHike({ ...base, checkedInAt: null }).checkedInAt).toBeNull();
   });
+
+  // MH-23: the party is always sent, null and empty when the hiker gave nothing.
+  describe('party (MH-23)', () => {
+    it('sends a null party size and no member for a hike without them', () => {
+      expect(toRegisteredHike(base)).toMatchObject({ partySize: null, partyMembers: [] });
+    });
+
+    it('sends a null party size and no member when they are null or empty', () => {
+      expect(toRegisteredHike({ ...base, partySize: null, partyMembers: [] })).toMatchObject({
+        partySize: null,
+        partyMembers: [],
+      });
+    });
+
+    it('sends the party size and the members in their order, with names and phone only', () => {
+      const partyMembers = [
+        { firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' },
+        { firstName: 'Luca', lastName: 'Verdi', phone: null },
+      ];
+      // A member read with more columns than the contract: only names and phone go out.
+      const stored = partyMembers.map((m, position) => ({ ...m, position }));
+      const res = toRegisteredHike({ ...base, partySize: 4, partyMembers: stored });
+      expect(res.partySize).toBe(4);
+      expect(res.partyMembers).toEqual(partyMembers);
+    });
+  });
 });
