@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { SlotDetails } from '../api/slots.ts';
 import { isStaff } from '../api/roles.ts';
@@ -14,10 +14,12 @@ import { SlotSchedule } from '../components/SlotSchedule.tsx';
 import { SlotSheet } from '../components/SlotSheet.tsx';
 import { useMediaQuery } from '../lib/useMediaQuery.ts';
 import { isIsoDate, toIsoDate } from '../lib/dates.ts';
+import { parseSlotId, slotAnchor } from '../lib/slotId.ts';
 import { scheduleErrorMessage } from '../lib/slotTables.ts';
 import './BookingPage.css';
 import './SlotsPage.css';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
+import { HutHero } from '../components/HutHero.tsx';
 import { useToast } from '../components/useToast.ts';
 
 function SlotsManager() {
@@ -35,6 +37,17 @@ function SlotsManager() {
   const [repeating, setRepeating] = useState(false);
   const schedule = useSchedule(date);
   const toast = useToast();
+  // The slot named by ?slot= (the menu reminder of the staff home) is brought into view once,
+  // when the slots of the day are on screen.
+  const targetSlot = parseSlotId(searchParams.get('slot') ?? undefined);
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (scrolled.current || targetSlot === null || !schedule.isSuccess) return;
+    scrolled.current = true;
+    document
+      .getElementById(slotAnchor(targetSlot))
+      ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }, [targetSlot, schedule.isSuccess]);
   // Where the side panel stacks under the slots (see .layout), it becomes a dialog instead.
   const narrow = useMediaQuery('(max-width: 820px)');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -157,14 +170,12 @@ export function SlotsPage() {
 
   return (
     <div className="page">
-      <div className="page__body">
-        <h2 className="page__title">Time slots and tables</h2>
-        <p className="page__subtitle">
-          Set the tables and seats of each time slot, so the hut never takes more guests than it can
-          serve.
-        </p>
-        {content}
-      </div>
+      <HutHero
+        eyebrow="Staff area / Time slots"
+        title="Time slots and tables"
+        subtitle="Create meal time slots, configure tables and seats, and manage menus for each service."
+      />
+      <div className="page__body">{content}</div>
     </div>
   );
 }

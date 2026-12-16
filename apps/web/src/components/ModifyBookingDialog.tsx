@@ -9,6 +9,7 @@ import type {
 import { useBookableSlots, useChangeBooking, useSendBookingChange } from '../api/useBookings.ts';
 import { CHANGE_LEAD_HOURS, isChangeOpen } from '../lib/bookingChange.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
+import { useInertOutside } from '../lib/useInertOutside.ts';
 import {
   draftErrors,
   sameRequirements,
@@ -45,6 +46,8 @@ export function ModifyBookingDialog({ booking, onClose }: ModifyBookingDialogPro
   const toast = useToast();
   const dialogRef = useRef<HTMLDivElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
+  // Tab, the mouse and screen readers stay in the dialog while it is open.
+  useInertOutside(dialogRef);
 
   const [date, setDate] = useState(booking.date);
   const [slotId, setSlotId] = useState<number | null>(booking.slotId);

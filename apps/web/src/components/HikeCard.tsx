@@ -2,10 +2,17 @@ import { Link } from 'react-router';
 import type { HikeHiker, RegisteredHike } from '@mountain-hut/shared';
 import { useCheckInHike } from '../api/useHikes.ts';
 import { dateFull, fromIsoDate, monthShort } from '../lib/dates.ts';
+import { splitEmergencyContact } from '../lib/emergencyContact.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
-import { isHikeOverdue } from '../lib/hikeEmergency.ts';
-import { HIKE_STATE_LABEL, returnCountdown, type HikeState } from '../lib/hikeState.ts';
+import {
+  HIKE_STATE_LABEL,
+  isLate,
+  lateBy,
+  returnCountdown,
+  type HikeState,
+} from '../lib/hikeState.ts';
 import '../pages/MyBookingsPage.css';
+import { ChangePartyAction } from './ChangePartyAction.tsx';
 import { CompleteHikeAction } from './CompleteHikeAction.tsx';
 import { useToast } from './useToast.ts';
 import './HikeCard.css';
@@ -21,6 +28,8 @@ interface HikeCardProps {
   now?: Date;
   /** MH-22: offer the hiker to close the hike while it is open (safe arrival or cancellation). */
   canComplete?: boolean;
+  /** MH-23 R5: offer the hiker to change the party while the hike has not started. */
+  canChangeParty?: boolean;
   /** MH-25: allow the warden to open emergency details when the hike is overdue. */
   canAccessEmergency?: boolean;
 }
@@ -55,13 +64,26 @@ function CheckInButton({ hike }: { hike: RegisteredHike }) {
   );
 }
 
+// The emergency contact with its number on a line of its own, to call it at a glance.
+function EmergencyContact({ text }: { text: string }) {
+  const { name, phone } = splitEmergencyContact(text);
+  if (phone === null) return <>{name}</>;
+  return (
+    <>
+      {name && <span className="hike-card__contact-name">{name}</span>}
+      <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a>
+    </>
+  );
+}
+
 const clockTime = (iso: string): string =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 const moment = (date: string, time: string): string => `${dateFull(fromIsoDate(date))}, ${time}`;
 
 // MH-21: the states of a hike the hut is watching, the ones that show the time left.
-const ACTIVE_STATES: HikeState[] = ['NO_CHECK_IN', 'UNDER_WAY'];
+// MH-24: after the expected return they show how late the hiker is instead.
+const ACTIVE_STATES: HikeState[] = ['NO_CHECK_IN', 'UNDER_WAY', 'LATE', 'OVERDUE'];
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
@@ -79,15 +101,27 @@ export function HikeCard({
   canCheckIn = false,
   now,
   canComplete = false,
+  canChangeParty = false,
   canAccessEmergency = false,
 }: HikeCardProps) {
   const day = fromIsoDate(hike.departureDate);
   const titleId = `hike-${hike.id}-title`;
+  const partySize = hike.partySize ?? null;
+  const members = hike.partyMembers ?? [];
+  // The party changes until the departure (a planned hike is neither started nor closed).
+  const changesParty = canChangeParty && state === 'PLANNED';
+  const completes = canComplete && hike.completedAt === null;
+  // For the staff the expected return of an open hike is the time to watch, so it stands out.
+  const highlightReturn = hiker !== undefined && hike.completedAt === null;
   const showCheckIn = state === 'NO_CHECK_IN' && canCheckIn;
-  const showEmergency = Boolean(canAccessEmergency && now && isHikeOverdue(hike, now));
+  // MH-25: the emergency details are for the warden, once the staff state of the hike is overdue.
+  const showEmergency = canAccessEmergency && state === 'OVERDUE';
 
   return (
-    <article className="booking-card" aria-labelledby={titleId}>
+    <article
+      className={state === 'OVERDUE' ? 'booking-card hike-card--overdue' : 'booking-card'}
+      aria-labelledby={titleId}
+    >
       <div className="booking-card__main">
         <p className="booking-card__date" aria-hidden="true">
           <span className="booking-card__month">{monthShort(day)}</span>
@@ -102,7 +136,11 @@ export function HikeCard({
               {HIKE_STATE_LABEL[state]}
             </span>
             {now && ACTIVE_STATES.includes(state) && (
-              <span className="hike-card__due">{returnCountdown(hike, now)}</span>
+              <span
+                className={isLate(state) ? 'hike-card__due hike-card__due--late' : 'hike-card__due'}
+              >
+                {isLate(state) ? lateBy(hike, now) : returnCountdown(hike, now)}
+              </span>
             )}
           </div>
           <p className="booking-card__meta">{hike.route}</p>
@@ -111,14 +149,26 @@ export function HikeCard({
           )}
         </div>
       </div>
-      <dl className="hike-card__times">
+      <dl
+        className={
+          highlightReturn ? 'hike-card__times hike-card__times--watch' : 'hike-card__times'
+        }
+      >
         <div>
           <dt>Departure</dt>
           <dd>{moment(hike.departureDate, hike.departureTime)}</dd>
         </div>
         <div>
           <dt>Expected return</dt>
-          <dd>{moment(hike.returnDate, hike.returnTime)}</dd>
+          <dd>
+            {highlightReturn ? (
+              <span className="hike-card__return">
+                {dateFull(fromIsoDate(hike.returnDate))}, <strong>{hike.returnTime}</strong>
+              </span>
+            ) : (
+              moment(hike.returnDate, hike.returnTime)
+            )}
+          </dd>
         </div>
         {hike.checkedInAt && (
           <div>
@@ -132,7 +182,32 @@ export function HikeCard({
             <dd>{instant(hike.completedAt)}</dd>
           </div>
         )}
+        {/* MH-23: the size counts the hiker, so it is a fact of the hike, not a title of the list. */}
+        {partySize !== null && (
+          <div>
+            <dt>Party size</dt>
+            <dd>{partySize === 1 ? '1 person' : `${partySize} people`}</dd>
+          </div>
+        )}
       </dl>
+      {members.length > 0 && (
+        <div className="hike-card__party" role="group" aria-labelledby={`${titleId}-party`}>
+          <p id={`${titleId}-party`} className="hike-card__party-title">
+            Party members
+          </p>
+          <ul>
+            {members.map((member, i) => (
+              // The members never change on a card and have no id of their own.
+              <li key={i}>
+                <span>
+                  {member.firstName} {member.lastName}
+                </span>
+                {member.phone && <a href={`tel:${member.phone}`}>{member.phone}</a>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {(showCheckIn || showEmergency) && (
         <div className="hike-card__actions">
           {showCheckIn && <CheckInButton hike={hike} />}
@@ -143,8 +218,11 @@ export function HikeCard({
           )}
         </div>
       )}
-      {canComplete && hike.completedAt === null && (
-        <CompleteHikeAction hike={hike} state={state} titleId={titleId} />
+      {(changesParty || completes) && (
+        <div className="booking-card__actions hike-card__actions">
+          {changesParty && <ChangePartyAction hike={hike} titleId={titleId} />}
+          {completes && <CompleteHikeAction hike={hike} state={state} titleId={titleId} />}
+        </div>
       )}
       {hiker && (
         <dl className="hike-card__hiker" role="group" aria-label="Hiker">
@@ -162,7 +240,9 @@ export function HikeCard({
           </div>
           <div>
             <dt>Emergency contact</dt>
-            <dd>{hiker.emergencyContact ?? '—'}</dd>
+            <dd>
+              {hiker.emergencyContact ? <EmergencyContact text={hiker.emergencyContact} /> : '—'}
+            </dd>
           </div>
         </dl>
       )}

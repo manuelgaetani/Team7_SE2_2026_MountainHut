@@ -1,12 +1,29 @@
 /* MH-20: register a hike. Builds on .page, .layout, .summary, .cta and .dialog of BookingPage.css. */
 
+/* Asked as on Book a table: no boxes, a large heading for each question. */
 .hike-section {
   display: grid;
-  gap: 12px;
-  padding: 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.hike-section > .field__label,
+.hike-presets .field__label,
+.passage-points legend.field__label {
+  font-size: 18px;
+}
+.hike-section .field__hint,
+.hike-presets .field__hint {
+  font-size: 12px;
+}
+/* The title of each card (Where you are going, When, Who is coming): in the serif of the site's
+   headings, so the three parts of the form read as sections and not as one more field label. */
+.hike-section > .field__label {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.2;
 }
 .hike-section .field {
   margin-bottom: 0;
@@ -14,14 +31,18 @@
 /* Plain labels, as on the booking page, not the uppercase ones of the auth pages. */
 .hike-section .field label {
   margin-bottom: 6px;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
 }
+.hike-section .field input,
+.hike-section .field textarea,
+.hike-section .field button {
+  font-size: 15px;
+}
 .hike-section .field textarea {
   min-height: 72px;
-  font-size: 13px;
 }
 .hike-section .field textarea[aria-invalid='true'] {
   border-color: var(--error);
@@ -135,7 +156,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
 }
 .passage-points__input:focus {
   outline: 2px solid var(--ink);
@@ -188,6 +209,13 @@
   display: grid;
   gap: 4px;
 }
+/* The same text sizes as the "Your booking" card of Book a table. */
+.hike-summary .summary__title {
+  font-size: 20px;
+}
+.hike-summary .cta {
+  font-size: 15px;
+}
 .hike-summary__list {
   display: grid;
   gap: 12px;
@@ -195,15 +223,36 @@
 }
 .hike-summary__list dt {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .hike-summary__list dd {
   margin: 2px 0 0;
-  font-size: 13px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
   overflow-wrap: anywhere;
+}
+/* MH-23: one member per line, the phone on the right in a lighter weight. */
+.hike-summary__members {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hike-summary__members li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 10px;
+}
+.hike-summary__phone {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 .hike-summary__error {
   margin-bottom: 12px;
@@ -218,10 +267,18 @@
   text-align: center;
 }
 
+/* Wide screens: the recap and its button stay in view while the form scrolls. The side column
+   is the sticky element, not the card: the column is a direct child of the grid, as tall as the
+   whole form, while the card fills a column of its own height and could not move. 72px puts it
+   just under the sticky site header (68px), as on the Time slots page. A recap taller than the
+   window (many passage points or members) scrolls on its own, so the button stays reachable.
+   Below 820px the columns stack and nothing is sticky. */
 @media (min-width: 821px) {
-  .hike-summary {
+  .layout__side:has(> .hike-summary) {
     position: sticky;
-    top: 24px;
+    top: 72px;
+    max-height: calc(100vh - 88px);
+    overflow-y: auto;
   }
 }
 

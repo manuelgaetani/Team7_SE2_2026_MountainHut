@@ -1,0 +1,27 @@
+/* MH-23 R5: the dialog that changes the party of a hike. Builds on .modify-dialog
+   (ModifyBookingDialog.css); wider, so a member (first name, last name, phone, Remove) still
+   fits on one row. */
+.modify-dialog.party-dialog {
+  width: min(100%, 720px);
+}
+
+/* Larger text in the dialog, which shows the party alone (labels and typed text are 15px for
+   both forms, in PartyFields.css). */
+.party-dialog .modify-dialog__eyebrow {
+  font-size: 12px;
+}
+.party-dialog .modify-dialog__subtitle {
+  font-size: 15px;
+}
+.party-dialog .field__hint {
+  font-size: 13px;
+}
+.party-dialog .party-members__index {
+  font-size: 13px;
+}
+.party-dialog .pill {
+  font-size: 14px;
+}
+.party-dialog .modify-dialog__warning {
+  font-size: 14px;
+}

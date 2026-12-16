@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { ConfigModule } from './config/config.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -26,6 +27,8 @@ const staticModules = existsSync(webDistPath)
   imports: [
     ConfigModule,
     PrismaModule,
+    // MH-24: the scheduled overdue hikes check.
+    ScheduleModule.forRoot(),
     HealthModule,
     ...staticModules,
     AuthModule,
