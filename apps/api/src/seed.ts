@@ -345,6 +345,31 @@ const localInstantAt = (dayOffset: number, hhmm: string): Date => {
   return new Date(DEMO_YEAR, DEMO_MONTH_INDEX, DEMO_DAY + dayOffset, hours, minutes, 0);
 };
 
+const HUT_TIME_ZONE = process.env.BOOKING_TIMEZONE || 'Europe/Rome';
+const MINUTE_MS = 60_000;
+
+// Formats an instant offset from `now` in the hut's wall clock as UTC TIMESTAMP(0).
+const hutMomentFromNow = (now: Date, offsetMinutes: number): Date => {
+  const target = new Date(now.getTime() + offsetMinutes * MINUTE_MS);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: HUT_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(target);
+  const part = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return new Date(
+    Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), 0),
+  );
+};
+
+const instantFromNow = (now: Date, offsetMinutes: number): Date =>
+  new Date(now.getTime() + offsetMinutes * MINUTE_MS);
+
 interface SeedRequirement {
   restrictions: DietaryCode[];
   allergies: boolean;
@@ -574,6 +599,8 @@ async function seedPredefinedHikes(): Promise<Map<string, number>> {
 async function resetDatabase() {
   await prisma.$transaction([
     prisma.notification.deleteMany(),
+    prisma.hikeAlertDismissal.deleteMany(),
+    prisma.hikeAlert.deleteMany(),
     prisma.passwordResetToken.deleteMany(),
     prisma.refreshToken.deleteMany(),
     prisma.hike.deleteMany(),
@@ -708,6 +735,8 @@ async function seedHikes(
     return id;
   };
 
+  const now = new Date();
+
   // Wide daytime windows (07:00 - 19:30) ensure active hikes stay in progress throughout the whole
   // demo day regardless of the presentation hour.
   const demoHikes = [
@@ -755,17 +784,49 @@ async function seedHikes(
       returnAt: momentAt(0, '19:30'),
       checkedInAt: localInstantAt(0, '08:05'),
     },
-    // Overdue (MH-24) — Sara Conti: expected back at 07:00 and never completed, so the staff get
-    // the first alert at 09:00 of the demo day and one more every hour until 13:00.
+    // Late (MH-24, ~1h past return: orange Late badge, no alert yet) — Marco Rossi
+    {
+      hikerId: hikerIdOf('marco.rossi@mountainhut.com'),
+      predefinedHikeId: null,
+      destination: 'Monte Sibilla',
+      route: 'From Rifugio Sibilla along the crest to the summit cross',
+      passagePoints: ['Rifugio Sibilla', 'Cima Zilioli'],
+      departureAt: hutMomentFromNow(now, -300),
+      returnAt: hutMomentFromNow(now, -60),
+      checkedInAt: instantFromNow(now, -295),
+    },
+    // Overdue 2h (MH-24: raises "2 hours late" alert; complete as sara.conti to test "Hiker back")
     {
       hikerId: hikerIdOf('sara.conti@mountainhut.com'),
       predefinedHikeId: predefinedIds.get('Monte Vettoretto') ?? null,
       destination: 'Monte Vettoretto',
       route: 'From Forca di Presta along the grassy south ridge',
       passagePoints: ['Forca di Presta'],
-      departureAt: momentAt(0, '05:00'),
-      returnAt: momentAt(0, '07:00'),
-      checkedInAt: localInstantAt(0, '05:05'),
+      departureAt: hutMomentFromNow(now, -365),
+      returnAt: hutMomentFromNow(now, -125),
+      checkedInAt: instantFromNow(now, -360),
+    },
+    // Overdue ~2h 58m (MH-24: raises "2 hours late", then escalates to "3 hours late" ~2m later)
+    {
+      hikerId: hikerIdOf('elena.bianchi@mountainhut.com'),
+      predefinedHikeId: predefinedIds.get('Cima del Redentore') ?? null,
+      destination: 'Cima del Redentore',
+      route: 'From Forca di Presta along the ridge past Pizzo del Diavolo',
+      passagePoints: ['Forca di Presta', 'Rifugio Tito Zilioli', 'Pizzo del Diavolo'],
+      departureAt: hutMomentFromNow(now, -418),
+      returnAt: hutMomentFromNow(now, -178),
+      checkedInAt: instantFromNow(now, -413),
+    },
+    // Overdue 7h (MH-24: capped at "6 hours late", within the 24h catch-up window)
+    {
+      hikerId: hikerIdOf('luca.ferrari@mountainhut.com'),
+      predefinedHikeId: null,
+      destination: 'Pizzo della Regina',
+      route: 'Via the Chiaretto lake and eastern ridge',
+      passagePoints: ['Viso Mozzo', 'Colle della Croce'],
+      departureAt: hutMomentFromNow(now, -660),
+      returnAt: hutMomentFromNow(now, -420),
+      checkedInAt: instantFromNow(now, -655),
     },
     // Planned (tomorrow) — Demo Hiker: enables demonstrating overlap rejection in MH-20.
     {
@@ -818,7 +879,7 @@ async function seedHikes(
   }
 
   console.log(
-    `Seeded ${demoHikes.length} hikes (4 active today, 1 overdue today, 2 planned, 2 past)`,
+    `Seeded ${demoHikes.length} hikes (4 active, 1 late, 3 overdue within 24h, 2 planned, 2 past)`,
   );
 }
 

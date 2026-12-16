@@ -478,7 +478,7 @@ describe('StaffHikesPage (MH-21)', () => {
 // overdue (2 hours after the return), the most urgent first. "Now" is Thursday 26 November 2026,
 // 10:00.
 describe('StaffHikesPage (MH-24)', () => {
-  const MH24 = { late: 'Late', overdue: 'Overdue' } as const;
+  const MH24 = { late: 'Late', overdue: 'Missing' } as const;
 
   // Back at 07:30: 2h 30m late, overdue.
   const corvo = hike({

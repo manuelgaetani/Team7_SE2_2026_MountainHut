@@ -123,7 +123,7 @@ test.describe('MH-21 UI: Active hikes for the staff', () => {
     await openStaffHikes(page, tag);
 
     await expect(tab(page, 'Active')).toContainText('1');
-    await expect(card(page, yesterday)).toContainText('Overdue');
+    await expect(card(page, yesterday)).toContainText('Missing');
     await expect(page.getByRole('button', { name: 'Check in' })).toHaveCount(0);
     await tab(page, 'Planned').click();
     await expect(card(page, tomorrow)).toContainText('Planned');

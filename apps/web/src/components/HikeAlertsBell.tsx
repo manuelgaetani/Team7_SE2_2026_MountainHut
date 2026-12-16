@@ -51,7 +51,7 @@ const titleOf = (alert: StaffHikeAlert): string =>
     : `${alert.hiker.fullName} has completed the hike`;
 
 const toastOf = (alert: StaffHikeAlert): string =>
-  `${alert.kind === 'OVERDUE' ? 'Overdue hiker' : 'Hiker back'}: ${titleOf(alert)}.`;
+  `${alert.kind === 'OVERDUE' ? 'Missing hiker' : 'Hiker back'}: ${titleOf(alert)}.`;
 
 // The hikers back this staff member has already been told about in this browser tab, so a new
 // page or a reload does not show their toast again.
@@ -261,7 +261,7 @@ function AlertCard({ card, showLink, onClose }: AlertCardProps) {
           </span>
         )}
         <div className="hike-alert__text">
-          <p className="hike-alert__eyebrow">{overdue ? 'Overdue hiker' : 'Hiker back'}</p>
+          <p className="hike-alert__eyebrow">{overdue ? 'Missing hiker' : 'Hiker back'}</p>
           <h3 className="hike-alert__title" id={titleId}>
             {titleOf(alert)}
           </h3>
