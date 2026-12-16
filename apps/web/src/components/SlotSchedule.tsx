@@ -4,6 +4,7 @@ import { useSlotMenu } from '../api/useMenus.ts';
 import { UtensilsIcon } from './MenuIcons.tsx';
 import { useFloorPlan } from '../api/useSlots.ts';
 import { coursesLabel } from '../lib/menu.ts';
+import { slotAnchor } from '../lib/slotId.ts';
 import { isMenuEditable } from '../lib/slotStart.ts';
 import { seatsLabel, tablesLabel } from '../lib/slotTables.ts';
 import { FILL_LABELS, LEGEND_LABELS, tableFill, takenLabel } from '../lib/tableFill.ts';
@@ -32,7 +33,7 @@ export function SlotSchedule({
       {slots.some((s) => s.tables.length > 0) && <FillLegend />}
       <ul className="schedule" aria-label="Time slots of the day">
         {slots.map((slot) => (
-          <li key={slot.id} className="summary schedule__slot">
+          <li key={slot.id} id={slotAnchor(slot.id)} className="summary schedule__slot">
             <div className="schedule__head">
               <h3 className="summary__title schedule__title">
                 {slot.startTime}–{slot.endTime}

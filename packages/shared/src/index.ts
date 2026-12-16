@@ -11,6 +11,7 @@ export * from './hikers.js';
 export * from './staff-bookings.js';
 export * from './floor.js';
 export * from './hikes.js';
+export * from './hike-alerts.js';
 export * from './menus.js';
 export * from './menu-format.js';
 export * from './meals.js';

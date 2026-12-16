@@ -209,4 +209,143 @@ describe('HikeCard (MH-21)', () => {
       expect(await screen.findByRole('status')).toHaveTextContent(TEXT.recorded);
     });
   });
+
+  // MH-23 R3: the party of the hike, on the cards of the hiker and of the staff.
+  describe('party (MH-23)', () => {
+    // The members under "Party members"; the size with the times, as "Party size".
+    const members = () => card().queryByRole('group', { name: 'Party members' });
+    const size = () => card().queryByText('Party size', { selector: 'dt' })?.closest('div') ?? null;
+    const marco = { firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' };
+    const luca = { firstName: 'Luca', lastName: 'Verdi', phone: null };
+
+    it.each([
+      ['null and empty', { partySize: null, partyMembers: [] }],
+      ['missing', {}],
+    ])('is hidden when the size and the members are %s', (_c, patch) => {
+      renderCards(<HikeCard hike={hike(patch)} state="PLANNED" />);
+      expect(size()).not.toBeInTheDocument();
+      expect(members()).not.toBeInTheDocument();
+    });
+
+    it('shows the party size with the times, without a list of members', () => {
+      renderCards(<HikeCard hike={hike({ partySize: 4, partyMembers: [] })} state="PLANNED" />);
+      expect(size()).toHaveTextContent(/^Party size4 people$/);
+      expect(size()!.closest('dl')).toHaveClass('hike-card__times');
+      expect(members()).not.toBeInTheDocument();
+    });
+
+    it('says one person in the singular', () => {
+      renderCards(<HikeCard hike={hike({ partySize: 1 })} state="PLANNED" />);
+      expect(size()).toHaveTextContent(/^Party size1 person$/);
+    });
+
+    it('shows the members under Party members, in their order, without the size', () => {
+      renderCards(<HikeCard hike={hike({ partyMembers: [marco, luca] })} state="PLANNED" />);
+      expect(size()).not.toBeInTheDocument();
+      expect(within(members()!).getByText('Party members')).toBeInTheDocument();
+      const items = within(members()!).getAllByRole('listitem');
+      expect(items.map((i) => i.textContent)).toEqual([
+        'Marco Bianchi+39 333 999 8888',
+        'Luca Verdi',
+      ]);
+    });
+
+    it('shows both the size and the members', () => {
+      renderCards(
+        <HikeCard hike={hike({ partySize: 3, partyMembers: [marco, luca] })} state="PLANNED" />,
+      );
+      expect(size()).toHaveTextContent('3 people');
+      expect(within(members()!).getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    it('names the members of each card apart', () => {
+      renderCards(
+        <>
+          <HikeCard hike={hike({ partyMembers: [marco] })} state="PLANNED" />
+          <HikeCard
+            hike={hike({ id: 13, destination: 'Lago di Pilato', partyMembers: [luca] })}
+            state="PLANNED"
+          />
+        </>,
+      );
+      expect(within(members()!).getByText('Marco Bianchi')).toBeInTheDocument();
+      const other = card('Lago di Pilato').getByRole('group', { name: 'Party members' });
+      expect(within(other).getByText('Luca Verdi')).toBeInTheDocument();
+    });
+
+    it('links each phone to a call, next to the full name', () => {
+      const giulia = { firstName: 'Giulia', lastName: 'Neri', phone: '3470001111' };
+      renderCards(
+        <HikeCard hike={hike({ partySize: 3, partyMembers: [marco, giulia] })} state="UNDER_WAY" />,
+      );
+      const list = within(members()!);
+      expect(list.getByRole('link', { name: '+39 333 999 8888' })).toHaveAttribute(
+        'href',
+        'tel:+39 333 999 8888',
+      );
+      expect(list.getByText('Giulia Neri')).toBeInTheDocument();
+      expect(list.getByRole('link', { name: '3470001111' })).toHaveAttribute(
+        'href',
+        'tel:3470001111',
+      );
+    });
+
+    it('shows no link for a member without a phone', () => {
+      renderCards(<HikeCard hike={hike({ partyMembers: [luca] })} state="PAST" />);
+      expect(within(members()!).queryByRole('link')).not.toBeInTheDocument();
+    });
+  });
+  // MH-23 R5: the hiker changes the party until the departure.
+  describe('modify party (MH-23 R5)', () => {
+    const modify = () => card().queryByRole('button', { name: 'Modify party' });
+
+    it('offers it on a planned hike of the hiker, read with the title of the card', () => {
+      renderCards(<HikeCard hike={hike()} state="PLANNED" canChangeParty />);
+      expect(modify()).toHaveAttribute('type', 'button');
+      expect(modify()).toHaveAccessibleDescription('Monte Vettore');
+    });
+
+    it('is not offered without canChangeParty (the staff list)', () => {
+      renderCards(<HikeCard hike={hike()} state="PLANNED" />);
+      expect(modify()).not.toBeInTheDocument();
+    });
+
+    it.each(['UNDER_WAY', 'NO_CHECK_IN', 'PAST', 'COMPLETED', 'CANCELLED'] as const)(
+      'is not offered once the hike is %s',
+      (state) => {
+        renderCards(<HikeCard hike={hike()} state={state} canChangeParty />);
+        expect(modify()).not.toBeInTheDocument();
+      },
+    );
+
+    it('comes before Cancel hike, in the same row', () => {
+      renderCards(<HikeCard hike={hike()} state="PLANNED" canChangeParty canComplete />);
+      const actions = card()
+        .getAllByRole('button')
+        .map((b) => b.textContent);
+      expect(actions).toEqual(['Modify party', 'Cancel hike']);
+      expect(modify()!.parentElement).toHaveClass('hike-card__actions');
+    });
+
+    it('opens the dialog with the party, and gives the focus back when it closes', () => {
+      renderCards(
+        <HikeCard
+          hike={hike({
+            partySize: 2,
+            partyMembers: [{ firstName: 'Luca', lastName: 'Verdi', phone: null }],
+          })}
+          state="PLANNED"
+          canChangeParty
+        />,
+      );
+      fireEvent.click(modify()!);
+
+      const dialog = screen.getByRole('dialog', { name: 'Modify party' });
+      expect(within(dialog).getByLabelText('Member 1 first name')).toHaveValue('Luca');
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(modify()).toHaveFocus();
+    });
+  });
 });

@@ -61,6 +61,8 @@ describe('ListHikesForStaff', () => {
       checkedInAt: null,
       completedAt: null,
       cancelled: false,
+      partySize: null,
+      partyMembers: [],
       hiker: anna,
     });
     expect(hikes[0].hiker.email).toBeNull();

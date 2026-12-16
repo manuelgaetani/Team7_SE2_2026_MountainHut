@@ -1,0 +1,101 @@
+/* MH-23: the party of a hike (PartyFields), on the registration page and in the dialog that
+   changes it. The members are rows like the passage points, with three inputs each (first name,
+   last name, phone) and the Remove button. */
+.hike-party__size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hike-party__size .field {
+  flex: 1;
+}
+/* The stepper and Clear on one line, centred on each other. The stepper is a .field, whose
+   bottom margin (styles.css) would raise it in the dialog; Clear is a .pill--remove, whose top
+   margin (made for the Remove of the member rows, on the registration page) would lower it. */
+.hike-party__size > .field {
+  margin-bottom: 0;
+}
+.hike-party__size > .pill.pill--remove {
+  margin-top: 0;
+}
+/* The two labels ("People in your party", "Party members") as the labels of the other fields of
+   the form (15px, semibold): they are headings, not <label>s, so .hike-section .field label of
+   the registration page does not reach them. */
+.hike-party__size .field__label,
+.party-members > legend.field__label {
+  font-size: 15px;
+  font-weight: 600;
+}
+.party-members {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.party-members legend {
+  padding: 0;
+  margin-bottom: 2px;
+}
+/* "if you have it" in the hint: the phone is optional, the names are not. */
+.party-members__optional {
+  color: var(--ink);
+  font-weight: 700;
+}
+.party-members__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.party-members__row {
+  display: grid;
+  grid-template-columns: 24px repeat(3, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: start;
+}
+.party-members__index {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--green-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
+.party-members__input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+.party-members__input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.party-members__input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.party-members > .pill {
+  justify-self: start;
+}
+@media (max-width: 640px) {
+  .party-members__row {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+  .party-members__field,
+  .party-members__row .pill {
+    grid-column: 2;
+    justify-self: stretch;
+  }
+}

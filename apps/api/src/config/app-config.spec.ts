@@ -141,4 +141,25 @@ describe('loadAppConfig', () => {
       );
     });
   });
+
+  // MH-24: the overdue hikes check can be turned off (tests that do not cover MH-24).
+  describe('overdueHikesJob', () => {
+    it('is on when OVERDUE_HIKES_JOB is not set or is empty', () => {
+      expect(loadAppConfig(base).overdueHikesJob).toBe(true);
+      expect(loadAppConfig({ ...base, OVERDUE_HIKES_JOB: '' }).overdueHikesJob).toBe(true);
+    });
+
+    it('reads on and off', () => {
+      expect(loadAppConfig({ ...base, OVERDUE_HIKES_JOB: 'on' }).overdueHikesJob).toBe(true);
+      expect(loadAppConfig({ ...base, OVERDUE_HIKES_JOB: 'off' }).overdueHikesJob).toBe(false);
+    });
+
+    it('rejects any other value', () => {
+      for (const value of ['false', 'OFF', '0', 'yes']) {
+        expect(() => loadAppConfig({ ...base, OVERDUE_HIKES_JOB: value })).toThrow(
+          'OVERDUE_HIKES_JOB must be on or off',
+        );
+      }
+    });
+  });
 });

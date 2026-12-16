@@ -96,6 +96,8 @@ describe('CompleteHike', () => {
         checkedInAt: null,
         completedAt: '2026-11-28T12:00:00.000Z',
         cancelled: false,
+        partySize: null,
+        partyMembers: [],
       });
       expect(repo.complete).toHaveBeenCalledWith(12, DURING, false);
     });
