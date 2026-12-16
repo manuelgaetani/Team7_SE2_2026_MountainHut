@@ -16,6 +16,7 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
 import { SlotsPage } from './pages/SlotsPage.tsx';
 import { StaffBookingPage } from './pages/StaffBookingPage.tsx';
 import { StaffHikesPage } from './pages/StaffHikesPage.tsx';
+import { HikeEmergencyPage } from './pages/HikeEmergencyPage.tsx';
 import { UnauthorizedPage } from './pages/UnauthorizedPage.tsx';
 import { FloorPlanPage } from './pages/FloorPlanPage.tsx';
 import { ProfilePage } from './pages/ProfilePage.tsx';
@@ -49,6 +50,7 @@ export const routes = [
       { path: 'staff/bookings/new', element: <StaffBookingPage /> },
       { path: 'staff/slots/:id/floor', element: <FloorPlanPage /> },
       { path: 'staff/hikes', element: <StaffHikesPage /> },
+      { path: 'staff/hikes/:id/emergency', element: <HikeEmergencyPage /> },
       { path: 'unauthorized', element: <UnauthorizedPage /> },
       { path: 'forbidden', element: <UnauthorizedPage /> },
       { path: '*', element: <NotFoundPage /> },

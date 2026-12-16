@@ -42,7 +42,7 @@ const localDate = (date: string, time: string): Date => {
   return d;
 };
 
-const compact = (minutes: number): string => {
+export const compactDuration = (minutes: number): string => {
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);
   const restMinutes = minutes % 60;
@@ -57,7 +57,7 @@ export function returnCountdown(hike: RegisteredHike, now: Date): string {
   const minutes = Math.floor(
     (localDate(hike.returnDate, hike.returnTime).getTime() - now.getTime()) / 60_000,
   );
-  return minutes <= 0 ? 'Due back now' : `Due back in ${compact(minutes)}`;
+  return minutes <= 0 ? 'Due back now' : `Due back in ${compactDuration(minutes)}`;
 }
 
 // Whole minutes since the expected return; negative before it.
@@ -77,7 +77,7 @@ export function staffHikeState(hike: RegisteredHike, now: Date): HikeState {
 // MH-24: how long the hiker is late, for the late and overdue hikes.
 export function lateBy(hike: RegisteredHike, now: Date): string {
   const minutes = minutesLate(hike, now);
-  return minutes <= 0 ? 'Due back now' : `${compact(minutes)} late`;
+  return minutes <= 0 ? 'Due back now' : `${compactDuration(minutes)} late`;
 }
 
 // MH-24: the states of an open hike after its expected return, flagged to the staff.
