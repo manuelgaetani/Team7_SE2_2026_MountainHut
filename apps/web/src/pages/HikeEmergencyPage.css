@@ -153,16 +153,15 @@
   overflow-wrap: anywhere;
 }
 
+/* The same label and value styles as the "Your hike" card of Register a hike. */
 .emergency-dl--route dt {
-  color: var(--green-dark);
   font-size: 12px;
-  font-weight: 700;
 }
 
 .emergency-dl--route dd {
   color: var(--ink);
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .emergency-dl--route dd.emergency-dl__return {
