@@ -1,0 +1,68 @@
+/* MH-14: one change of a booking, a card of the alerts menu (AlertsMenu.css). */
+.booking-update--staff {
+  border-color: #cfd8c8;
+  background: var(--tint);
+}
+.booking-update__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.booking-update--staff .alerts-menu__eyebrow {
+  color: var(--green);
+}
+.booking-update--hiker .alerts-menu__eyebrow {
+  color: var(--muted);
+}
+.booking-update__when {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The changed details: label, then before and after. */
+.booking-update__details {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.booking-update__detail {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 12px;
+}
+.booking-update__details dt {
+  color: var(--muted);
+}
+.booking-update__details dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* Each value wraps as a whole: "19:00–21:00" is not split over two lines. */
+.booking-update__before,
+.booking-update__after {
+  display: inline-block;
+}
+.booking-update__before {
+  color: var(--muted);
+}
+.booking-update__after {
+  font-weight: 700;
+}
+.booking-update__needs {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.booking-update__needs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

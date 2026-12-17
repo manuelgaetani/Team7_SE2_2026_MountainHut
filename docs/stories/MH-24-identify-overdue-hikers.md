@@ -222,37 +222,38 @@ New dependency: `@nestjs/schedule` in `apps/api`.
 
 ## Code map
 
-| Path                                                                 | Content                                                                             |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `docs/stories/MH-24-identify-overdue-hikers.md`                      | This document                                                                       |
-| `packages/shared/src/hike-alerts.ts`                                 | `StaffHikeAlert`, `HikeAlertKind`, hour constants                                   |
-| `apps/api/prisma/schema.prisma`                                      | `HikeAlert`, `HikeAlertDismissal`, `HikeAlertKind`, `Notification.hikeAlertId`      |
-| `apps/api/prisma/migrations/20261208120000_identify_overdue_hikers`  | Tables, enum values, CHECK                                                          |
-| `apps/api/src/hikes/domain/hut-instant.ts`                           | `instantOf`: hut wall clock to real instant                                         |
-| `apps/api/src/hikes/domain/hike-overdue-policy.ts`                   | `planOverdueAlert`: which hour to raise, which to skip                              |
-| `apps/api/src/hikes/application/check-overdue-hikes.ts`              | `CheckOverdueHikes`: raises OVERDUE and RETURNED alerts, then emails them           |
-| `apps/api/src/hikes/application/list-hike-alerts.ts`                 | `ListHikeAlerts`                                                                    |
-| `apps/api/src/hikes/application/dismiss-hike-alert.ts`               | `DismissHikeAlert`                                                                  |
-| `apps/api/src/hikes/application/hike-alerts.repository.port.ts`      | `HikeAlertsRepository` port                                                         |
-| `apps/api/src/hikes/application/hike-alert-notifier.port.ts`         | `HikeAlertNotifier` port                                                            |
-| `apps/api/src/hikes/infrastructure/prisma-hike-alerts.repository.ts` | Prisma implementation                                                               |
-| `apps/api/src/hikes/infrastructure/overdue-hikes.job.ts`             | `OverdueHikesJob`: the cron every minute                                            |
-| `apps/api/src/hikes/presentation/staff-hike-alerts.controller.ts`    | `GET /api/staff/hike-alerts`, `POST /api/staff/hike-alerts/:id/dismiss`             |
-| `apps/api/src/hikes/hikes.module.ts`                                 | Wiring; imports `NotificationsModule`                                               |
-| `apps/api/src/notifications/infrastructure/hike-alert.adapter.ts`    | `HikeAlertAdapter`: loads the alert and emails the staff                            |
-| `apps/api/src/notifications/templates/hike-alert.ts`                 | `hikeAlertEmail`                                                                    |
-| `apps/api/src/notifications/notification.service.ts`                 | `sendHikeAlert`                                                                     |
-| `apps/api/src/config/app-config.ts`                                  | `overdueHikesJob` (`OVERDUE_HIKES_JOB`)                                             |
-| `apps/api/src/app.module.ts`                                         | `ScheduleModule.forRoot()`                                                          |
-| `apps/api/src/seed.ts`                                               | Demo hike of Sara Conti back at 07:00 on the demo day, never completed              |
-| `apps/web/src/api/hikeAlerts.ts`                                     | `fetchHikeAlerts`, `dismissHikeAlert`                                               |
-| `apps/web/src/api/useHikeAlerts.ts`                                  | `useHikeAlerts` (polling), `useDismissHikeAlerts` (closes a hike's alerts)          |
-| `apps/web/src/components/HikeAlertsBell.tsx` (`.css`)                | The bell, its red dot, its panel of alerts and the toasts of new alerts             |
-| `apps/web/src/components/NavBar.tsx`                                 | Shows the bell to the staff beside the account menu                                 |
-| `apps/web/src/components/Toast.tsx`, `useToast.ts`                   | Optional `durationMs` of a toast, an action that keeps its toast, `--toasts-height` |
-| `apps/web/src/lib/hikeState.ts`                                      | `LATE`, `OVERDUE`, `staffHikeState`, `lateBy`, `isLate`                             |
-| `apps/web/src/components/HikeCard.tsx` (`.css`)                      | Late and overdue badges, how late, red edge of an overdue hike                      |
-| `apps/web/src/pages/StaffHikesPage.tsx`                              | Late and overdue hikes in Active, the most urgent first                             |
+| Path                                                                 | Content                                                                              |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `docs/stories/MH-24-identify-overdue-hikers.md`                      | This document                                                                        |
+| `packages/shared/src/hike-alerts.ts`                                 | `StaffHikeAlert`, `HikeAlertKind`, hour constants                                    |
+| `apps/api/prisma/schema.prisma`                                      | `HikeAlert`, `HikeAlertDismissal`, `HikeAlertKind`, `Notification.hikeAlertId`       |
+| `apps/api/prisma/migrations/20261208120000_identify_overdue_hikers`  | Tables, enum values, CHECK                                                           |
+| `apps/api/src/hikes/domain/hut-instant.ts`                           | `instantOf`: hut wall clock to real instant                                          |
+| `apps/api/src/hikes/domain/hike-overdue-policy.ts`                   | `planOverdueAlert`: which hour to raise, which to skip                               |
+| `apps/api/src/hikes/application/check-overdue-hikes.ts`              | `CheckOverdueHikes`: raises OVERDUE and RETURNED alerts, then emails them            |
+| `apps/api/src/hikes/application/list-hike-alerts.ts`                 | `ListHikeAlerts`                                                                     |
+| `apps/api/src/hikes/application/dismiss-hike-alert.ts`               | `DismissHikeAlert`                                                                   |
+| `apps/api/src/hikes/application/hike-alerts.repository.port.ts`      | `HikeAlertsRepository` port                                                          |
+| `apps/api/src/hikes/application/hike-alert-notifier.port.ts`         | `HikeAlertNotifier` port                                                             |
+| `apps/api/src/hikes/infrastructure/prisma-hike-alerts.repository.ts` | Prisma implementation                                                                |
+| `apps/api/src/hikes/infrastructure/overdue-hikes.job.ts`             | `OverdueHikesJob`: the cron every minute                                             |
+| `apps/api/src/hikes/presentation/staff-hike-alerts.controller.ts`    | `GET /api/staff/hike-alerts`, `POST /api/staff/hike-alerts/:id/dismiss`              |
+| `apps/api/src/hikes/hikes.module.ts`                                 | Wiring; imports `NotificationsModule`                                                |
+| `apps/api/src/notifications/infrastructure/hike-alert.adapter.ts`    | `HikeAlertAdapter`: loads the alert and emails the staff                             |
+| `apps/api/src/notifications/templates/hike-alert.ts`                 | `hikeAlertEmail`                                                                     |
+| `apps/api/src/notifications/notification.service.ts`                 | `sendHikeAlert`                                                                      |
+| `apps/api/src/config/app-config.ts`                                  | `overdueHikesJob` (`OVERDUE_HIKES_JOB`)                                              |
+| `apps/api/src/app.module.ts`                                         | `ScheduleModule.forRoot()`                                                           |
+| `apps/api/src/seed.ts`                                               | Demo hike of Sara Conti back at 07:00 on the demo day, never completed               |
+| `apps/web/src/api/hikeAlerts.ts`                                     | `fetchHikeAlerts`, `dismissHikeAlert`                                                |
+| `apps/web/src/api/useHikeAlerts.ts`                                  | `useHikeAlerts` (polling), `useDismissHikeAlerts` (closes a hike's alerts)           |
+| `apps/web/src/components/HikeAlertsBell.tsx` (`.css`)                | The bell, its red dot, its panel of alerts and the toasts of new alerts              |
+| `apps/web/src/components/AlertsMenu.tsx` (`.css`)                    | The bell button and its panel, shared with the booking updates of the hikers (MH-14) |
+| `apps/web/src/components/NavBar.tsx`                                 | Shows the bell to the staff beside the account menu                                  |
+| `apps/web/src/components/Toast.tsx`, `useToast.ts`                   | Optional `durationMs` of a toast, an action that keeps its toast, `--toasts-height`  |
+| `apps/web/src/lib/hikeState.ts`                                      | `LATE`, `OVERDUE`, `staffHikeState`, `lateBy`, `isLate`                              |
+| `apps/web/src/components/HikeCard.tsx` (`.css`)                      | Late and overdue badges, how late, red edge of an overdue hike                       |
+| `apps/web/src/pages/StaffHikesPage.tsx`                              | Late and overdue hikes in Active, the most urgent first                              |
 
 ## Testing
 
