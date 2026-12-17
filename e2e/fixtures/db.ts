@@ -203,6 +203,23 @@ export function hikeAlerts(
   return JSON.parse(json) as ReturnType<typeof hikeAlerts>;
 }
 
+// MH-25: moves a hike registered through the API to other hut-local times ("YYYY-MM-DD HH:MM"),
+// e.g. into the past so it is overdue: the API registers only hikes that have not departed yet.
+export function setHikeTimes(
+  hikeId: number,
+  times: { departureAt: string; returnAt: string },
+): void {
+  sql(`UPDATE hikes SET departure_at = TIMESTAMP ${quote(times.departureAt)},
+         return_at = TIMESTAMP ${quote(times.returnAt)}
+       WHERE id = ${Number(hikeId)};`);
+}
+
+// MH-25: the departure check-in of a hike, `minutes` ago (MH-21).
+export function setHikeCheckIn(hikeId: number, minutes: number): void {
+  sql(`UPDATE hikes SET checked_in_at = now() - ${Number(minutes)} * interval '1 minute'
+       WHERE id = ${Number(hikeId)};`);
+}
+
 // Deletes a hike, as if it had never been registered (MH-21: a check-in on a hike that is gone).
 export function deleteHike(id: number): void {
   sql(`DELETE FROM hikes WHERE id = ${Number(id)};`);
