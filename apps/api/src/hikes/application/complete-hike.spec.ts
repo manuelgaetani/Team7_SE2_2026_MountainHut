@@ -5,6 +5,7 @@ import { AppConfig } from '../../config/app-config.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import { UnitOfWork } from '../../shared-kernel/unit-of-work.js';
 import type { Hike } from '../domain/hike.js';
+import { CheckOverdueHikes } from './check-overdue-hikes.js';
 import { CompleteHike } from './complete-hike.js';
 import { HikesRepository } from './hikes.repository.port.js';
 
@@ -40,6 +41,7 @@ describe('CompleteHike', () => {
 
   const repo = { findHikerIdByUserId: vi.fn(), lockHike: vi.fn(), complete: vi.fn() };
   const config = { bookingTimeZone: 'Europe/Rome' };
+  const overdueCheck = { executeReturned: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -52,6 +54,7 @@ describe('CompleteHike', () => {
         runEnded();
       }
     });
+    overdueCheck.executeReturned.mockResolvedValue([]);
     repo.findHikerIdByUserId.mockResolvedValue(7);
     repo.lockHike.mockResolvedValue(stored());
     repo.complete.mockImplementation((id: number, at: Date, cancelled: boolean) =>
@@ -64,6 +67,7 @@ describe('CompleteHike', () => {
         { provide: UnitOfWork, useValue: uow },
         { provide: HikesRepository, useValue: repo },
         { provide: AppConfig, useValue: config },
+        { provide: CheckOverdueHikes, useValue: overdueCheck },
       ],
     }).compile();
     useCase = module.get(CompleteHike);
@@ -100,6 +104,17 @@ describe('CompleteHike', () => {
         partyMembers: [],
       });
       expect(repo.complete).toHaveBeenCalledWith(12, DURING, false);
+    });
+
+    it('raises the RETURNED alert at once after a completion, not awaited (MH-24)', async () => {
+      overdueCheck.executeReturned.mockRejectedValue(new Error('smtp down'));
+      await expect(useCase.execute(1, 12, DURING)).resolves.toMatchObject({ cancelled: false });
+      expect(overdueCheck.executeReturned).toHaveBeenCalledWith(DURING);
+    });
+
+    it('raises no RETURNED alert for a cancellation', async () => {
+      await useCase.execute(1, 12, BEFORE);
+      expect(overdueCheck.executeReturned).not.toHaveBeenCalled();
     });
 
     it('cancels a hike that has not started yet (R4)', async () => {

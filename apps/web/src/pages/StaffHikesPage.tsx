@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { hikeMoment, type StaffHike } from '@mountain-hut/shared';
-import { isStaff } from '../api/roles.ts';
+import { isStaff, isWarden } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
 import { useStaffHikes } from '../api/useHikes.ts';
 import { ErrorNotice } from '../components/ErrorNotice.tsx';
@@ -64,7 +64,7 @@ function matches(hike: StaffHike, query: string): boolean {
 // MH-24: the hike a link asks for, e.g. "See hike" in the alerts: /staff/hikes?hike=42.
 const HIKE_PARAM = 'hike';
 
-function StaffHikesList() {
+function StaffHikesList({ canAccessEmergency }: { canAccessEmergency: boolean }) {
   const hikesQuery = useStaffHikes();
   const now = useNow();
   const [tab, setTab] = useState<StaffTab>('ACTIVE');
@@ -161,6 +161,7 @@ function StaffHikesList() {
                 state={state}
                 hiker={hike.hiker}
                 canCheckIn
+                canAccessEmergency={canAccessEmergency}
                 now={now}
                 targeted={hike.id === target?.hikeId}
               />
@@ -190,7 +191,7 @@ export function StaffHikesPage() {
   } else if (!isStaff(user)) {
     content = <p className="notice notice--ok">This page is for the hut staff.</p>;
   } else {
-    content = <StaffHikesList />;
+    content = <StaffHikesList canAccessEmergency={isWarden(user)} />;
   }
 
   return (

@@ -5,9 +5,9 @@ import { dismissHikeAlert, fetchHikeAlerts } from './hikeAlerts.ts';
 const HIKE_ALERTS_KEY = ['hikes', 'alerts'] as const;
 
 // How often the open pages ask for new alerts: the API raises them once a minute.
-export const HIKE_ALERTS_POLL_MS = 30 * 1000;
+export const HIKE_ALERTS_POLL_MS = 10 * 1000;
 
-// MH-24: the alerts of the logged-in staff member, read again every 30 seconds on every page.
+// MH-24: the alerts of the logged-in staff member, read again every 10 seconds on every page.
 // Off for visitors and hikers, who have no alerts.
 export function useHikeAlerts(enabled: boolean) {
   return useQuery({

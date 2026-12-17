@@ -1,5 +1,12 @@
 import type { PredefinedHike } from '@mountain-hut/shared';
-import type { Hike, HikeParty, HikeWithHiker, LocalMoment, NewHike } from '../domain/hike.js';
+import type {
+  Hike,
+  HikeParty,
+  HikeWithEmergencyContact,
+  HikeWithHiker,
+  LocalMoment,
+  NewHike,
+} from '../domain/hike.js';
 
 // Storage of the registered hikes and of the hut's list. Inside UnitOfWork.run every call joins
 // the transaction.
@@ -42,6 +49,10 @@ export abstract class HikesRepository {
 
   // null if the hike does not exist.
   abstract findById(id: number): Promise<Hike | null>;
+
+  // MH-25: the hike with its party and its hiker, notes of the profile included. null if the
+  // hike does not exist.
+  abstract findWithEmergencyContact(id: number): Promise<HikeWithEmergencyContact | null>;
 
   // Sets the check-in only if the hike has none yet, so the first time is kept even when two
   // check-ins arrive together.

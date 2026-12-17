@@ -1,6 +1,7 @@
 import type { RegisterHikeData, Role } from '@mountain-hut/shared';
 import { loadAppConfig } from '../src/config/app-config.js';
 import { CheckInHike } from '../src/hikes/application/check-in-hike.js';
+import { CheckOverdueHikes } from '../src/hikes/application/check-overdue-hikes.js';
 import { CompleteHike } from '../src/hikes/application/complete-hike.js';
 import { RegisterHike } from '../src/hikes/application/register-hike.js';
 import { PrismaHikesRepository } from '../src/hikes/infrastructure/prisma-hikes.repository.js';
@@ -34,7 +35,11 @@ describe('Check in and close the same hike with PostgreSQL (integration) - MH-21
   const repo = new PrismaHikesRepository(context);
   const register = new RegisterHike(uow, repo, config);
   const checkIn = new CheckInHike(uow, repo, config);
-  const complete = new CompleteHike(uow, repo, config);
+  // The RETURNED alert is raised by the check each test runs by hand, not at the completion.
+  const noReturnedCheck = {
+    executeReturned: () => Promise.resolve([]),
+  } as unknown as CheckOverdueHikes;
+  const complete = new CompleteHike(uow, repo, config, noReturnedCheck);
 
   const rowOf = (id: number) => prisma.hike.findUniqueOrThrow({ where: { id } });
 

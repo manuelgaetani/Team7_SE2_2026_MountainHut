@@ -58,7 +58,7 @@ Team assumptions (open questions sent to the PO, see [Open points](#open-points)
 - **One row per hour.** `hike_alerts` stores one OVERDUE row per hike and hour (`UNIQUE(hike_id, kind, hours_overdue)`), sent or `skipped`, and one RETURNED row per hike. The pop-ups are the rows themselves; who closed them is in `hike_alert_dismissals`. The emails stay in `notifications`, linked to the alert.
 - **Concurrency.** Each alert is raised in its own transaction that locks the hike row (the same lock as the MH-22 completion), then decides again on what is stored. A completion and a check at the same moment cannot produce a late alert for a completed hike; two checks cannot raise the same hour twice (and the unique key is a second guard).
 - **Emails after the commit.** The emails are sent after the transaction, one per staff member, with a single attempt (as MH-06 changes). An SMTP failure never undoes an alert.
-- **RETURNED from the check, not from MH-22.** The "hiker back" alert is raised by the minute check, not inside `CompleteHike`: MH-22 stays unchanged, and an alert is not lost if the API stops between the completion and the email. It comes within a minute; the late pop-ups of the hike disappear at once, because the list hides OVERDUE alerts of completed hikes.
+- **RETURNED at once, and by the check.** `CompleteHike` (MH-22) calls `CheckOverdueHikes.executeReturned` right after the completion commits, not awaited: the "hiker back" alert and its email come at once, and a failure never changes the answer to the hiker. The minute check still raises the RETURNED alerts it finds (an API stop between the completion and the alert, an error), so none is lost; the unique RETURNED row per hike and the hike lock keep it to one. A cancelled hike raises nothing. With the 10-second polling of the web app the pop-up reaches the staff in about 10 seconds. The late pop-ups of the hike disappear at once, because the list hides OVERDUE alerts of completed hikes.
 - **Catch-up window.** Only hikes expected back in the last 24 hours are checked. Without it, the first run on a database with old hikes never closed (the demo data, a hut that never used MH-22) would send a "6 hours late" email for each.
 - **Late hikes in the staff list.** No new field in `GET /api/staff/hikes`: the web app already has `returnDate`, `returnTime` and `completedAt` to flag a hike late from 2 hours after the return (as it flags "No check-in" for MH-21).
 - **Language.** API messages and emails are in English.
@@ -76,14 +76,14 @@ Every minute `OverdueHikesJob.run` calls `CheckOverdueHikes.execute(now)`:
 
 A hike expected back at 18:00 and never closed (hut local time, `now` when the check runs):
 
-| Check at                                | Recorded                               | Emails and pop-ups                |
-| --------------------------------------- | -------------------------------------- | --------------------------------- |
-| 19:59                                   | —                                      | —                                 |
-| 20:00                                   | OVERDUE 2                              | "2 hours late"                    |
-| 21:00 … 24:00                           | OVERDUE 3 … 6                          | one each hour                     |
-| Server down 20:30–23:10, check at 23:10 | OVERDUE 3, 4 skipped, OVERDUE 5        | only "5 hours late"               |
-| After 24:00                             | nothing more                           | the hike stays open               |
-| Hiker completes, 22:15                  | RETURNED (next check, within a minute) | "hiker back"; late pop-ups hidden |
+| Check at                                | Recorded                                         | Emails and pop-ups                |
+| --------------------------------------- | ------------------------------------------------ | --------------------------------- |
+| 19:59                                   | —                                                | —                                 |
+| 20:00                                   | OVERDUE 2                                        | "2 hours late"                    |
+| 21:00 … 24:00                           | OVERDUE 3 … 6                                    | one each hour                     |
+| Server down 20:30–23:10, check at 23:10 | OVERDUE 3, 4 skipped, OVERDUE 5                  | only "5 hours late"               |
+| After 24:00                             | nothing more                                     | the hike stays open               |
+| Hiker completes, 22:15                  | RETURNED (at once; the next check at the latest) | "hiker back"; late pop-ups hidden |
 
 ## API
 
@@ -154,7 +154,7 @@ Sent to every employee and warden, from `MAIL_FROM`:
 
 `HikeAlertsBell`, in the navigation bar beside the account menu, is the pop-up of the story for the signed-in employee or warden, on every page. Visitors, hikers and a staff member who must first change the generated password (MH-07) have no bell and never ask for the alerts.
 
-- **Polling.** `useHikeAlerts` reads `GET /api/staff/hike-alerts` every 30 seconds (`HIKE_ALERTS_POLL_MS`); the API raises alerts once a minute.
+- **Polling.** `useHikeAlerts` reads `GET /api/staff/hike-alerts` every 10 seconds (`HIKE_ALERTS_POLL_MS`); the API raises the missing-hiker alerts once a minute.
 - **Toasts of the alerts.** Toasts announce the alerts, with the same words as the emails. Each has a `Show` button that opens the bell and takes away the other toasts of the alerts, except the summary. Dismissing a toast (×) does not close the alert: it stays in the bell. They all go when the staff member signs out.
   - **Summary:** one red toast, at the bottom, while hikers are overdue: `4 hiker alerts need attention.` (one hike per hiker; with one, `Missing hiker: <name> is <n> hours late.`). It is updated with each change and stays, `Show` included, until the alerts are gone: closed in the bell by this staff member, or the hikers are back. Its × hides it until the next new overdue alert or the next load of the app (sign in, reload), which shows it again.
   - **Latest:** a new overdue alert, while the summary also counts other hikers, gets a red toast above the summary (`Missing hiker: <name> is <n> hours late.`), until dismissed; the next new one replaces it. On a load of the app the summary alone tells the open alerts.

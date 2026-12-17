@@ -150,3 +150,20 @@ export interface HikeHiker {
 export interface StaffHike extends RegisteredHike {
   hiker: HikeHiker;
 }
+
+// MH-25: the hiker who registered an overdue hike, as the warden needs them in an emergency:
+// also the notes of their profile.
+export interface EmergencyHiker extends HikeHiker {
+  notes: string | null;
+}
+
+// MH-25: everything the warden needs about an overdue hike to organise a rescue: the route, the
+// party and every way to reach the people in it. Party size and members are always sent.
+export interface HikeEmergency extends RegisteredHike {
+  partySize: number | null;
+  partyMembers: HikePartyMember[];
+  hiker: EmergencyHiker;
+  // The expected return as a real instant (ISO timestamp), so the time since then can be
+  // counted wherever the warden is.
+  expectedReturnAt: string;
+}
