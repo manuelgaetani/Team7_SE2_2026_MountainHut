@@ -4,10 +4,13 @@ import { dismissBookingUpdate, fetchBookingUpdates } from './bookingUpdates.ts';
 
 export const BOOKING_UPDATES_KEY = ['bookings', 'updates'] as const;
 
-// How often the open pages ask for new updates, as for the alerts of the staff (MH-24).
-export const BOOKING_UPDATES_POLL_MS = 30 * 1000;
+// How often the open pages ask for new updates: a change made by the staff reaches the hiker within
+// 10 seconds. Shorter than the alerts of the staff (MH-24, 30 seconds): the hiker is waiting for
+// news about a booking they are planning around. A hidden tab does not ask; it reads them again as
+// soon as it is shown.
+export const BOOKING_UPDATES_POLL_MS = 10 * 1000;
 
-// MH-14: the updates of the logged-in hiker, read again every 30 seconds on every page. Off for
+// MH-14: the updates of the logged-in hiker, read again every 10 seconds on every page. Off for
 // visitors and for the staff, who have no bookings.
 export function useBookingUpdates(enabled: boolean) {
   return useQuery({

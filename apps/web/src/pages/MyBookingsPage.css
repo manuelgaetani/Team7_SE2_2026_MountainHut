@@ -178,3 +178,24 @@
     justify-content: flex-end;
   }
 }
+
+/* The card a link of the bells opens: "See booking" (MH-14) and "See hike" (MH-24). A green ring
+   that fades out. */
+.booking-card--targeted {
+  animation: booking-card-target 2.4s ease-out;
+}
+@keyframes booking-card-target {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--green-dark);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .booking-card--targeted {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--green-dark);
+  }
+}

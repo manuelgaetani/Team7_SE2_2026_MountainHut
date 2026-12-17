@@ -29,6 +29,8 @@ interface HikeCardProps {
   canComplete?: boolean;
   /** MH-23 R5: offer the hiker to change the party while the hike has not started. */
   canChangeParty?: boolean;
+  /** MH-24: the hike a "See hike" link of the alerts asks for, briefly highlighted (MyBookingsPage.css). */
+  targeted?: boolean;
 }
 
 // MH-21: the check-in of one hike, with its own request: clicks on different cards do not share
@@ -101,6 +103,7 @@ export function HikeCard({
   now,
   canComplete = false,
   canChangeParty = false,
+  targeted = false,
 }: HikeCardProps) {
   const day = fromIsoDate(hike.departureDate);
   const titleId = `hike-${hike.id}-title`;
@@ -114,8 +117,17 @@ export function HikeCard({
 
   return (
     <article
-      className={state === 'OVERDUE' ? 'booking-card hike-card--overdue' : 'booking-card'}
+      id={`hike-${hike.id}`}
+      className={[
+        'booking-card',
+        state === 'OVERDUE' && 'hike-card--overdue',
+        targeted && 'booking-card--targeted',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       aria-labelledby={titleId}
+      // The link of an alert moves the focus here, so the keyboard goes on from this hike.
+      tabIndex={targeted ? -1 : undefined}
     >
       <div className="booking-card__main">
         <p className="booking-card__date" aria-hidden="true">

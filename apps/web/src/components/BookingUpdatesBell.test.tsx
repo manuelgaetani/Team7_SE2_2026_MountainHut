@@ -11,7 +11,8 @@ const TEXT = {
   seeBooking: 'See booking',
   close: 'Close',
   show: 'Show',
-  allRemoved: 'All removed',
+  needsNow: 'Dietary requirements now',
+  none: 'None',
   closeFailed: 'The update could not be closed. Please try again.',
   toast: 'Your booking of Saturday 19 December has been changed.',
 } as const;
@@ -126,8 +127,44 @@ describe('BookingUpdatesBell (MH-14)', () => {
       expect(hut.getByText(TEXT.byHut)).toBeVisible();
       expect(hut.getByRole('heading', { name: 'Saturday 19 December, 12:00' })).toBeVisible();
       expect(hut.getByText('People').nextElementSibling).toHaveTextContent('from 4 → to 6');
-      expect(hut.getByText('Table').nextElementSibling).toHaveTextContent('from 2 → to 5');
-      expect(hut.getByRole('link', { name: TEXT.seeBooking })).toHaveAttribute('href', '/bookings');
+      expect(hut.getByText('Table').nextElementSibling).toHaveTextContent(
+        'from Table 2 → to Table 5',
+      );
+      expect(hut.queryByRole('region', { name: TEXT.needsNow })).toBeNull();
+      expect(hut.getByRole('link', { name: TEXT.seeBooking })).toHaveAttribute(
+        'href',
+        '/bookings?booking=7',
+      );
+    });
+
+    it('lists the dietary requirements as they are now, under the changes', async () => {
+      const peanuts = { restrictions: [], allergies: true, description: 'Peanut allergy' };
+      const vegetarians = { restrictions: [], allergies: false, description: '2 vegetarians' };
+      asHiker(() =>
+        json([
+          byHut({
+            changes: {
+              ...byHut().changes,
+              requirements: { before: [vegetarians], after: [peanuts] },
+            },
+          }),
+        ]),
+      );
+      renderAt('/forbidden');
+      const hut = card(await openPanel(), 12);
+      const needs = within(hut.getByRole('region', { name: TEXT.needsNow }));
+      expect(needs.getByText('Peanut allergy')).toBeVisible();
+      expect(hut.queryByText('2 vegetarians')).toBeNull();
+      expect(hut.getByText('People')).toBeVisible();
+    });
+
+    it('links to the booking on My bookings too, and closes the panel when followed', async () => {
+      asHiker(() => json([byHut()]), { '/api/bookings/me': () => json([]) });
+      const router = renderAt('/bookings');
+      const hut = card(await openPanel(), 12);
+      fireEvent.click(hut.getByRole('link', { name: TEXT.seeBooking }));
+      expect(router.state.location.search).toBe('?booking=7');
+      expect(screen.queryByRole('region', { name: TEXT.panel })).toBeNull();
     });
 
     it('lists a change of the hiker without counting it', async () => {
@@ -137,7 +174,11 @@ describe('BookingUpdatesBell (MH-14)', () => {
       expect(button.querySelector('.alerts-menu__dot')).toBeNull();
       const mine = card(await openPanel(), 13);
       expect(mine.getByText(TEXT.byYou)).toBeVisible();
-      expect(mine.getByText(TEXT.allRemoved)).toBeVisible();
+      // Only the requirements changed: no list of changes, and None for the requirements.
+      expect(mine.queryByRole('term')).toBeNull();
+      expect(
+        within(mine.getByRole('region', { name: TEXT.needsNow })).getByText(TEXT.none),
+      ).toBeVisible();
     });
   });
 

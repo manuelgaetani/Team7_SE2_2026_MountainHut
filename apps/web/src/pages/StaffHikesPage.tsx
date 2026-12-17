@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { hikeMoment, type StaffHike } from '@mountain-hut/shared';
 import { isStaff } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
@@ -61,11 +61,41 @@ function matches(hike: StaffHike, query: string): boolean {
   );
 }
 
+// MH-24: the hike a link asks for, e.g. "See hike" in the alerts: /staff/hikes?hike=42.
+const HIKE_PARAM = 'hike';
+
 function StaffHikesList() {
   const hikesQuery = useStaffHikes();
   const now = useNow();
   const [tab, setTab] = useState<StaffTab>('ACTIVE');
   const [query, setQuery] = useState('');
+  const { key } = useLocation();
+  const [params] = useSearchParams();
+  const wanted = params.get(HIKE_PARAM);
+
+  // Once per visit, as soon as the hikes are read: the tab of the hike the link asks for opens,
+  // with no search, and its card is highlighted. A new click on the same link is a new visit.
+  const [handledVisit, setHandledVisit] = useState<string | null>(null);
+  const [target, setTarget] = useState<{ hikeId: number; visit: string } | null>(null);
+  if (hikesQuery.data && handledVisit !== key) {
+    setHandledVisit(key);
+    const hike = hikesQuery.data.find((h) => String(h.id) === wanted);
+    if (hike) {
+      const state = staffHikeState(hike, now);
+      setTab(TABS.find((t) => t.states.includes(state))?.id ?? 'ACTIVE');
+      setQuery('');
+      setTarget({ hikeId: hike.id, visit: key });
+    }
+  }
+
+  // The card is on the screen now: scroll to it and take the focus there.
+  useEffect(() => {
+    if (!target) return;
+    const card = document.getElementById(`hike-${target.hikeId}`);
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+    card?.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    card?.focus({ preventScroll: true });
+  }, [target]);
 
   if (hikesQuery.isPending) return <p role="status">Loading the hikes…</p>;
   if (hikesQuery.isError) {
@@ -132,6 +162,7 @@ function StaffHikesList() {
                 hiker={hike.hiker}
                 canCheckIn
                 now={now}
+                targeted={hike.id === target?.hikeId}
               />
             ))}
           </div>
