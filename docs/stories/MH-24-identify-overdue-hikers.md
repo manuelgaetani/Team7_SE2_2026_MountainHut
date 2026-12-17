@@ -145,7 +145,7 @@ curl -b cookies.txt -X POST http://localhost:3000/api/staff/hike-alerts/30/dismi
 
 Sent to every employee and warden, from `MAIL_FROM`:
 
-- `Overdue hiker: <name> is <n> hours late` — hiker, mobile, destination, expected return, link to `<WEB_URL>/staff/hikes`.
+- `[EMERGENCY] Missing hiker: <name> is <n> hours late` — hiker, mobile, destination, expected return, link to `<WEB_URL>/staff/hikes`.
 - `Hiker back: <name> has completed the hike` — the same details and when the hike was completed.
 
 ## Web app
@@ -156,14 +156,14 @@ Sent to every employee and warden, from `MAIL_FROM`:
 
 - **Polling.** `useHikeAlerts` reads `GET /api/staff/hike-alerts` every 30 seconds (`HIKE_ALERTS_POLL_MS`); the API raises alerts once a minute.
 - **Toasts of the alerts.** Toasts announce the alerts, with the same words as the emails. Each has a `Show` button that opens the bell and takes away the other toasts of the alerts, except the summary. Dismissing a toast (×) does not close the alert: it stays in the bell. They all go when the staff member signs out.
-  - **Summary:** one red toast, at the bottom, while hikers are overdue: `4 hiker alerts need attention.` (one hike per hiker; with one, `Overdue hiker: <name> is <n> hours late.`). It is updated with each change and stays, `Show` included, until the alerts are gone: closed in the bell by this staff member, or the hikers are back. Its × hides it until the next new overdue alert or the next load of the app (sign in, reload), which shows it again.
-  - **Latest:** a new overdue alert, while the summary also counts other hikers, gets a red toast above the summary (`Overdue hiker: <name> is <n> hours late.`), until dismissed; the next new one replaces it. On a load of the app the summary alone tells the open alerts.
+  - **Summary:** one red toast, at the bottom, while hikers are overdue: `4 hiker alerts need attention.` (one hike per hiker; with one, `Missing hiker: <name> is <n> hours late.`). It is updated with each change and stays, `Show` included, until the alerts are gone: closed in the bell by this staff member, or the hikers are back. Its × hides it until the next new overdue alert or the next load of the app (sign in, reload), which shows it again.
+  - **Latest:** a new overdue alert, while the summary also counts other hikers, gets a red toast above the summary (`Missing hiker: <name> is <n> hours late.`), until dismissed; the next new one replaces it. On a load of the app the summary alone tells the open alerts.
   - **Hiker back:** the green toast `Hiker back: <name> has completed the hike.` (several: `2 hikers are back.`) stays 30 seconds (`HIKE_ALERT_TOAST_MS`), and is announced once per browser tab (`sessionStorage`).
   - The bell panel ends above the toasts on screen and scrolls (`--toasts-height`, set by `Toast.tsx`).
 - **Red dot.** The bell has a red dot while the staff member has alerts they have not closed (pulsing while a hiker is overdue); its accessible name counts them (`Hiker alerts, 2 open`). Closing is per person, as in the API: the dot of the other staff stays until they close the alert too.
 - **Panel.** The bell opens the list of the open alerts, the most urgent first (the most hours late, then the hikers back), scrolling inside the panel; `Escape`, a click outside or a new page close it. Empty: `No alerts. Every hiker is accounted for.`
 - **One card per hike.** The API keeps one alert per hour; the card shows the latest one and closing it closes all the alerts of that hike.
-- **Overdue card:** a ring that fills from 2 to 6 hours with the hours late, `Overdue hiker`, `<name> is <n> hours late`, destination and expected return, a `Call <phone>` button (`tel:` link) or `No phone number`.
+- **Overdue card:** a ring that fills from 2 to 6 hours with the hours late, `Missing hiker`, `<name> is <n> hours late`, destination and expected return, a `Call <phone>` button (`tel:` link) or `No phone number`.
 - **Hiker back card:** a green ring with a check, `Hiker back`, `<name> has completed the hike`, destination and completion time. It is the pop-up the clarification asks for when the emergency is solved.
 - **Actions.** `See hikes` opens `/staff/hikes` (left out on that page); `Close` closes the alert for this staff member only (`POST .../:id/dismiss`). The card leaves at once; if the request fails it comes back with the toast `The alert could not be closed. Please try again.`; a `404` (already gone) says nothing.
 
@@ -294,7 +294,7 @@ Checked by hand on 2026-12-08 against a throwaway database and Mailpit, with hik
 
 1. Start the stack with the demo data: `docker compose up --build -d`, then `npm run prisma:seed -w @mountain-hut/api`.
 2. Make Marco Rossi's hike late: `docker compose exec db psql -U mountainhut -c "UPDATE hikes SET departure_at = date_trunc('minute', now() AT TIME ZONE 'Europe/Rome') - interval '8 hours', return_at = date_trunc('minute', now() AT TIME ZONE 'Europe/Rome') - interval '2 hours 1 minute' WHERE destination = 'Lago di Pilato' AND completed_at IS NULL AND hiker_id = (SELECT h.id FROM hikers h JOIN users u ON u.id = h.user_id WHERE u.email = 'marco.rossi@mountainhut.com')"`.
-3. Within a minute the 3 staff accounts get `Overdue hiker: … is 2 hours late` in Mailpit (http://localhost:8025).
+3. Within a minute the 3 staff accounts get `[EMERGENCY] Missing hiker: … is 2 hours late` in Mailpit (http://localhost:8025).
 4. Sign in to the web app as `employee@mountainhut.com` (`Password123!`): within 30 seconds the red toast `Overdue hiker: Marco Rossi is 2 hours late.` appears and stays, and the bell beside the account menu gets a red dot, on every page. The bell lists the alert. On `/staff/hikes` the hike is first in Active with the `Overdue` badge and how late the hiker is (`2h 1m late`, then more). Press `Close` in the bell: the alert and the dot go for the employee only (the warden still has them).
 5. In another browser, sign in as `marco.rossi@mountainhut.com` (`Password123!`) and confirm the safe arrival from My hikes: the hike leaves Active for the staff, and within a minute (plus up to 30 seconds) the green toast `Hiker back: Marco Rossi has completed the hike.` appears and the bell lists it, with the `Hiker back: …` email.
 

@@ -13,6 +13,7 @@ describe('BookingConfirmationAdapter', () => {
     status: 'PENDING',
     partySize: 2,
     requirements: [{ restrictions: [], allergies: true, description: 'no nuts' }],
+    tables: [{ tableNumber: 3, assignedSeats: 2 }],
     hiker: { fullName: 'Anna Rossi', userId: 1, user: { email: 'anna@example.com' } },
     slot: {
       date: new Date('2026-11-14T00:00:00.000Z'),
@@ -43,8 +44,28 @@ describe('BookingConfirmationAdapter', () => {
         endTime: '13:30',
         partySize: 2,
         requirements: [{ restrictions: [], allergies: true, description: 'no nuts' }],
+        tables: [{ tableNumber: 3, assignedSeats: 2 }],
       },
     );
+  });
+
+  it('reads the tables of the booking by table number (MH-13)', async () => {
+    findUnique.mockResolvedValue(row);
+    notifications.sendBookingChange.mockResolvedValue('SENT');
+    await adapter.notifyChange(9);
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          tables: {
+            select: { tableNumber: true, assignedSeats: true },
+            orderBy: { tableNumber: 'asc' },
+          },
+        }) as unknown,
+      }),
+    );
+    expect(notifications.sendBookingChange.mock.calls[0][1]).toMatchObject({
+      tables: [{ tableNumber: 3, assignedSeats: 2 }],
+    });
   });
 
   it('reads the requirements in insert order, with their flag and description only', async () => {

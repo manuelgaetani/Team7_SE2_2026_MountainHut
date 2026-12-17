@@ -7,14 +7,14 @@ const TEXT = {
   bell: 'Hiker alerts',
   panel: 'Hiker alerts',
   empty: 'No alerts. Every hiker is accounted for.',
-  overdueEyebrow: 'Overdue hiker',
+  overdueEyebrow: 'Missing hiker',
   returnedEyebrow: 'Hiker back',
   close: 'Close',
   show: 'Show',
   seeHikes: 'See hikes',
   noPhone: 'No phone number',
   closeFailed: 'The alert could not be closed. Please try again.',
-  lucaToast: 'Overdue hiker: Luca Verdi is 3 hours late.',
+  lucaToast: 'Missing hiker: Luca Verdi is 3 hours late.',
   annaToast: 'Hiker back: Anna Bianchi has completed the hike.',
 } as const;
 
@@ -406,7 +406,7 @@ describe('HikeAlertsBell (MH-24)', () => {
 
       await act(() => vi.advanceTimersByTimeAsync(30_000));
       expect(alertsRequested(fetchMock)).toBe(2);
-      expect(screen.getByText('Overdue hiker: Sara Conti is 5 hours late.')).toBeVisible();
+      expect(screen.getByText('Missing hiker: Sara Conti is 5 hours late.')).toBeVisible();
       expect(screen.getByText('2 hiker alerts need attention.')).toBeVisible();
       expect(screen.queryByText(TEXT.lucaToast)).toBeNull();
       expect(screen.getByRole('button', { name: 'Hiker alerts, 2 open' })).toBeVisible();
@@ -424,7 +424,7 @@ describe('HikeAlertsBell (MH-24)', () => {
       const marco = late(60, 20, 'Marco Neri');
       const gina = late(61, 21, 'Gina Russo');
       const lucaLater = { ...overdue(), id: 33, hoursOverdue: 4 };
-      const marcoToast = 'Overdue hiker: Marco Neri is 2 hours late.';
+      const marcoToast = 'Missing hiker: Marco Neri is 2 hours late.';
 
       // Each answer of the list in turn, the last one again after.
       const polling = async (...answers: StaffHikeAlert[][]) => {
@@ -450,7 +450,7 @@ describe('HikeAlertsBell (MH-24)', () => {
 
         await nextPoll();
         expect(toasts()).toEqual([
-          'Overdue hiker: Gina Russo is 2 hours late.',
+          'Missing hiker: Gina Russo is 2 hours late.',
           '4 hiker alerts need attention.',
         ]);
       });
@@ -459,14 +459,14 @@ describe('HikeAlertsBell (MH-24)', () => {
         await polling([overdue()], [lucaLater, overdue()]);
         expect(toasts()).toEqual([TEXT.lucaToast]);
         await nextPoll();
-        expect(toasts()).toEqual(['Overdue hiker: Luca Verdi is 4 hours late.']);
+        expect(toasts()).toEqual(['Missing hiker: Luca Verdi is 4 hours late.']);
       });
 
       it('tells the next hour of a hiker above the summary of all', async () => {
         await polling([overdue(), sara], [lucaLater, overdue(), sara]);
         await nextPoll();
         expect(toasts()).toEqual([
-          'Overdue hiker: Luca Verdi is 4 hours late.',
+          'Missing hiker: Luca Verdi is 4 hours late.',
           '2 hiker alerts need attention.',
         ]);
       });

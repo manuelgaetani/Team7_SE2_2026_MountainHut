@@ -5,8 +5,10 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 import { AvailabilityService } from './application/availability.service.js';
 import { BookingsRepository } from './application/bookings.repository.port.js';
 import { BookingsService } from './application/bookings.service.js';
+import { ChangeStaffBooking } from './application/change-staff-booking.js';
 import { ConfirmationSender, Sleeper, TimerSleeper } from './application/confirmation-sender.js';
 import { CreateStaffBooking } from './application/create-staff-booking.js';
+import { GetStaffBooking } from './application/get-staff-booking.js';
 import { ListBookableSlots } from './application/list-bookable-slots.js';
 import { ListMyBookings } from './application/list-my-bookings.js';
 import { AvailabilityController } from './presentation/availability.controller.js';
@@ -23,6 +25,8 @@ import { PrismaBookingsRepository } from './infrastructure/prisma-bookings.repos
     ListMyBookings,
     AvailabilityService,
     CreateStaffBooking,
+    GetStaffBooking,
+    ChangeStaffBooking,
     ConfirmationSender,
     { provide: Sleeper, useClass: TimerSleeper },
     { provide: BookingsRepository, useClass: PrismaBookingsRepository },

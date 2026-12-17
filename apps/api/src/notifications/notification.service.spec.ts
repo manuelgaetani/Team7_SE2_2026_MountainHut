@@ -19,6 +19,7 @@ describe('NotificationService', () => {
     endTime: '13:30',
     partySize: 4,
     requirements: [],
+    tables: [{ tableNumber: 2, assignedSeats: 4 }],
   };
   const recipient = { userId: 7, email: 'anna@example.com' };
 
@@ -276,14 +277,14 @@ describe('NotificationService', () => {
       expect(mailer.send).toHaveBeenCalledWith(
         expect.objectContaining({
           to: 'warden@example.com',
-          subject: 'Overdue hiker: Anna Bianchi is 3 hours late',
+          subject: '[EMERGENCY] Missing hiker: Anna Bianchi is 3 hours late',
         }),
       );
       expect(prisma.notification.create).toHaveBeenCalledWith({
         data: {
           type: 'HIKE_OVERDUE',
           recipient: 'warden@example.com',
-          subject: 'Overdue hiker: Anna Bianchi is 3 hours late',
+          subject: '[EMERGENCY] Missing hiker: Anna Bianchi is 3 hours late',
           status: 'SENT',
           error: null,
           userId: 3,
