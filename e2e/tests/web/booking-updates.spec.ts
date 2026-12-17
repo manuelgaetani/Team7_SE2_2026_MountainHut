@@ -18,8 +18,8 @@ import { slotStart } from '../../fixtures/db.js';
 // The page reads "now" in the time of the browser: the hut's.
 test.use({ timezoneId: 'Europe/Rome' });
 
-// The bell reads the updates every 30 seconds.
-const POLL_TIMEOUT = 45_000;
+// The bell reads the updates every 10 seconds.
+const POLL_TIMEOUT = 20_000;
 
 async function signIn(page: Page, user: TestUser): Promise<void> {
   await page.goto('/login');
@@ -39,8 +39,11 @@ const detail = (cardOf: Locator, label: string): Locator =>
     .locator('.booking-update__detail')
     .filter({ has: cardOf.page().getByText(label, { exact: true }) });
 // Before and after, as the detail reads: the arrow is drawn, "from" and "to" are read out.
-const change = (before: number, after: number): RegExp =>
+const change = (before: string | number, after: string | number): RegExp =>
   new RegExp(`from ${before}\\s*→\\s*to ${after}`);
+// The dietary requirements of the booking after the change, below the changed details.
+const needsNow = (cardOf: Locator): Locator =>
+  cardOf.getByRole('region', { name: 'Dietary requirements now' });
 
 test.describe('MH-14 UI: Receive updates', () => {
   test('a change made by the hut while the hiker is on the site is announced', async ({
@@ -49,8 +52,8 @@ test.describe('MH-14 UI: Receive updates', () => {
     employeeRequest,
     slot,
   }) => {
-    // Up to one read of the bell (30 s) after the change.
-    test.setTimeout(90_000);
+    // Up to one read of the bell (10 s) after the change.
+    test.setTimeout(60_000);
     const slotId = slot([4, 6]);
     const id = await book(hiker, slotId, 3);
     const { date } = slotStart(slotId);
@@ -69,9 +72,12 @@ test.describe('MH-14 UI: Receive updates', () => {
     const update = card(page, date);
     await expect(update).toContainText('Changed by the hut');
     await expect(detail(update, 'People')).toContainText(change(3, 6));
-    await expect(detail(update, 'Table')).toContainText(change(1, 2));
-    // Already on My bookings: no link to it.
-    await expect(update.getByRole('link', { name: 'See booking' })).toHaveCount(0);
+    await expect(detail(update, 'Table')).toContainText(change('Table 1', 'Table 2'));
+    // Also on My bookings: the link leads to the card of this booking.
+    await expect(update.getByRole('link', { name: 'See booking' })).toHaveAttribute(
+      'href',
+      `/bookings?booking=${id}`,
+    );
   });
 
   test('the hiker opens the booking from the bell, then closes the update for good', async ({
@@ -93,7 +99,7 @@ test.describe('MH-14 UI: Receive updates', () => {
 
     await bell(page).click();
     await card(page, date).getByRole('link', { name: 'See booking' }).click();
-    await expect(page).toHaveURL(/\/bookings$/);
+    await expect(page).toHaveURL(new RegExp(`/bookings\\?booking=${id}$`));
 
     await bell(page).click();
     await card(page, date).getByRole('button', { name: 'Close' }).click();
@@ -125,7 +131,7 @@ test.describe('MH-14 UI: Receive updates', () => {
     await expect(page.getByText('has been changed.')).toHaveCount(0);
   });
 
-  test('the dietary requirements show the new list, or that they were all removed', async ({
+  test('the dietary requirements show the list as it is now, or none', async ({
     page,
     hiker,
     employeeRequest,
@@ -143,8 +149,8 @@ test.describe('MH-14 UI: Receive updates', () => {
     // Two changes of the same booking: two cards, the latest first.
     const cards = card(page, date);
     await expect(cards).toHaveCount(2);
-    await expect(detail(cards.nth(0), 'Dietary requirements')).toContainText('All removed');
-    await expect(detail(cards.nth(1), 'Dietary requirements')).toContainText(/vegan/i);
+    await expect(needsNow(cards.nth(0))).toContainText('None');
+    await expect(needsNow(cards.nth(1))).toContainText(/vegan/i);
     await expect(bell(page)).toHaveAccessibleName('Booking updates, 2 new');
   });
 
