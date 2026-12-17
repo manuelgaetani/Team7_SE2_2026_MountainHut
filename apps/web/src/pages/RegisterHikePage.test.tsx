@@ -1010,26 +1010,30 @@ describe('RegisterHikePage (MH-23)', () => {
   });
 
   describe('party members (R2)', () => {
-    it('allows only as many members as the party size leaves, and more once it grows', async () => {
+    it('raises the party size with each member added beyond it', async () => {
       stub();
       await openPage();
       addSize();
-      more();
+      expect(size()).toHaveValue('1');
+
       addMember('Marco', 'Bianchi');
-
-      const add = screen.getByRole('button', { name: TEXT.addAnotherMember });
-      expect(add).toBeDisabled();
-      expect(screen.getByText(new RegExp(TEXT.increaseSize))).toBeInTheDocument();
-
-      more();
-      expect(add).toBeEnabled();
+      expect(size()).toHaveValue('2');
+      addMember('Luca', 'Verdi');
+      expect(size()).toHaveValue('3');
+      expect(screen.getByRole('button', { name: TEXT.addAnotherMember })).toBeEnabled();
     });
 
-    it('allows no member with a party of one', async () => {
+    it('keeps the size when there is room for the member, and leaves it unspecified when not given', async () => {
       stub();
       await openPage();
+      addMember('Marco', 'Bianchi');
+      expect(screen.queryByLabelText(TEXT.size)).not.toBeInTheDocument();
+
       addSize();
-      expect(screen.getByRole('button', { name: TEXT.addMember })).toBeDisabled();
+      more(3);
+      expect(size()).toHaveValue('5');
+      addMember('Luca', 'Verdi');
+      expect(size()).toHaveValue('5');
     });
 
     it('lowers the minimum of the size again when a member is removed', async () => {

@@ -319,17 +319,25 @@ describe('ChangePartyDialog (MH-23 R5)', () => {
       await waitFor(() => expect(field(2, 'last name')).toHaveFocus());
       expect(sent(fetchMock)).toHaveLength(0);
     });
-    it('says to check the party when it has more members than its size allows', () => {
-      // A party stored before the rule, or changed elsewhere: no field of its own to mark.
+    it('raises a stored size that is too small for its members when they are edited', async () => {
+      // A party stored before the rule, or changed elsewhere.
       const fetchMock = stubPut();
       renderDialog(hike({ partySize: 2 }));
       fireEvent.change(field(2, 'phone'), { target: { value: '3470001111' } });
-      confirm();
 
-      expect(dialog().getByRole('alert')).toHaveTextContent(
-        'Check the party: there are more members than the party size allows.',
-      );
-      expect(sent(fetchMock)).toHaveLength(0);
+      expect(screen.getByLabelText(TEXT.size)).toHaveValue('3');
+      confirm();
+      await waitFor(() => expect(sent(fetchMock)).toHaveLength(1));
+    });
+  });
+
+  describe('size follows the members', () => {
+    it('raises the size when a member is added beyond it', () => {
+      stubPut();
+      renderDialog(hike({ partySize: 3 }));
+      fireEvent.click(dialog().getByRole('button', { name: TEXT.addMember }));
+
+      expect(screen.getByLabelText(TEXT.size)).toHaveValue('4');
     });
   });
 
