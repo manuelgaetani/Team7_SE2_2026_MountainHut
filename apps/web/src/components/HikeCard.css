@@ -1,4 +1,5 @@
-/* MH-20: a registered hike. Builds on .booking-card and .badge of MyBookingsPage.css. */
+/* MH-20: a registered hike. Builds on .booking-card and .badge of MyBookingsPage.css.
+   Only the labels are bold, in the dark ink so they stand out; the values keep the regular weight. */
 
 .hike-card__points {
   margin: 6px 0 0;
@@ -14,37 +15,16 @@
   border-top: 1px solid var(--line);
 }
 .hike-card__times dt {
-  color: var(--muted);
+  color: var(--ink);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .hike-card__times dd {
   margin: 4px 0 0;
   font-size: 15px;
-  font-weight: 600;
-}
-
-/* For the staff: the expected return of an open hike, the time to watch. */
-.hike-card__return {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  color: #fff;
-  background: var(--green-dark);
-  font-weight: 500;
-}
-.hike-card__return strong {
-  font-size: 18px;
-}
-/* With the return in its box, every time sits on the box's middle line, so the dates align. */
-.hike-card__times--watch dd {
-  display: flex;
-  align-items: center;
-  min-height: 36px;
+  font-weight: 400;
 }
 
 .hike-badge--planned {
@@ -126,18 +106,18 @@
   background: var(--tint);
 }
 .hike-card__hiker dt {
-  color: var(--muted);
+  color: var(--ink);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-/* The facts the staff act on: all in bold, the links in green. */
+/* The facts the staff act on: in regular weight under their bold labels, the links in green. */
 .hike-card__hiker dd {
   margin: 4px 0 0;
   color: var(--ink);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 .hike-card__hiker a {
@@ -156,9 +136,9 @@
 }
 .hike-card__party-title {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -176,7 +156,6 @@
 }
 .hike-card__party a {
   color: var(--green-dark);
-  font-weight: 600;
 }
 
 @media (max-width: 900px) {

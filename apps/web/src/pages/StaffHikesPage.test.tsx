@@ -10,7 +10,7 @@ const TEXT = {
   active: /Active/,
   planned: /Planned/,
   past: /Past/,
-  noneOut: 'No hiker is out right now.',
+  noActive: 'No active hikes at the moment.',
   nonePlanned: 'No hike is planned.',
   noMatch: 'No hike matches the search.',
   search: 'Search',
@@ -138,17 +138,8 @@ describe('StaffHikesPage (MH-20)', () => {
       'tel:+393339998888',
     );
     expect(card.getByText('Via Rifugio Tito Zilioli')).toBeVisible();
-    // The expected return of an open hike stands out, its time in bold.
-    const back = card.getByText('17:00', { selector: 'strong' }).closest('.hike-card__return');
-    expect(back).toHaveTextContent('Thursday 26 November 2026, 17:00');
-  });
-
-  it('keeps the expected return of a completed hike plain', async () => {
-    asStaff(() => json([hike({ completedAt: '2026-11-26T09:00:00.000Z' })]));
-    renderAt('/staff/hikes');
-    fireEvent.click(await screen.findByRole('tab', { name: TEXT.past }));
-    const card = screen.getAllByRole('article')[0];
-    expect(card.querySelector('.hike-card__return')).toBeNull();
+    // The expected return is written like the departure, under its label.
+    expect(card.getByText('Thursday 26 November 2026, 17:00')).toBeVisible();
   });
 
   it('shows a dash for the contacts a temporary hiker does not have', async () => {
@@ -205,7 +196,7 @@ describe('StaffHikesPage (MH-20)', () => {
     asStaff(() => json([chiaretto, soon]));
     renderAt('/staff/hikes');
     // Both hikes are planned, so the default Under way tab is empty until Planned is opened.
-    await screen.findByText(TEXT.noneOut);
+    await screen.findByText(TEXT.noActive);
     fireEvent.click(tab(TEXT.planned));
     await screen.findByRole('article', { name: 'Cima Vallelunga' });
     expect(titles()).toEqual(['Lago di Pilato', 'Cima Vallelunga']);
@@ -214,7 +205,7 @@ describe('StaffHikesPage (MH-20)', () => {
     expect(titles()).toEqual(['Cima Vallelunga']);
   });
 
-  it('asks for the hikes again one minute later', async () => {
+  it('asks for the hikes again 15 seconds later', async () => {
     // Every timer is faked here, so the refresh interval of the page can be moved on by hand;
     // promises are flushed by advanceTimersByTimeAsync instead of by the usual findBy* waits.
     vi.useFakeTimers({
@@ -225,13 +216,16 @@ describe('StaffHikesPage (MH-20)', () => {
     asStaff(() => json(++answers === 1 ? [out] : [out, soon]));
     renderAt('/staff/hikes');
 
-    // Enough for the session and the first list to arrive, far from the one minute of the refresh.
+    // Enough for the session and the first list to arrive, before the refresh.
     await vi.advanceTimersByTimeAsync(1_000);
     expect(answers).toBe(1);
     expect(titles()).toEqual(['Monte Vettore']);
     expect(tab(TEXT.planned)).toHaveTextContent('0');
 
-    await vi.advanceTimersByTimeAsync(60_000);
+    // Not yet at 14 seconds; the refresh at 15 has its answer by 16.
+    await vi.advanceTimersByTimeAsync(13_000);
+    expect(answers).toBe(1);
+    await vi.advanceTimersByTimeAsync(2_000);
 
     expect(answers).toBe(2);
     expect(tab(TEXT.planned)).toHaveTextContent('1');
@@ -242,7 +236,7 @@ describe('StaffHikesPage (MH-20)', () => {
   it('says when no hiker is out and no hike is planned', async () => {
     asStaff(() => json([past]));
     renderAt('/staff/hikes');
-    expect(await screen.findByText(TEXT.noneOut)).toBeInTheDocument();
+    expect(await screen.findByText(TEXT.noActive)).toBeInTheDocument();
     fireEvent.click(tab(TEXT.planned));
     expect(screen.getByText(TEXT.nonePlanned)).toBeInTheDocument();
   });
@@ -278,7 +272,7 @@ describe('StaffHikesPage (MH-20)', () => {
     );
     renderAt('/staff/hikes');
 
-    await screen.findByText('No hiker is out right now.');
+    await screen.findByText(TEXT.noActive);
     expect(tab(TEXT.active)).toHaveTextContent('0');
     expect(tab(TEXT.planned)).toHaveTextContent('0');
     expect(tab(TEXT.past)).toHaveTextContent('3');
@@ -387,7 +381,7 @@ describe('StaffHikesPage (MH-21)', () => {
   it('offers no check-in on the planned and the past hikes', async () => {
     asStaff(() => json([soon, past]));
     renderAt('/staff/hikes');
-    await screen.findByText(TEXT.noneOut);
+    await screen.findByText(TEXT.noActive);
     fireEvent.click(tab(TEXT.planned));
     expect(checkInOf('Lago di Pilato')).not.toBeInTheDocument();
     expect(screen.queryByText(/Due back/)).not.toBeInTheDocument();
@@ -449,7 +443,7 @@ describe('StaffHikesPage (MH-21)', () => {
       vi.setSystemTime(new Date(2026, 10, 26, 7, 59, 40));
       asStaff(() => json([bove]));
       renderAt('/staff/hikes');
-      expect(await screen.findByText(TEXT.noneOut)).toBeInTheDocument();
+      expect(await screen.findByText(TEXT.noActive)).toBeInTheDocument();
 
       act(() => vi.advanceTimersByTime(30_000));
       const card = within(await screen.findByRole('article', { name: 'Monte Bove' }));
@@ -554,7 +548,7 @@ describe('StaffHikesPage (MH-24)', () => {
     const closedAt = new Date(2026, 10, 26, 9, 50).toISOString();
     asStaff(() => json([{ ...corvo, completedAt: closedAt }]));
     renderAt('/staff/hikes');
-    expect(await screen.findByText(TEXT.noneOut)).toBeInTheDocument();
+    expect(await screen.findByText(TEXT.noActive)).toBeInTheDocument();
     fireEvent.click(tab(TEXT.past));
     const card = within(screen.getByRole('article', { name: 'Monte Corvo' }));
     expect(card.getAllByText('Completed')).toHaveLength(2);

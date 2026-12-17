@@ -10,7 +10,7 @@ const TEXT = {
   date: 'Thursday 10 December 2026',
   hikersOut: /^Hikers out today/,
   scheduled: /^Hikes scheduled/,
-  overdue: /^Overdue hikers today/,
+  overdue: /^Overdue hikers/,
   everyoneBack: 'Everyone is back.',
   lateHint: '2 hours or more past their expected return',
   nextSlot: /^Next slot/,
@@ -181,7 +181,7 @@ describe('HomePage', () => {
             hike({ id: 2 }),
             hike({ id: 3, departureTime: '17:00', returnTime: '19:00' }),
             hike({ id: 4, departureTime: '07:00', returnTime: '12:00' }),
-            // Late since yesterday: not counted on today's card.
+            // Overdue since yesterday: not out today, but still overdue.
             hike({ id: 5, departureDate: '2026-12-09', returnDate: '2026-12-09' }),
           ]),
       });
@@ -191,8 +191,9 @@ describe('HomePage', () => {
       await within(out).findByText('3');
       expect(out).toHaveAttribute('href', '/staff/hikes');
       expect(within(await card(TEXT.scheduled)).getByText('4')).toBeInTheDocument();
+      // Overdue: the one back at 12:00 today and the one of yesterday.
       const overdue = await card(TEXT.overdue);
-      expect(within(overdue).getByText('1')).toBeInTheDocument();
+      expect(within(overdue).getByText('2')).toBeInTheDocument();
       expect(overdue).toHaveTextContent(TEXT.lateHint);
       expect(overdue).toHaveClass('glance-card--alert');
     });

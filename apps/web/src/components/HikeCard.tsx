@@ -111,8 +111,6 @@ export function HikeCard({
   // The party changes until the departure (a planned hike is neither started nor closed).
   const changesParty = canChangeParty && state === 'PLANNED';
   const completes = canComplete && hike.completedAt === null;
-  // For the staff the expected return of an open hike is the time to watch, so it stands out.
-  const highlightReturn = hiker !== undefined && hike.completedAt === null;
   const showCheckIn = state === 'NO_CHECK_IN' && canCheckIn;
   // MH-25: the emergency details are for the warden, once the staff state of the hike is overdue.
   const showEmergency = canAccessEmergency && state === 'OVERDUE';
@@ -149,26 +147,14 @@ export function HikeCard({
           )}
         </div>
       </div>
-      <dl
-        className={
-          highlightReturn ? 'hike-card__times hike-card__times--watch' : 'hike-card__times'
-        }
-      >
+      <dl className="hike-card__times">
         <div>
           <dt>Departure</dt>
           <dd>{moment(hike.departureDate, hike.departureTime)}</dd>
         </div>
         <div>
           <dt>Expected return</dt>
-          <dd>
-            {highlightReturn ? (
-              <span className="hike-card__return">
-                {dateFull(fromIsoDate(hike.returnDate))}, <strong>{hike.returnTime}</strong>
-              </span>
-            ) : (
-              moment(hike.returnDate, hike.returnTime)
-            )}
-          </dd>
+          <dd>{moment(hike.returnDate, hike.returnTime)}</dd>
         </div>
         {hike.checkedInAt && (
           <div>

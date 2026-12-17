@@ -31,12 +31,16 @@ export function useMyHikes() {
   return useQuery({ queryKey: MY_HIKES_KEY, queryFn: fetchMyHikes });
 }
 
-// Every registered hike, for the staff. Refreshed every minute: the page stays open at the desk.
+// How often the staff pages ask for the hikes again: a hike registered, checked in or closed by a
+// hiker shows up at the desk within this time.
+const STAFF_HIKES_POLL_MS = 15 * 1000;
+
+// Every registered hike, for the staff (hikes page and home page): the pages stay open at the desk.
 export function useStaffHikes() {
   return useQuery({
     queryKey: STAFF_HIKES_KEY,
     queryFn: fetchStaffHikes,
-    refetchInterval: 60 * 1000,
+    refetchInterval: STAFF_HIKES_POLL_MS,
   });
 }
 

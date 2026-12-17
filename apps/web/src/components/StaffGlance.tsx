@@ -111,7 +111,7 @@ export function StaffGlance() {
         />
         <GlanceCard
           to={HIKES_PATH}
-          label="Overdue hikers today"
+          label="Overdue hikers"
           value={figures?.overdue}
           hint={
             figures && figures.overdue === 0

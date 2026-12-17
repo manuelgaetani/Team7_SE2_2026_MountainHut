@@ -23,7 +23,7 @@ const TABS: { id: StaffTab; label: string; empty: string; states: HikeState[] }[
   {
     id: 'ACTIVE',
     label: 'Active',
-    empty: 'No hiker is out right now.',
+    empty: 'No active hikes at the moment.',
     states: ['OVERDUE', 'LATE', 'NO_CHECK_IN', 'UNDER_WAY'],
   },
   { id: 'PLANNED', label: 'Planned', empty: 'No hike is planned.', states: ['PLANNED'] },
