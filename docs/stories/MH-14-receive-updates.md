@@ -48,6 +48,9 @@ Team decisions:
 - **What changed, as it was then.** `changes` holds the parts that changed, before and after, as JSON: a later change does not rewrite an older update. `booking` is read when the hiker asks, so it shows the booking as it is now.
 - **Only what can still be re-planned.** Updates of cancelled or rejected bookings, and of slots that have started, are not listed. They stay in the database.
 - **Not found for the others.** Closing an update that does not exist, is already closed or belongs to another hiker answers 404: a hiker cannot tell which updates of others exist.
+- **Read every 10 seconds.** A change made by the staff reaches the hiker within 10 seconds, without a push from the server: the staff alerts (MH-24) keep 30 seconds.
+- **The changes of the hiker at once.** Changing or cancelling a booking in this web app reads the bell again (`useBookings.ts`), so the hiker does not wait for the next read.
+- **Requirements as they are now.** Comparing two lists of chips is hard, so the card lists the requirements as they are after the change, under the other changes.
 - **Language.** All texts are in English.
 
 ## How it works
@@ -55,7 +58,7 @@ Team decisions:
 1. A change of a booking, by the hiker (`BookingsService.change`, MH-06) or by the staff (`ChangeStaffBooking`, MH-13), reads the booking before writing it (`BookingUpdatesRecorder.snapshot`): slot, people, tables and requirements.
 2. After writing, in the same unit of work, `BookingUpdatesRecorder.record` reads it again, compares the two with `bookingChanges` and, when something changed, stores a row in `booking_updates` with `changedBy` `HIKER` or `STAFF`.
 3. `NavBar` shows `BookingUpdatesBell` to a signed-in hiker, unless they must first replace a temporary password (MH-07).
-4. The bell reads the updates at once and then every 30 seconds, on every page (`GET /api/bookings/updates`).
+4. The bell reads the updates at once and then every 10 seconds, on every page (`GET /api/bookings/updates`). A hidden tab does not ask; it reads them as soon as it is shown again.
 5. New changes made by the staff raise one green toast for 30 seconds, once per browser tab (`sessionStorage`). **Show** opens the bell. My bookings is read again, so its cards show the new details.
 6. **Close** takes the update off the screen at once (`POST /api/bookings/updates/:id/dismiss`, which sets `dismissed_at`); if the API refuses, it comes back with an error toast.
 
@@ -115,10 +118,10 @@ curl -b cookies.txt -X POST http://localhost:3000/api/bookings/updates/12/dismis
 ## Web app
 
 - **Bell** (`BookingUpdatesBell`): "Booking updates" beside the account menu, on every page. A red dot and "1 new" count the open changes made by the staff.
-- **Card**: "Changed by the hut" or "Changed by you", when, the day and time of the booking, then the changed details as before → after (date, time, people, tables). For the dietary requirements it shows the new list, or "All removed". **See booking** opens My bookings (hidden on that page), **Close** removes the card.
+- **Card**: "Changed by the hut" or "Changed by you", when, the day and time of the booking, then the changed details as before → after (date, time, people, tables: "Table 3 → Table 1 (1 person), Table 5 (6 people)"). Under them, when the dietary requirements changed, "Dietary requirements now" lists them as they are now, as the booking shows them elsewhere, or "None". **See booking** opens `/bookings?booking=<id>`, also from that page: the tab of the booking opens, the card is scrolled into view, takes the focus and is ringed in green for a moment. **Close** removes the card.
 - **Toast**: "Your booking of Saturday 19 December has been changed.", or "2 of your bookings have been changed.", with **Show**.
 - **States**: "Loading your booking updates…", "No updates about your bookings.", and an error in the panel when the list cannot be read.
-- **Closing the panel**: `Escape`, a click outside or a new page.
+- **Closing the panel**: `Escape`, a click outside or any navigation, also a link to the page already open.
 - **Navigation bar**: with the bell the links no longer fit beside the account menu on a tablet, so the compact menu (☰) now shows up to 960px (it was 600px), for every user.
 
 ## Data model
@@ -152,7 +155,7 @@ Tables read: `bookings`, `slots`, `booking_tables`, `party_requirements`.
 | `apps/api/src/bookings/infrastructure/prisma-booking-updates.repository.ts`  | Prisma queries of the updates                                                |
 | `apps/api/src/bookings/presentation/booking-updates.controller.ts`           | `GET /api/bookings/updates`, `POST /api/bookings/updates/:id/dismiss`        |
 | `apps/api/src/bookings/application/confirmation-sender.ts`                   | `sendChange` can take the changes for the email (not used, see R7)           |
-| `apps/web/src/api/bookingUpdates.ts`, `useBookingUpdates.ts`                 | Requests and hooks, read every 30 seconds                                    |
+| `apps/web/src/api/bookingUpdates.ts`, `useBookingUpdates.ts`                 | Requests and hooks, read every 10 seconds                                    |
 | `apps/web/src/components/BookingUpdatesBell.tsx`                             | The bell of the hiker: cards and toast                                       |
 | `apps/web/src/components/AlertsMenu.tsx`                                     | Bell button and panel, shared with `HikeAlertsBell` (MH-24)                  |
 | `apps/web/src/lib/bookingUpdates.ts`                                         | The changed details and the toast as text                                    |
@@ -160,29 +163,31 @@ Tables read: `bookings`, `slots`, `booking_tables`, `party_requirements`.
 
 ## Testing
 
-| Spec                                                                             | Covers                                                                                                                                                           |
-| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api/src/bookings/domain/booking-changes.spec.ts`                           | What changed in slot, people, tables and requirements; the order of the lists is not a change                                                                    |
-| `apps/api/src/bookings/application/booking-updates-recorder.spec.ts`             | Stores what changed with who changed it; nothing when nothing changed                                                                                            |
-| `apps/api/src/bookings/application/list-booking-updates.spec.ts`                 | The open updates of the hiker of the user; forbidden without a hiker profile                                                                                     |
-| `apps/api/src/bookings/application/dismiss-booking-update.spec.ts`               | Closes the update of the hiker; 404 for any other                                                                                                                |
-| `apps/api/src/bookings/application/bookings.service.spec.ts`                     | The change of the hiker is stored inside the unit of work                                                                                                        |
-| `apps/api/src/bookings/application/change-staff-booking.spec.ts`                 | The change of the staff is stored inside the unit of work                                                                                                        |
-| `apps/api/src/bookings/application/confirmation-sender.spec.ts`                  | The changes are passed to the notifier                                                                                                                           |
-| `apps/api/src/bookings/infrastructure/prisma-booking-updates.repository.spec.ts` | The Prisma queries and the mapping to the API format                                                                                                             |
-| `apps/api/src/bookings/presentation/booking-updates.controller.spec.ts`          | 200, 204, 400, 403, 404 and the guards                                                                                                                           |
-| `apps/api/test/booking-updates.int-spec.ts`                                      | With PostgreSQL: changes of the staff and of the hiker stored and listed, nothing stored without changes, closing, cancelled bookings and started slots left out |
-| `apps/web/src/lib/bookingUpdates.test.ts`                                        | The changed details and the toast as text; a detail that reads the same is left out                                                                              |
-| `apps/web/src/lib/dates.test.ts`                                                 | `momentLabel`: today, yesterday or the day, with the time                                                                                                        |
-| `apps/web/src/components/BookingUpdatesBell.test.tsx`                            | Who gets the bell, the cards, the toast, closing an update and its errors                                                                                        |
+| Spec                                                                             | Covers                                                                                                                                                                     |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/bookings/domain/booking-changes.spec.ts`                           | What changed in slot, people, tables and requirements; the order of the lists is not a change                                                                              |
+| `apps/api/src/bookings/application/booking-updates-recorder.spec.ts`             | Stores what changed with who changed it; nothing when nothing changed                                                                                                      |
+| `apps/api/src/bookings/application/list-booking-updates.spec.ts`                 | The open updates of the hiker of the user; forbidden without a hiker profile                                                                                               |
+| `apps/api/src/bookings/application/dismiss-booking-update.spec.ts`               | Closes the update of the hiker; 404 for any other                                                                                                                          |
+| `apps/api/src/bookings/application/bookings.service.spec.ts`                     | The change of the hiker is stored inside the unit of work                                                                                                                  |
+| `apps/api/src/bookings/application/change-staff-booking.spec.ts`                 | The change of the staff is stored inside the unit of work                                                                                                                  |
+| `apps/api/src/bookings/application/confirmation-sender.spec.ts`                  | The changes are passed to the notifier                                                                                                                                     |
+| `apps/api/src/bookings/infrastructure/prisma-booking-updates.repository.spec.ts` | The Prisma queries and the mapping to the API format                                                                                                                       |
+| `apps/api/src/bookings/presentation/booking-updates.controller.spec.ts`          | 200, 204, 400, 403, 404 and the guards                                                                                                                                     |
+| `apps/api/test/booking-updates.int-spec.ts`                                      | With PostgreSQL: changes of the staff and of the hiker stored and listed, nothing stored without changes, closing, cancelled bookings and started slots left out           |
+| `apps/web/src/lib/bookingUpdates.test.ts`                                        | The changed details and the toast as text; a detail that reads the same is left out; "Table" before every table number, the people only for a split party                  |
+| `apps/web/src/lib/dates.test.ts`                                                 | `momentLabel`: today, yesterday or the day, with the time                                                                                                                  |
+| `apps/web/src/components/BookingUpdatesBell.test.tsx`                            | Who gets the bell, the cards (with "Dietary requirements now" and "None"), See booking to `?booking=<id>` also on My bookings, the toast, closing an update and its errors |
+| `apps/web/src/pages/MyBookingsPage.test.tsx` (See booking)                       | `?booking=<id>`: the tab of the booking, highlight, focus and scroll, again for the same link, nothing for an unknown booking                                              |
+| `apps/web/src/api/bookings.test.tsx`                                             | A change or a cancellation by the hiker reads the bell again at once                                                                                                       |
 
 ### Try it manually
 
 1. Sign in as a hiker and book a table.
 2. In another browser, sign in as an employee, open the floor plan of the slot and change the people of that reservation (MH-13).
-3. Within 30 seconds the hiker sees the toast; **Show** opens the bell with the change.
+3. Within 10 seconds the hiker sees the toast (at once if they switch to that window); **Show** opens the bell with the change.
 4. **Close** removes it, also after a reload.
-5. As the hiker, change the booking in My bookings (MH-06): the bell lists "Changed by you", without a toast.
+5. As the hiker, change the booking in My bookings (MH-06): the bell lists "Changed by you" at once, without a toast. Cancel a booking with open updates (MH-08): they leave the bell at once.
 
 ## Open points
 

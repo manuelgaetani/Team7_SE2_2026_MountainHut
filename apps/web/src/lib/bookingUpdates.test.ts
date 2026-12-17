@@ -19,8 +19,8 @@ describe('changedDetails', () => {
   it('shows a new slot as a date and a time', () => {
     const dinner = { date: '2026-12-20', startTime: '19:00', endTime: '21:00' };
     expect(changedDetails(update({ slot: { before: lunch, after: dinner } }))).toEqual([
-      { label: 'Date', before: 'Sat 19 Dec', after: 'Sun 20 Dec' },
-      { label: 'Time', before: '12:00–13:30', after: '19:00–21:00' },
+      { label: 'Date', before: ['Sat 19 Dec'], after: ['Sun 20 Dec'] },
+      { label: 'Time', before: ['12:00–13:30'], after: ['19:00–21:00'] },
     ]);
   });
 
@@ -31,7 +31,8 @@ describe('changedDetails', () => {
     ).toEqual(['Time']);
   });
 
-  it('shows the people and the table, or the tables with their people', () => {
+  // Each table is a part of its own: the card wraps between tables, never inside one.
+  it('shows the people and the tables, with their people when the party is split', () => {
     expect(
       changedDetails(
         update({
@@ -46,8 +47,8 @@ describe('changedDetails', () => {
         }),
       ),
     ).toEqual([
-      { label: 'People', before: '4', after: '5' },
-      { label: 'Tables', before: '2', after: '1 (4 people), 3 (1 person)' },
+      { label: 'People', before: ['4'], after: ['5'] },
+      { label: 'Tables', before: ['Table 2'], after: ['Table 1 (4 people)', 'Table 3 (1 person)'] },
     ]);
   });
 
@@ -62,7 +63,20 @@ describe('changedDetails', () => {
           },
         }),
       ),
-    ).toEqual([{ label: 'People', before: '4', after: '6' }]);
+    ).toEqual([{ label: 'People', before: ['4'], after: ['6'] }]);
+  });
+
+  it('names one table with "Table" on both sides', () => {
+    expect(
+      changedDetails(
+        update({
+          tables: {
+            before: [{ tableNumber: 3, assignedSeats: 4 }],
+            after: [{ tableNumber: 5, assignedSeats: 4 }],
+          },
+        }),
+      ),
+    ).toEqual([{ label: 'Table', before: ['Table 3'], after: ['Table 5'] }]);
   });
 
   it('leaves the requirements to the card', () => {

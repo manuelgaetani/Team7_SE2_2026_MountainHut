@@ -5,13 +5,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BookingResult, MyBooking, SlotSummary } from '@mountain-hut/shared';
 import { changeBooking, createBooking, fetchMyBookings, fetchSlots } from './bookings.ts';
 import { ApiError } from './client.ts';
-import { MY_BOOKINGS_KEY, SLOTS_KEY, useChangeBooking, useCreateBooking } from './useBookings.ts';
+import { BOOKING_UPDATES_KEY } from './useBookingUpdates.ts';
+import {
+  MY_BOOKINGS_KEY,
+  SLOTS_KEY,
+  useChangeBooking,
+  useCreateBooking,
+  useSendBookingChange,
+  useSendCancellation,
+} from './useBookings.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 const TEXT = {
   createBtn: 'Trigger create',
   changeBtn: 'Trigger change',
+  cancelBtn: 'Trigger cancel',
   ok: 'OK',
   err: 'ERR',
 } as const;
@@ -160,7 +169,7 @@ describe('Booking mutation hooks (QueryClient cache lifecycle)', () => {
     );
   }
 
-  it('useChangeBooking invalidates both bookings/me and slots on success', async () => {
+  it('useChangeBooking invalidates bookings/me, slots and the booking updates on success', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(json(sampleBookingResult)));
     vi.stubGlobal('fetch', fetchMock);
     const { invalidateSpy } = renderWithClient(<ChangeHarness />);
@@ -174,6 +183,40 @@ describe('Booking mutation hooks (QueryClient cache lifecycle)', () => {
     );
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: MY_BOOKINGS_KEY });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SLOTS_KEY });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: BOOKING_UPDATES_KEY });
+  });
+
+  // MH-14: the bell lists the change of the hiker, and drops a cancelled booking, at once.
+  function SendHarness() {
+    const sendChange = useSendBookingChange();
+    const sendCancellation = useSendCancellation();
+    return (
+      <div>
+        <button type="button" onClick={() => void sendChange(7, { partySize: 5 })}>
+          {TEXT.changeBtn}
+        </button>
+        <button type="button" onClick={() => void sendCancellation(7).catch(() => undefined)}>
+          {TEXT.cancelBtn}
+        </button>
+      </div>
+    );
+  }
+
+  it.each([
+    ['useSendBookingChange', TEXT.changeBtn],
+    ['useSendCancellation', TEXT.cancelBtn],
+  ])('%s invalidates bookings/me, slots and the booking updates', async (_hook, button) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 204 }))),
+    );
+    const { invalidateSpy } = renderWithClient(<SendHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledTimes(3));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: MY_BOOKINGS_KEY });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SLOTS_KEY });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: BOOKING_UPDATES_KEY });
   });
 
   it.each([409, 422])(

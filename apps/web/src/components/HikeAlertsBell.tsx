@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import {
   HIKE_OVERDUE_FIRST_HOUR,
   HIKE_OVERDUE_LAST_HOUR,
@@ -238,11 +238,10 @@ function OverdueDial({ hours }: { hours: number }) {
 
 interface AlertCardProps {
   card: Card;
-  showLink: boolean;
   onClose: (ids: number[]) => void;
 }
 
-function AlertCard({ card, showLink, onClose }: AlertCardProps) {
+function AlertCard({ card, onClose }: AlertCardProps) {
   const { alert, ids } = card;
   const overdue = alert.kind === 'OVERDUE';
   const titleId = `hike-alert-${alert.hike.id}-title`;
@@ -281,11 +280,14 @@ function AlertCard({ card, showLink, onClose }: AlertCardProps) {
             Call {hiker.phone}
           </a>
         )}
-        {showLink && (
-          <Link className="alerts-menu__action" to={STAFF_HIKES_PATH}>
-            See hikes
-          </Link>
-        )}
+        {/* MH-24: the card of this hike on the hikes page, also from that page. */}
+        <Link
+          className="alerts-menu__action"
+          to={`${STAFF_HIKES_PATH}?hike=${hike.id}`}
+          aria-describedby={titleId}
+        >
+          See hike
+        </Link>
         <button
           type="button"
           className="alerts-menu__action"
@@ -309,7 +311,6 @@ export function HikeAlertsBell() {
   const alertsQuery = useHikeAlerts(enabled);
   const dismiss = useDismissHikeAlerts();
   const toast = useToast();
-  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
 
   const show = useCallback(() => setOpen(true), []);
@@ -345,12 +346,7 @@ export function HikeAlertsBell() {
       ) : (
         <div className="alerts-menu__list">
           {cards.map((card) => (
-            <AlertCard
-              key={card.alert.hike.id}
-              card={card}
-              showLink={pathname !== STAFF_HIKES_PATH}
-              onClose={close}
-            />
+            <AlertCard key={card.alert.hike.id} card={card} onClose={close} />
           ))}
         </div>
       )}
