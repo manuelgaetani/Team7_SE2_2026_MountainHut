@@ -1,21 +1,20 @@
-import type { PartyRequirement } from '@mountain-hut/shared';
+import type { BookingSlotTime, BookingUpdateChanges, PartyRequirement } from '@mountain-hut/shared';
 import type { SeatAllocation } from './seat-allocation.js';
 
 // MH-14: a booking before and after a change, to tell the hiker what changed.
 export interface BookingSnapshot {
+  slot: BookingSlotTime;
   partySize: number;
   tables: SeatAllocation[];
   requirements: PartyRequirement[];
 }
 
-// Only the parts that changed are present: {} when nothing changed.
-export interface BookingChanges {
-  partySize?: { before: number; after: number };
-  tables?: { before: SeatAllocation[]; after: SeatAllocation[] };
-  requirements?: { before: PartyRequirement[]; after: PartyRequirement[] };
-}
+// Only the parts that changed are present: {} when nothing changed. The format of the API.
+export type BookingChanges = BookingUpdateChanges;
 
 const byText = (a: string, b: string): number => a.localeCompare(b);
+
+const slotKey = (s: BookingSlotTime): string => `${s.date} ${s.startTime}-${s.endTime}`;
 
 // The order of the tables and of the requirements is not a change.
 const tablesKey = (tables: SeatAllocation[]): string =>
@@ -32,6 +31,9 @@ const requirementsKey = (requirements: PartyRequirement[]): string =>
 
 export function bookingChanges(before: BookingSnapshot, after: BookingSnapshot): BookingChanges {
   const changes: BookingChanges = {};
+  if (slotKey(before.slot) !== slotKey(after.slot)) {
+    changes.slot = { before: before.slot, after: after.slot };
+  }
   if (before.partySize !== after.partySize) {
     changes.partySize = { before: before.partySize, after: after.partySize };
   }
