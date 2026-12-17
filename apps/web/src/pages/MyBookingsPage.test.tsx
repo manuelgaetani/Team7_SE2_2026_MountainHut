@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MyBooking } from '@mountain-hut/shared';
 import { hikerProfile, json, renderAt, stubApi, user } from '../test/app.tsx';
@@ -470,5 +470,68 @@ describe('MyBookingsPage', () => {
         'Sunday 6 December 2026 · 13:00–14:30 · 1 person',
       );
     });
+  });
+});
+
+// MH-14: "See booking" in the booking updates opens /bookings?booking=<id> at the card of that booking.
+describe('MyBookingsPage (MH-14, See booking)', () => {
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 15, 12, 0));
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    scrollIntoView.mockReset();
+    // jsdom has no scrollIntoView of its own.
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it('scrolls to the booking, highlights it and moves the focus there', async () => {
+    asHiker(() => json([confirmed, pending]));
+    renderAt('/bookings?booking=2');
+    await screen.findAllByRole('article');
+    const target = card('Sunday 6 December 2026');
+    expect(target).toHaveClass('booking-card--targeted');
+    expect(target).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(target);
+    expect(card('Saturday 21 November 2026')).not.toHaveClass('booking-card--targeted');
+  });
+
+  it('opens the Cancelled tab for a cancelled booking', async () => {
+    asHiker(() => json([confirmed, cancelled]));
+    renderAt('/bookings?booking=3');
+    expect(await screen.findByRole('tab', { name: TEXT.cancelled })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(card('Sunday 29 November 2026')).toHaveFocus();
+  });
+
+  it('scrolls again when the same link is followed again', async () => {
+    asHiker(() => json([confirmed, cancelled]));
+    const router = renderAt('/bookings?booking=1');
+    await screen.findAllByRole('article');
+    fireEvent.click(screen.getByRole('tab', { name: TEXT.cancelled }));
+
+    await act(() => router.navigate('/bookings?booking=1'));
+    expect(screen.getByRole('tab', { name: TEXT.upcoming })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the page as usual for a booking that is not in the list', async () => {
+    asHiker(() => json([confirmed]));
+    renderAt('/bookings?booking=99');
+    await screen.findAllByRole('article');
+    expect(card('Saturday 21 November 2026')).not.toHaveClass('booking-card--targeted');
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });

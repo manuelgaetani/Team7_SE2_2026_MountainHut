@@ -8,6 +8,7 @@ import {
   fetchMyBookings,
   fetchSlots,
 } from './bookings.ts';
+import { BOOKING_UPDATES_KEY } from './useBookingUpdates.ts';
 
 export const MY_BOOKINGS_KEY = ['bookings', 'me'] as const;
 // The booking page and the change dialog read the same list of slots.
@@ -35,11 +36,13 @@ export function useChangeBooking() {
   return useMutation({
     mutationFn: ({ id, input }: { id: number; input: ChangeBookingInput }) =>
       changeBooking(id, input),
-    // The booking and the free seats of the slots have changed.
+    // The booking and the free seats of the slots have changed, and the bell lists the change at
+    // once (MH-14), without waiting for its next read.
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY }),
         queryClient.invalidateQueries({ queryKey: SLOTS_KEY }),
+        queryClient.invalidateQueries({ queryKey: BOOKING_UPDATES_KEY }),
       ]),
   });
 }
@@ -52,9 +55,11 @@ export function useSendBookingChange() {
       try {
         return await changeBooking(id, input);
       } finally {
+        // MH-14: the bell too, at once: a change is listed, a cancelled booking leaves it.
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY }),
           queryClient.invalidateQueries({ queryKey: SLOTS_KEY }),
+          queryClient.invalidateQueries({ queryKey: BOOKING_UPDATES_KEY }),
         ]);
       }
     },
@@ -70,9 +75,11 @@ export function useSendCancellation() {
       try {
         return await cancelBooking(id);
       } finally {
+        // MH-14: the bell too, at once: a change is listed, a cancelled booking leaves it.
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY }),
           queryClient.invalidateQueries({ queryKey: SLOTS_KEY }),
+          queryClient.invalidateQueries({ queryKey: BOOKING_UPDATES_KEY }),
         ]);
       }
     },

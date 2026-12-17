@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, Navigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import type { MyBooking } from '@mountain-hut/shared';
 import { useCurrentUser } from '../api/useAuth.ts';
 import { useMyBookings, useSendCancellation } from '../api/useBookings.ts';
@@ -20,6 +20,9 @@ const TABS: { id: Tab; label: string; empty: string }[] = [
 const inTab = (booking: MyBooking, tab: Tab): boolean =>
   (booking.status === 'CANCELLED') === (tab === 'cancelled');
 
+// MH-14: the booking a link asks for, e.g. "See booking" in the booking updates: /bookings?booking=7.
+const BOOKING_PARAM = 'booking';
+
 function MyBookingsList() {
   const bookingsQuery = useMyBookings();
   const [tab, setTab] = useState<Tab>('upcoming');
@@ -29,6 +32,31 @@ function MyBookingsList() {
   const [pendingCancel, setPendingCancel] = useState<ReadonlySet<number>>(new Set());
   const sendCancellation = useSendCancellation();
   const toast = useToast();
+  const { key } = useLocation();
+  const [params] = useSearchParams();
+  const wanted = params.get(BOOKING_PARAM);
+
+  // Once per visit, as soon as the bookings are read: the tab of the booking the link asks for
+  // opens and its card is highlighted. A new click on the same link is a new visit.
+  const [handledVisit, setHandledVisit] = useState<string | null>(null);
+  const [target, setTarget] = useState<{ bookingId: number; visit: string } | null>(null);
+  if (bookingsQuery.data && handledVisit !== key) {
+    setHandledVisit(key);
+    const booking = bookingsQuery.data.find((b) => String(b.id) === wanted);
+    if (booking) {
+      setTab(TABS.find((t) => inTab(booking, t.id))?.id ?? 'upcoming');
+      setTarget({ bookingId: booking.id, visit: key });
+    }
+  }
+
+  // The card is on the screen now: scroll to it and take the focus there.
+  useEffect(() => {
+    if (!target) return;
+    const card = document.getElementById(`booking-${target.bookingId}`);
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+    card?.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    card?.focus({ preventScroll: true });
+  }, [target]);
 
   const setPending = (id: number, pending: boolean) =>
     setPendingCancel((ids) => {
@@ -110,7 +138,12 @@ function MyBookingsList() {
         ) : (
           <div className="my-bookings__list">
             {shown.map((b) => (
-              <MyBookingCard key={b.id} booking={b} onCancel={() => setCancelling(b)} />
+              <MyBookingCard
+                key={b.id}
+                booking={b}
+                onCancel={() => setCancelling(b)}
+                targeted={b.id === target?.bookingId}
+              />
             ))}
           </div>
         )}

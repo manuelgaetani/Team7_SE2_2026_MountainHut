@@ -728,17 +728,13 @@ a.button-primary {
   line-height: 1.7;
 }
 
-/* On phones the top bar stays on one row with a hamburger button opening the section links. */
-@media (max-width: 600px) {
-  .site-header {
-    padding: 8px 16px;
-  }
-
+/* On phones and tablets the top bar stays on one row with a hamburger button opening the section
+   links: they would wrap beside the bell and the account menu. */
+@media (max-width: 960px) {
   .nav {
     position: relative;
     flex-wrap: nowrap;
-    min-height: 54px;
-    gap: 10px;
+    gap: 16px;
   }
 
   .nav-toggle {
@@ -796,8 +792,23 @@ a.button-primary {
 
   .nav-actions {
     flex-wrap: nowrap;
-    gap: 8px;
     margin-left: auto;
+  }
+}
+
+/* Phones: a lower bar with smaller controls. */
+@media (max-width: 600px) {
+  .site-header {
+    padding: 8px 16px;
+  }
+
+  .nav {
+    min-height: 54px;
+    gap: 10px;
+  }
+
+  .nav-actions {
+    gap: 8px;
   }
 
   .profile-menu__name {

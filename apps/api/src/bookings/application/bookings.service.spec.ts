@@ -4,6 +4,7 @@ import type { Mock } from 'vitest';
 import { AppConfig } from '../../config/app-config.js';
 import { UnitOfWork } from '../../shared-kernel/unit-of-work.js';
 import { MIN_LEAD_MS } from '../domain/booking-policy.js';
+import { BookingUpdatesRecorder } from './booking-updates-recorder.js';
 import { BookingsRepository } from './bookings.repository.port.js';
 import { BookingsService } from './bookings.service.js';
 import { ConfirmationSender } from './confirmation-sender.js';
@@ -738,6 +739,28 @@ describe('BookingsService', () => {
         await expect(service.change(1, 9, { partySize: 11 })).rejects.toThrow();
         expect(confirmationSender.sendChange).not.toHaveBeenCalled();
       });
+    });
+
+    // MH-14: the change is stored for the hiker, read before the writes and after them.
+    it('stores the change for the hiker inside the unit of work (MH-14)', async () => {
+      const before = { partySize: 2 };
+      const recorder = { snapshot: vi.fn().mockResolvedValue(before), record: vi.fn() };
+      const withUpdates = new BookingsService(
+        uow as unknown as UnitOfWork,
+        repo as unknown as BookingsRepository,
+        confirmationSender as unknown as ConfirmationSender,
+        config as AppConfig,
+        recorder as unknown as BookingUpdatesRecorder,
+      );
+
+      await withUpdates.change(1, 9, { partySize: 3 });
+
+      expect(recorder.snapshot).toHaveBeenCalledWith(9);
+      expect(recorder.snapshot.mock.invocationCallOrder[0]).toBeLessThan(
+        repo.deleteBookingTables.mock.invocationCallOrder[0]!,
+      );
+      expect(recorder.record).toHaveBeenCalledWith(9, 'HIKER', before);
+      expect(calledInRun(recorder.record)).toBe(true);
     });
   });
 });

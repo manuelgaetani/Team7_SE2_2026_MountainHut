@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router';
 import type { AuthUser } from '@mountain-hut/shared';
 import { isStaff, ROLE_LABEL } from '../api/roles.ts';
 import { useCurrentUser } from '../api/useAuth.ts';
+import { BookingUpdatesBell } from './BookingUpdatesBell.tsx';
 import { HikeAlertsBell } from './HikeAlertsBell.tsx';
 import { useSignOut } from './useSignOut.ts';
 
@@ -183,8 +184,9 @@ export function NavBar() {
       );
       account = (
         <>
-          {/* MH-24: the alerts about overdue hikers, for the staff. */}
-          {isStaff(user) && <HikeAlertsBell />}
+          {/* The alerts about overdue hikers for the staff (MH-24), the booking updates for the
+              hikers (MH-14). */}
+          {isStaff(user) ? <HikeAlertsBell /> : <BookingUpdatesBell user={user} />}
           <ProfileMenu user={user} />
         </>
       );
