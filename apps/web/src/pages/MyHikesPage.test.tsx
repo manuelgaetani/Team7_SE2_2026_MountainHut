@@ -559,3 +559,103 @@ describe('MyHikesPage (MH-21)', () => {
     expect(within(card('Monte Bove')).getByText(MH21.noCheckIn)).toBeVisible();
   });
 });
+
+describe('MyHikesPage, changing the party (MH-23 R5)', () => {
+  const PARTY_URL = (id: number) => `/api/hikes/${id}/party`;
+  const luca = { firstName: 'Luca', lastName: 'Verdi', phone: null };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 26, 10, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  // The list as the server keeps it: the PUT replaces the party of the hike with its body.
+  function serverWith(hikes: RegisteredHike[], answer?: () => Response) {
+    let list = hikes;
+    // The mock, known once stubApi has made it: each answer reads the body of the last PUT.
+    const server: { fetchMock?: ReturnType<typeof stubApi> } = {};
+    const handlers: Record<string, () => Response> = {
+      '/api/auth/me': () => json(user),
+      [MINE_URL]: () => json(list),
+    };
+    for (const h of hikes) {
+      handlers[PARTY_URL(h.id)] =
+        answer ??
+        (() => {
+          const call = server.fetchMock?.mock.calls.findLast(([url]) => url === PARTY_URL(h.id));
+          const body = JSON.parse(call?.[1]?.body as string) as Partial<RegisteredHike>;
+          const changed = {
+            ...h,
+            partySize: body.partySize ?? null,
+            partyMembers: (body.partyMembers ?? []).map((m) => ({ ...m, phone: m.phone ?? null })),
+          };
+          list = list.map((x) => (x.id === h.id ? changed : x));
+          return json(changed);
+        });
+    }
+    server.fetchMock = stubApi(handlers);
+    return server.fetchMock;
+  }
+
+  const modify = (name: string) =>
+    within(card(name)).queryByRole('button', { name: 'Modify party' });
+
+  it('offers it on the planned hikes only', async () => {
+    serverWith([soon, underWay]);
+    renderAt('/hikes');
+    await screen.findByRole('article', { name: 'Monte Vettore' });
+
+    expect(modify('Monte Vettore')).toBeVisible();
+    expect(modify('Lago di Pilato')).not.toBeInTheDocument();
+  });
+
+  it('changes the party of a planned hike and shows the new one on its card', async () => {
+    const fetchMock = serverWith([{ ...soon, partySize: 2, partyMembers: [luca] }]);
+    renderAt('/hikes');
+    await screen.findByRole('article', { name: 'Monte Vettore' });
+
+    fireEvent.click(modify('Monte Vettore')!);
+    const dialog = within(screen.getByRole('dialog', { name: 'Modify party' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'More guests' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Add another member' }));
+    fireEvent.change(dialog.getByLabelText('Member 2 first name'), {
+      target: { value: 'Giulia' },
+    });
+    fireEvent.change(dialog.getByLabelText('Member 2 last name'), { target: { value: 'Neri' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Confirm changes' }));
+
+    expect(await screen.findByText('Party updated: Monte Vettore.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const vettore = within(card('Monte Vettore'));
+    expect(vettore.getByText('3 people')).toBeVisible();
+    const members = within(vettore.getByRole('group', { name: 'Party members' }));
+    expect(members.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Luca Verdi',
+      'Giulia Neri',
+    ]);
+    const put = fetchMock.mock.calls.find(([url]) => url === PARTY_URL(2));
+    expect(put?.[1]).toMatchObject({ method: 'PUT' });
+  });
+
+  it('keeps the dialog open with the reason when the hike has started meanwhile (422)', async () => {
+    serverWith([soon], () =>
+      json({ message: 'The party can be changed only before the planned departure' }, 422),
+    );
+    renderAt('/hikes');
+    await screen.findByRole('article', { name: 'Monte Vettore' });
+
+    fireEvent.click(modify('Monte Vettore')!);
+    const dialog = within(screen.getByRole('dialog', { name: 'Modify party' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Add the party size' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Confirm changes' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'The party can be changed only before the planned departure',
+    );
+  });
+});

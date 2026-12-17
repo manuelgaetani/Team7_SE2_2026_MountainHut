@@ -79,6 +79,7 @@ function MyHikesList() {
                 state={state}
                 canCheckIn
                 canComplete
+                canChangeParty
                 now={nowDate}
               />
             ))}
@@ -91,6 +92,7 @@ function MyHikesList() {
 
 // MH-20: the hikes the hiker has registered, in the personal area.
 // MH-22: from here the hiker confirms the safe arrival, or cancels a hike not started yet.
+// MH-23 R5: and changes the party of a hike not started yet.
 export function MyHikesPage() {
   const { data: user, isPending } = useCurrentUser();
 

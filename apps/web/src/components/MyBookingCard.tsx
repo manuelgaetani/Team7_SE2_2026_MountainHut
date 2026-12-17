@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { MyBooking, MyBookingStatus } from '@mountain-hut/shared';
 import { CHANGE_LEAD_HOURS, isChangeOpen } from '../lib/bookingChange.ts';
 import { dateFull, fromIsoDate, monthShort } from '../lib/dates.ts';
+import { useFocusOnClose } from '../lib/useFocusOnClose.ts';
 import { RequirementLine } from './RequirementLine.tsx';
 import { ModifyBookingDialog } from './ModifyBookingDialog.tsx';
 
@@ -52,6 +53,8 @@ export function MyBookingCard({ booking, onCancel }: MyBookingCardProps) {
   // Within 48 hours of the slot the API refuses every change (MH-06).
   const changeable = active && isChangeOpen(booking.date, booking.startTime);
   const [modifying, setModifying] = useState(false);
+  const modifyRef = useRef<HTMLButtonElement>(null);
+  useFocusOnClose(modifying, modifyRef);
 
   return (
     <article className="booking-card" aria-labelledby={titleId}>
@@ -78,6 +81,7 @@ export function MyBookingCard({ booking, onCancel }: MyBookingCardProps) {
         {active && (
           <div className="booking-card__actions">
             <button
+              ref={modifyRef}
               type="button"
               className="pill pill--outline"
               aria-label={`Modify booking of ${title}`}

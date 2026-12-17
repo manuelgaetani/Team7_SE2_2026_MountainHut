@@ -23,6 +23,28 @@
 .hike-card__times dd {
   margin: 4px 0 0;
   font-size: 15px;
+  font-weight: 600;
+}
+
+/* For the staff: the expected return of an open hike, the time to watch. */
+.hike-card__return {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--green-dark);
+  font-weight: 500;
+}
+.hike-card__return strong {
+  font-size: 18px;
+}
+/* With the return in its box, every time sits on the box's middle line, so the dates align. */
+.hike-card__times--watch dd {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
 }
 
 .hike-badge--planned {
@@ -42,6 +64,22 @@
   color: var(--muted);
 }
 
+/* MH-24: an open hike after its expected return. Late like a hike without a check-in; overdue
+   (2 hours after the return, the staff are alerted) in full red, the card framed in red. */
+.hike-badge--late {
+  background: #fbe0d6;
+  color: #9a3412;
+}
+.hike-badge--overdue {
+  background: var(--error);
+  color: #fff;
+}
+.booking-card.hike-card--overdue {
+  border-color: #e9b8ad;
+  background: #fff8f6;
+  box-shadow: 0 0 0 3px #fbe6e1;
+}
+
 /* MH-21: how long is left until the expected return, beside the state badge. */
 .hike-card__due {
   color: var(--muted);
@@ -49,6 +87,9 @@
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
+}
+.hike-card__due--late {
+  color: var(--error);
 }
 
 /* MH-21: the check-in of a hike started without one. */
@@ -89,12 +130,49 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* The facts the staff act on: all in bold, the links in green. */
 .hike-card__hiker dd {
   margin: 4px 0 0;
-  font-size: 14px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 .hike-card__hiker a {
+  color: var(--green-dark);
+}
+/* The emergency contact: the name, then the number to call on its own line. */
+.hike-card__contact-name {
+  display: block;
+}
+
+/* MH-23: the other people of the party (the party size is with the times above). */
+.hike-card__party {
+  margin: 14px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.hike-card__party-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hike-card__party ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hike-card__party li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.hike-card__party a {
   color: var(--green-dark);
   font-weight: 600;
 }
@@ -110,4 +188,19 @@
   .hike-card__hiker {
     grid-template-columns: 1fr;
   }
+}
+
+/* MH-22, MH-23: the actions of the hiker at the bottom of the card, on the right (Modify party,
+   then Cancel hike or Confirm safe arrival). An error of the closing action takes a row of its own. */
+.hike-card__actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  margin-top: 14px;
+}
+.hike-card__actions > .hike-card__complete {
+  margin-top: 0;
+}
+.hike-card__actions > .pill--outline {
+  color: var(--green-dark);
 }
