@@ -1,5 +1,6 @@
+import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { RegisteredHike } from '@mountain-hut/shared';
+import type { RegisteredHike, UpdateHikePartyInput } from '@mountain-hut/shared';
 import {
   checkInHike,
   completeHike,
@@ -7,6 +8,7 @@ import {
   fetchPredefinedHikes,
   fetchStaffHikes,
   registerHike,
+  updateHikeParty,
 } from './hikes.ts';
 
 const PREDEFINED_HIKES_KEY = ['hikes', 'predefined'] as const;
@@ -73,4 +75,42 @@ export function useCompleteHike() {
       void queryClient.invalidateQueries({ queryKey: MY_HIKES_KEY });
     },
   });
+}
+
+// MH-23 R5: the changed hike replaces the old one in the hiker's list at once; both lists are then
+// read again, also after a refusal (e.g. 422 once the hike has started), so they show it as it is.
+export function useUpdateHikeParty() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: UpdateHikePartyInput }) =>
+      updateHikeParty(id, input),
+    onSuccess: (changed) => {
+      queryClient.setQueryData<RegisteredHike[]>(MY_HIKES_KEY, (hikes) =>
+        hikes?.map((hike) => (hike.id === changed.id ? changed : hike)),
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: MY_HIKES_KEY });
+      void queryClient.invalidateQueries({ queryKey: STAFF_HIKES_KEY });
+    },
+  });
+}
+
+// MH-23 R5: sends a party outside of a mounted dialog, e.g. from the Undo of a toast after the
+// dialog closed. Both lists are read again either way.
+export function useSendHikeParty() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (id: number, input: UpdateHikePartyInput) => {
+      try {
+        return await updateHikeParty(id, input);
+      } finally {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: MY_HIKES_KEY }),
+          queryClient.invalidateQueries({ queryKey: STAFF_HIKES_KEY }),
+        ]);
+      }
+    },
+    [queryClient],
+  );
 }

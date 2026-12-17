@@ -3,7 +3,14 @@ import { MAX_DB_INT } from '@mountain-hut/shared';
 import type { PredefinedHike } from '@mountain-hut/shared';
 import { TransactionContext } from '../../infrastructure/prisma/transaction-context.js';
 import { HikesRepository } from '../application/hikes.repository.port.js';
-import type { Hike, HikeWithHiker, LocalMoment, NewHike } from '../domain/hike.js';
+import type {
+  Hike,
+  HikeParty,
+  HikeWithHiker,
+  LocalMoment,
+  NewHike,
+  PartyMember,
+} from '../domain/hike.js';
 
 interface HikeRow {
   id: number;
@@ -17,7 +24,27 @@ interface HikeRow {
   checkedInAt: Date | null;
   completedAt: Date | null;
   cancelled: boolean;
+  partySize: number | null;
+  // Read only where the hike is returned (see WITH_PARTY): the overlap check needs none.
+  partyMembers?: PartyMember[];
 }
+
+// MH-23: the members of the party, in the order the hiker gave them.
+const WITH_PARTY = {
+  partyMembers: {
+    select: { firstName: true, lastName: true, phone: true },
+    orderBy: { position: 'asc' as const },
+  },
+};
+
+// MH-23: the rows of the members, numbered in the order given.
+const memberRows = (members: PartyMember[]) =>
+  members.map((m, position) => ({
+    position,
+    firstName: m.firstName,
+    lastName: m.lastName,
+    phone: m.phone,
+  }));
 
 // The columns are TIMESTAMP without time zone holding the hut's local time: Prisma maps them to
 // JS Dates in UTC with the same wall clock (as db-time.ts does for the slots).
@@ -37,6 +64,8 @@ const toHike = (row: HikeRow): Hike => ({
   // TIMESTAMPTZ: a real instant, sent as an ISO timestamp.
   completedAt: row.completedAt?.toISOString() ?? null,
   cancelled: row.cancelled,
+  partySize: row.partySize,
+  partyMembers: row.partyMembers ?? [],
 });
 
 // Range of a Postgres INTEGER key: an id outside it cannot exist, and Prisma would fail on it.
@@ -95,7 +124,11 @@ export class PrismaHikesRepository extends HikesRepository {
         passagePoints: hike.passagePoints,
         departureAt: toDbMoment(hike.departureAt),
         returnAt: toDbMoment(hike.returnAt),
+        partySize: hike.partySize ?? null,
+        // MH-23: stored with the hike in the same statement, in the order given.
+        partyMembers: { create: memberRows(hike.partyMembers ?? []) },
       },
+      include: WITH_PARTY,
     });
     return toHike(row);
   }
@@ -103,12 +136,29 @@ export class PrismaHikesRepository extends HikesRepository {
   async lockHike(id: number): Promise<Hike | null> {
     if (!isDbId(id)) return null;
     await this.db().$queryRaw`SELECT id FROM hikes WHERE id = ${id} FOR UPDATE`;
-    const row = await this.db().hike.findUnique({ where: { id } });
+    const row = await this.db().hike.findUnique({ where: { id }, include: WITH_PARTY });
     return row ? toHike(row) : null;
   }
 
   async complete(id: number, completedAt: Date, cancelled: boolean): Promise<Hike> {
-    const row = await this.db().hike.update({ where: { id }, data: { completedAt, cancelled } });
+    const row = await this.db().hike.update({
+      where: { id },
+      data: { completedAt, cancelled },
+      include: WITH_PARTY,
+    });
+    return toHike(row);
+  }
+
+  async replaceParty(id: number, party: HikeParty): Promise<Hike> {
+    const row = await this.db().hike.update({
+      where: { id },
+      data: {
+        partySize: party.partySize,
+        // The old members go and the new ones come, in the same statement.
+        partyMembers: { deleteMany: {}, create: memberRows(party.partyMembers) },
+      },
+      include: WITH_PARTY,
+    });
     return toHike(row);
   }
 
@@ -116,6 +166,7 @@ export class PrismaHikesRepository extends HikesRepository {
     if (!isDbId(hikerId)) return [];
     const rows = await this.db().hike.findMany({
       where: { hikerId },
+      include: WITH_PARTY,
       orderBy: [{ departureAt: 'desc' }, { id: 'desc' }],
     });
     return rows.map(toHike);
@@ -124,6 +175,7 @@ export class PrismaHikesRepository extends HikesRepository {
   async findAllWithHiker(): Promise<HikeWithHiker[]> {
     const rows = await this.db().hike.findMany({
       include: {
+        ...WITH_PARTY,
         hiker: {
           select: {
             id: true,
@@ -150,7 +202,7 @@ export class PrismaHikesRepository extends HikesRepository {
 
   async findById(id: number): Promise<Hike | null> {
     if (!isDbId(id)) return null;
-    const row = await this.db().hike.findUnique({ where: { id } });
+    const row = await this.db().hike.findUnique({ where: { id }, include: WITH_PARTY });
     return row ? toHike(row) : null;
   }
 
