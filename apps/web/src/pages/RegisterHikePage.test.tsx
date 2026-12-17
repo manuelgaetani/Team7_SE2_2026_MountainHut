@@ -936,7 +936,7 @@ describe('RegisterHikePage (MH-23)', () => {
       await openPage();
       addSize();
 
-      expect(size()).toHaveTextContent('1');
+      expect(size()).toHaveValue('1');
       expect(screen.getByText(TEXT.sizeHint)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: TEXT.fewer })).toBeDisabled();
       await waitFor(() => expect(screen.getByRole('button', { name: TEXT.more })).toHaveFocus());
@@ -975,8 +975,24 @@ describe('RegisterHikePage (MH-23)', () => {
       addSize();
       more(MAX_HIKE_PARTY_SIZE - 1);
 
-      expect(size()).toHaveTextContent(String(MAX_HIKE_PARTY_SIZE));
+      expect(size()).toHaveValue(String(MAX_HIKE_PARTY_SIZE));
       expect(screen.getByRole('button', { name: TEXT.more })).toBeDisabled();
+    });
+
+    it('lets the size be typed, kept between the members plus the hiker and the maximum', async () => {
+      stub();
+      await openPage();
+      addMember('Marco', 'Bianchi');
+      addMember('Luca', 'Verdi');
+      addSize();
+      expect(size()).toHaveValue('3');
+
+      fireEvent.change(size(), { target: { value: '12' } });
+      expect(size()).toHaveValue('12');
+      fireEvent.change(size(), { target: { value: '99' } });
+      expect(size()).toHaveValue(String(MAX_HIKE_PARTY_SIZE));
+      fireEvent.change(size(), { target: { value: '1' } });
+      expect(size()).toHaveValue('3');
     });
 
     it('starts the size from the members already given, plus the hiker', async () => {
@@ -987,7 +1003,7 @@ describe('RegisterHikePage (MH-23)', () => {
 
       addSize();
 
-      expect(size()).toHaveTextContent('3');
+      expect(size()).toHaveValue('3');
       // Fewer people than the members given is not possible.
       expect(screen.getByRole('button', { name: TEXT.fewer })).toBeDisabled();
     });

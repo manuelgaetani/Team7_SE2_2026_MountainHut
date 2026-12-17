@@ -132,7 +132,7 @@ describe('ChangePartyDialog (MH-23 R5)', () => {
 
       expect(dialog().getByText('Monte Vettore')).toBeVisible();
       expect(dialog().getByText(TEXT.subtitle)).toBeVisible();
-      expect(screen.getByLabelText(TEXT.size)).toHaveTextContent('3');
+      expect(screen.getByLabelText(TEXT.size)).toHaveValue('3');
       expect(field(1, 'first name')).toHaveValue('Marco');
       expect(field(1, 'last name')).toHaveValue('Bianchi');
       expect(field(1, 'phone')).toHaveValue('+39 333 999 8888');
@@ -346,7 +346,7 @@ describe('ChangePartyDialog (MH-23 R5)', () => {
 
       expect(await dialog().findByRole('alert')).toHaveTextContent(message);
       expect(onClose).not.toHaveBeenCalled();
-      expect(screen.getByLabelText(TEXT.size)).toHaveTextContent('4');
+      expect(screen.getByLabelText(TEXT.size)).toHaveValue('4');
     });
   });
 
@@ -389,7 +389,7 @@ describe('ChangePartyDialog (MH-23 R5)', () => {
       fireEvent.keyDown(document, { key: 'Escape' });
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(dialog().queryByText(TEXT.discardTitle)).not.toBeInTheDocument();
-      expect(screen.getByLabelText(TEXT.size)).toHaveTextContent('4');
+      expect(screen.getByLabelText(TEXT.size)).toHaveValue('4');
       expect(onClose).not.toHaveBeenCalled();
     });
 
