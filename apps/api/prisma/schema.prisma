@@ -148,6 +148,7 @@ model Booking {
   tables        BookingTable[]
   requirements  PartyRequirement[]
   notifications Notification[]
+  updates       BookingUpdate[]
 
   // A partial unique index on (hikerId, slotId) ignores rejected and cancelled bookings: see the
   // one_booking_per_slot and one_booking_per_slot_ignores_cancelled migrations.
@@ -183,6 +184,31 @@ model PartyRequirement {
 
   @@index([bookingId])
   @@map("party_requirements")
+}
+
+// MH-14: who changed a booking. STAFF: an employee or the warden (MH-13). HIKER: its hiker (MH-06).
+enum BookingChangedBy {
+  STAFF
+  HIKER
+
+  @@map("booking_changed_by")
+}
+
+// MH-14: a change of a booking, shown to its hiker until they close it.
+model BookingUpdate {
+  id          Int              @id @default(autoincrement())
+  bookingId   Int              @map("booking_id")
+  changedBy   BookingChangedBy @map("changed_by")
+  // Only the parts that changed, before and after (BookingUpdateChanges in @mountain-hut/shared).
+  changes     Json
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  // When the hiker closed it: null while it is shown.
+  dismissedAt DateTime?        @map("dismissed_at") @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@map("booking_updates")
 }
 
 enum NotificationType {
