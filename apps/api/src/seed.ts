@@ -320,11 +320,25 @@ const PREDEFINED_HIKES = [
   },
 ];
 
-// Demo anchor date: Monday 7 December 2026. All demo slots, menus, bookings and hikes are
-// positioned relative to this date (7 December onwards for active/upcoming demo scenarios).
-const DEMO_YEAR = 2026;
-const DEMO_MONTH_INDEX = 11; // December (0-based)
-const DEMO_DAY = 7;
+// Demo anchor date: today on the hut's wall clock, or the day given in DEMO_ANCHOR_DATE
+// (YYYY-MM-DD). All demo slots, menus, bookings and hikes are positioned relative to it: day 0
+// has the active hikes and the bookings of the demo, day 1 the planned hikes.
+const anchorParts = (): [number, number, number] => {
+  const given = process.env.DEMO_ANCHOR_DATE;
+  if (given && /^\d{4}-\d{2}-\d{2}$/.test(given)) {
+    const [y, m, d] = given.split('-').map(Number);
+    return [y, m - 1, d];
+  }
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: process.env.BOOKING_TIMEZONE || 'Europe/Rome',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const [y, m, d] = today.split('-').map(Number);
+  return [y, m - 1, d];
+};
+const [DEMO_YEAR, DEMO_MONTH_INDEX, DEMO_DAY] = anchorParts();
 
 // Prisma reads the @db.Date and @db.Time columns as Dates in UTC.
 const dayAt = (offset: number): Date =>
