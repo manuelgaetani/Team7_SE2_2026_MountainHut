@@ -75,7 +75,7 @@ The system sends emails (e.g. the booking confirmation) through SMTP. By default
 
 To deliver real emails, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `.env`. Port 465 uses implicit TLS; the other ports use STARTTLS when the server offers it.
 
-The `.env` of a release, in the team's secrets file, sets these variables, so a release sends real emails: the confirmation of a booking, the change of a booking and the password recovery link. `WEB_URL` (default `http://localhost:3000`) is the address of the web app in the links of the emails. With the `SMTP_*` variables empty, the emails of a release also go to Mailpit at http://localhost:8025.
+The `.env` of a release, in the team's secrets file, sets these variables, so a release sends real emails: the confirmation of a booking, the change of a booking, the password recovery link, and the alerts to the staff about an overdue hiker and the same hiker back (MH-24). `WEB_URL` (default `http://localhost:3000`) is the address of the web app in the links of the emails. With the `SMTP_*` variables empty, the emails of a release also go to Mailpit at http://localhost:8025.
 
 ## API documentation
 
@@ -100,23 +100,29 @@ It deletes the slots and bookings already in the database, so use it only on a d
 
 The single-page web application runs at `http://localhost:5173` in development (or `http://localhost:3000` when served by the API container) and provides the following routes:
 
-| Route                    | Description                                                                                      | Access               |
-| ------------------------ | ------------------------------------------------------------------------------------------------ | -------------------- |
-| `/`                      | Home page with the hut presentation and quick actions                                            | Public               |
-| `/availability`          | Check whether a party fits in a slot, with the seat split (MH-04)                                | Public               |
-| `/book`                  | Book a table: day, time slot, party size and party requirements (MH-01, MH-05)                   | Hikers               |
-| `/bookings`              | "My bookings": change (MH-06) or cancel (MH-08) a booking, and the hiker's profile               | Hikers               |
-| `/login`                 | Sign in with email and password (MH-00)                                                          | Public               |
-| `/register`              | Registration of a hiker with profile details (MH-00)                                             | Public               |
-| `/change-password`       | Change the password; required at the first login of an account created by the staff (MH-07)      | Signed-in users      |
-| `/forgot-password`       | Ask for a password recovery link by email (MH-07)                                                | Public               |
-| `/reset-password?token=` | Set a new password from the link in the email (MH-07)                                            | Public               |
-| `/staff/slots`           | Time slots of a day, tables and seats, slot creation and "Repeat weekly schedule" (MH-02, MH-09) | `EMPLOYEE`, `WARDEN` |
-| `/staff/slots/:id/floor` | Floor plan of a slot: tables, occupied seats and the groups seated there                         | `EMPLOYEE`, `WARDEN` |
-| `/staff/bookings/new`    | Reservation for a hiker, also a new or temporary one (MH-07)                                     | `EMPLOYEE`, `WARDEN` |
-| `/unauthorized`          | Landing page for access restrictions (401/403) with role-aware guidance and actions              | Public               |
-| `/forbidden`             | Alias to `/unauthorized`                                                                         | Public               |
-| `*`                      | 404 "Page not found" page for unknown routes, with navigation back to home                       | Public               |
+| Route                        | Description                                                                                                                                                               | Access               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `/`                          | Home page with the hut presentation and quick actions; for the staff, today's figures at a glance (hikers out, hikes scheduled, overdue hikers, next slot, menu reminder) | Public               |
+| `/availability`              | Check whether a party fits in a slot, with the seat split (MH-04)                                                                                                         | Public               |
+| `/meals`                     | Meal times and menus of a day, with diet and allergen filters (MH-11)                                                                                                     | Public               |
+| `/book`                      | Book a table: day, time slot, party size and party requirements (MH-01, MH-05)                                                                                            | Hikers               |
+| `/hikes/new`                 | Register a hike: route, passage points, departure and return, party (MH-20, MH-23)                                                                                        | Hikers               |
+| `/login`                     | Sign in with email and password (MH-00)                                                                                                                                   | Public               |
+| `/register`                  | Registration of a hiker with profile details (MH-00)                                                                                                                      | Public               |
+| `/profile`                   | Personal area: the user's profile, with a side menu to the pages below                                                                                                    | Signed-in users      |
+| `/bookings`                  | "My bookings": change (MH-06) or cancel (MH-08) a booking                                                                                                                 | Hikers               |
+| `/hikes`                     | "My hikes": check in (MH-21), confirm the safe arrival or cancel (MH-22), change the party (MH-23)                                                                        | Hikers               |
+| `/change-password`           | Change the password; required at the first login of an account created by the staff (MH-07)                                                                               | Signed-in users      |
+| `/forgot-password`           | Ask for a password recovery link by email (MH-07)                                                                                                                         | Public               |
+| `/reset-password?token=`     | Set a new password from the link in the email (MH-07)                                                                                                                     | Public               |
+| `/staff/slots`               | Time slots of a day, tables and seats, slot creation, "Repeat weekly schedule" and menus (MH-02, MH-09, MH-10)                                                            | `EMPLOYEE`, `WARDEN` |
+| `/staff/slots/:id/floor`     | Floor plan of a slot: occupancy, tables, occupied seats and the groups seated there (MH-12); change a reservation (MH-13)                                                 | `EMPLOYEE`, `WARDEN` |
+| `/staff/bookings/new`        | Reservation for a hiker, also a new or temporary one (MH-07)                                                                                                              | `EMPLOYEE`, `WARDEN` |
+| `/staff/hikes`               | Active, planned and past hikes with the hikers' contacts; check-in, late and overdue hikers (MH-20, MH-21, MH-24)                                                         | `EMPLOYEE`, `WARDEN` |
+| `/staff/hikes/:id/emergency` | Emergency details of an overdue hike, with the rescue summary (MH-25)                                                                                                     | `WARDEN`             |
+| `/unauthorized`              | Landing page for access restrictions (401/403) with role-aware guidance and actions                                                                                       | Public               |
+| `/forbidden`                 | Alias to `/unauthorized`                                                                                                                                                  | Public               |
+| `*`                          | 404 "Page not found" page for unknown routes, with navigation back to home                                                                                                | Public               |
 
 ## Local development
 
@@ -175,6 +181,16 @@ They are not part of `npm test`, which runs without a database.
 - [MH-07 — Reserve for a hiker](docs/stories/MH-07-reserve-for-a-hiker.md)
 - [MH-08 — Cancel a booking](docs/stories/MH-08-cancel-a-booking.md)
 - [MH-09 — Repeat a weekly schedule](docs/stories/MH-09-repeat-a-weekly-schedule.md)
+- [MH-10 — Define menus](docs/stories/MH-10-define-menus.md)
+- [MH-11 — View meal details](docs/stories/MH-11-view-meal-details.md)
+- [MH-12 — Monitor occupancy](docs/stories/MH-12-monitor-occupancy.md)
+- [MH-13 — Change a reservation](docs/stories/MH-13-change-a-reservation.md)
+- [MH-20 — Register a hike](docs/stories/MH-20-register-a-hike.md)
+- [MH-21 — View active hikes](docs/stories/MH-21-view-active-hikes.md)
+- [MH-22 — Confirm safe arrival](docs/stories/MH-22-confirm-safe-arrival.md)
+- [MH-23 — Register party members](docs/stories/MH-23-register-party-members.md)
+- [MH-24 — Identify overdue hikers](docs/stories/MH-24-identify-overdue-hikers.md)
+- [MH-25 — Access emergency details](docs/stories/MH-25-access-emergency-details.md)
 - [MH-14 — Receive updates](docs/stories/MH-14-receive-updates.md)
 
 ## Release notes

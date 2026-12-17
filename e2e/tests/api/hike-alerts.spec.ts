@@ -172,7 +172,7 @@ test.describe('MH-24: Identify overdue hikers', () => {
       }
     });
 
-    test('the late hiker completes the hike: the late pop-up goes at once, then "hiker back" (R8, R9)', async ({
+    test('the late hiker completes the hike: the late pop-up goes and "hiker back" comes at once (R8, R9)', async ({
       request,
       hiker,
       employeeUser,
@@ -184,7 +184,10 @@ test.describe('MH-24: Identify overdue hikers', () => {
       const res = await hiker.client.post(`/api/hikes/${id}/complete`);
       expect(res.status()).toBe(200);
       expect((await res.json()).cancelled).toBe(false);
-      expect(await alertsOfHike(employeeRequest, id)).toEqual([]);
+      // The late pop-up goes at once. The completion raises the "hiker back" alert right after it
+      // commits, without waiting for it, so that one may already be in the list.
+      const now = await alertsOfHike(employeeRequest, id);
+      expect(now.filter((a) => a.kind === 'OVERDUE')).toEqual([]);
 
       const back = await waitForAlert(employeeRequest, id, 'RETURNED');
       expect(back.hoursOverdue).toBeNull();

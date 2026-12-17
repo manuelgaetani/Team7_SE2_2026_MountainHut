@@ -14,7 +14,8 @@ export interface HikeGlance {
   out: number;
   // Not cancelled hikes leaving today, whatever their state now.
   scheduledToday: number;
-  // Open hikes expected back today and 2 hours or more past their expected return.
+  // Open hikes 2 hours or more past their expected return, whatever day they were expected back:
+  // a hiker stays overdue until the hike is closed (MH-24).
   overdue: number;
 }
 
@@ -44,7 +45,7 @@ export function hikeGlance(hikes: RegisteredHike[], now: Date): HikeGlance {
     const started = state === 'UNDER_WAY' || state === 'NO_CHECK_IN' || state === 'PAST';
     if (started && hike.returnDate >= today) out += 1;
     if (hike.departureDate === today && !hike.cancelled) scheduledToday += 1;
-    if (hike.returnDate === today && isOverdue(hike, now)) overdue += 1;
+    if (isOverdue(hike, now)) overdue += 1;
   }
   return { out, scheduledToday, overdue };
 }

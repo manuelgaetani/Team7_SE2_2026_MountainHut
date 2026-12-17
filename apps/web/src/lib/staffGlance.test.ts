@@ -101,14 +101,24 @@ describe('hikeGlance', () => {
     expect(hikeGlance(hikes, NOW).scheduledToday).toBe(2);
   });
 
-  it('counts only the late hikes expected back today', () => {
+  it('counts every overdue hike, whatever day it was expected back', () => {
     const hikes = [
       hike({ id: 1, returnTime: '12:00' }),
-      // Late since yesterday: left to the hikes page and the MH-24 alerts.
+      // Overdue since yesterday and days ago: still overdue until the hike is closed.
       hike({ id: 2, departureDate: '2026-12-08', returnDate: '2026-12-09' }),
-      hike({ id: 3, returnTime: '15:00' }),
+      hike({ id: 3, departureDate: '2026-12-01', returnDate: '2026-12-05' }),
+      // Late but not yet 2 hours past the return: not overdue.
+      hike({ id: 4, returnTime: '15:00' }),
+      // Closed by the hiker (MH-22), even long after the return: not overdue.
+      hike({ id: 5, returnDate: '2026-12-09', completedAt: '2026-12-10T09:00:00.000Z' }),
+      hike({
+        id: 6,
+        returnDate: '2026-12-09',
+        completedAt: '2026-12-09T09:00:00.000Z',
+        cancelled: true,
+      }),
     ];
-    expect(hikeGlance(hikes, NOW).overdue).toBe(1);
+    expect(hikeGlance(hikes, NOW).overdue).toBe(3);
   });
 });
 
