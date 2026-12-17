@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type {
   BookingResult,
   CancelledBooking,
@@ -12,6 +12,7 @@ import { isChangeAdmitted } from '../domain/booking-change-cutoff.js';
 import { decideBooking } from '../domain/booking-policy.js';
 import { decideCancellation } from '../domain/booking-cancellation-policy.js';
 import { canAccommodatePartyChange } from '../domain/change-seat-allocation.js';
+import { BookingUpdatesRecorder } from './booking-updates-recorder.js';
 import { BookingsRepository } from './bookings.repository.port.js';
 import { ConfirmationSender } from './confirmation-sender.js';
 
@@ -22,6 +23,8 @@ export class BookingsService {
     private readonly repo: BookingsRepository,
     private readonly confirmationSender: ConfirmationSender,
     private readonly config: AppConfig,
+    // MH-14: optional, so the tests that build the service by hand need no change.
+    @Optional() private readonly updates?: BookingUpdatesRecorder,
   ) {}
 
   // userId è l'hiker che prenota: arriva dal token, mai dal body.
@@ -166,6 +169,9 @@ export class BookingsService {
         throw new DomainError('CONFLICT', 'Insufficient seats available for the updated booking');
       }
 
+      // MH-14: the booking before the change, to tell the hiker what changed.
+      const before = await this.updates?.snapshot(booking.id);
+
       // The old assignments go first: they point to the booking with its old slot.
       await this.repo.deleteBookingTables(booking.id);
       const stored = await this.repo.updateBooking(booking.id, { slotId, partySize });
@@ -178,6 +184,8 @@ export class BookingsService {
       } else {
         await this.repo.replaceRequirements(booking.id, requirements);
       }
+
+      if (before) await this.updates?.record(booking.id, 'HIKER', before);
 
       return { ...stored, requirements, tables };
     });
