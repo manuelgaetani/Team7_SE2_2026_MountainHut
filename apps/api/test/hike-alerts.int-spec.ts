@@ -44,7 +44,11 @@ describe('Overdue hikers with PostgreSQL (integration) - MH-24', () => {
   const mailer = new FakeMailer();
   const notifier = new HikeAlertAdapter(context, new NotificationService(mailer, prisma), config);
   const check = new CheckOverdueHikes(uow, hikes, alerts, notifier, config);
-  const complete = new CompleteHike(uow, hikes, config);
+  // The RETURNED alert is raised by the check each test runs by hand, not at the completion.
+  const noReturnedCheck = {
+    executeReturned: () => Promise.resolve([]),
+  } as unknown as CheckOverdueHikes;
+  const complete = new CompleteHike(uow, hikes, config, noReturnedCheck);
   const list = new ListHikeAlerts(alerts);
   const dismiss = new DismissHikeAlert(alerts);
 

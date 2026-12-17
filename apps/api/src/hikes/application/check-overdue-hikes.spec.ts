@@ -336,6 +336,15 @@ describe('CheckOverdueHikes', () => {
       expect(notifier.notify).toHaveBeenCalledWith(100);
     });
 
+    it('executeReturned raises and emails only the RETURNED alerts', async () => {
+      alerts.findReturnedCandidates.mockResolvedValue([12]);
+      hikes.lockHike.mockResolvedValue(completed);
+
+      await expect(useCase.executeReturned(NOW)).resolves.toEqual([100]);
+      expect(alerts.findOverdueCandidates).not.toHaveBeenCalled();
+      expect(notifier.notify).toHaveBeenCalledWith(100);
+    });
+
     it.each([
       ['still open', stored()],
       ['cancelled', stored({ completedAt: '2026-12-11T07:00:00.000Z', cancelled: true })],

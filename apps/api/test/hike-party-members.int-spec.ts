@@ -1,6 +1,7 @@
 import type { RegisterHikeData, RegisteredHike } from '@mountain-hut/shared';
 import { loadAppConfig } from '../src/config/app-config.js';
 import { CheckInHike } from '../src/hikes/application/check-in-hike.js';
+import { CheckOverdueHikes } from '../src/hikes/application/check-overdue-hikes.js';
 import { CompleteHike } from '../src/hikes/application/complete-hike.js';
 import { ListHikesForStaff } from '../src/hikes/application/list-hikes-for-staff.js';
 import { ListMyHikes } from '../src/hikes/application/list-my-hikes.js';
@@ -61,7 +62,11 @@ describe('Party members with PostgreSQL (integration) - MH-23', () => {
   const register = new RegisterHike(uow, repo, config);
   const updateParty = new UpdateHikeParty(uow, repo, config);
   const checkIn = new CheckInHike(uow, repo, config);
-  const complete = new CompleteHike(uow, repo, config);
+  // The RETURNED alert is raised by the check each test runs by hand, not at the completion.
+  const noReturnedCheck = {
+    executeReturned: () => Promise.resolve([]),
+  } as unknown as CheckOverdueHikes;
+  const complete = new CompleteHike(uow, repo, config, noReturnedCheck);
   const listMine = new ListMyHikes(repo);
   const listForStaff = new ListHikesForStaff(repo);
 

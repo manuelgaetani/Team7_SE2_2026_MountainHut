@@ -1,4 +1,5 @@
 import { loadAppConfig } from '../src/config/app-config.js';
+import { CheckOverdueHikes } from '../src/hikes/application/check-overdue-hikes.js';
 import { CompleteHike } from '../src/hikes/application/complete-hike.js';
 import { GetHikeEmergency } from '../src/hikes/application/get-hike-emergency.js';
 import { PrismaHikesRepository } from '../src/hikes/infrastructure/prisma-hikes.repository.js';
@@ -26,7 +27,11 @@ describe('Emergency details with PostgreSQL (integration) - MH-25', () => {
   const uow = new PrismaUnitOfWork(prisma, context);
   const hikes = new PrismaHikesRepository(context);
   const emergency = new GetHikeEmergency(hikes, config);
-  const complete = new CompleteHike(uow, hikes, config);
+  // The RETURNED alert is raised by the check each test runs by hand, not at the completion.
+  const noReturnedCheck = {
+    executeReturned: () => Promise.resolve([]),
+  } as unknown as CheckOverdueHikes;
+  const complete = new CompleteHike(uow, hikes, config, noReturnedCheck);
 
   // An open hike expected back at 15:00, hut time.
   const createHike = async (hikerId: number) =>
