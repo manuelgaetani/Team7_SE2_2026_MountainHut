@@ -139,3 +139,79 @@ describe('FloorGroups', () => {
     expect(onToggle).toHaveBeenLastCalledWith('A');
   });
 });
+
+// MH-13: the staff change the reservation of a selected group.
+describe('FloorGroups, changing a reservation', () => {
+  const CHANGE = 'Change reservation';
+  const STARTED = 'The slot has already started.';
+
+  it('offers the change on the selected groups only', () => {
+    render(
+      <FloorGroups
+        groups={[group(), split]}
+        selected={['B']}
+        marks={{}}
+        onToggle={() => {}}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.getAllByRole('button', { name: CHANGE })).toHaveLength(1);
+    const row = screen.getByRole('button', { name: 'Group B, Ferrari' }).closest('li');
+    expect(row).toContainElement(screen.getByRole('button', { name: CHANGE }));
+  });
+
+  it('asks to change the booking of the group, without changing the selection', () => {
+    const onChange = vi.fn();
+    const onToggle = vi.fn();
+    render(
+      <FloorGroups
+        groups={[group(), split]}
+        selected={['A', 'B']}
+        marks={{}}
+        onToggle={onToggle}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: CHANGE })[1]!);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(split.bookingId);
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+
+  it('can change a pending reservation', () => {
+    render(
+      <FloorGroups
+        groups={[group({ status: 'PENDING' })]}
+        selected={['A']}
+        marks={{}}
+        onToggle={() => {}}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: CHANGE })).toBeEnabled();
+  });
+
+  it('disables the change and says why when it is blocked', () => {
+    const onChange = vi.fn();
+    render(
+      <FloorGroups
+        groups={[group()]}
+        selected={['A']}
+        marks={{}}
+        onToggle={() => {}}
+        onChange={onChange}
+        changeBlocked={STARTED}
+      />,
+    );
+    const change = screen.getByRole('button', { name: CHANGE });
+    expect(change).toBeDisabled();
+    expect(screen.getByText(STARTED)).toBeInTheDocument();
+    fireEvent.click(change);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('offers no change when the list is read only', () => {
+    render(<FloorGroups groups={[group()]} selected={['A']} marks={{}} onToggle={() => {}} />);
+    expect(screen.getByText('Group assignment')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: CHANGE })).not.toBeInTheDocument();
+  });
+});

@@ -22,3 +22,8 @@ const BOOKING_LEAD_MS = 2 * 60 * 60 * 1000;
 export function isBookableOnline(date: string, startTime: string, now: Date = new Date()): boolean {
   return slotStart(date, startTime).getTime() - now.getTime() >= BOOKING_LEAD_MS;
 }
+
+// MH-13: a reservation cannot be changed from the start of its slot on.
+export function hasSlotStarted(date: string, startTime: string, now: Date = new Date()): boolean {
+  return now.getTime() >= slotStart(date, startTime).getTime();
+}

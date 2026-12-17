@@ -482,6 +482,91 @@ describe('PrismaBookingsRepository', () => {
     });
   });
 
+  describe('findBookingTables (MH-13)', () => {
+    it('reads the tables of the booking by table number', async () => {
+      const tables = [
+        { tableNumber: 1, assignedSeats: 2 },
+        { tableNumber: 3, assignedSeats: 4 },
+      ];
+      client.bookingTable.findMany.mockResolvedValue(tables);
+      await expect(repository.findBookingTables(9)).resolves.toBe(tables);
+      expect(client.bookingTable.findMany).toHaveBeenCalledWith({
+        where: { bookingId: 9 },
+        select: { tableNumber: true, assignedSeats: true },
+        orderBy: { tableNumber: 'asc' },
+      });
+    });
+  });
+
+  describe('findStaffReservation (MH-13)', () => {
+    const row = {
+      id: 9,
+      slotId: 4,
+      partySize: 3,
+      status: 'PENDING',
+      slot: {
+        date: new Date('2026-12-10T00:00:00.000Z'),
+        startTime: new Date('1970-01-01T12:00:00.000Z'),
+        endTime: new Date('1970-01-01T14:30:00.000Z'),
+      },
+      requirements: [{ restrictions: ['VEGAN'], allergies: false, description: '' }],
+      tables: [{ tableNumber: 2, assignedSeats: 3 }],
+      hiker: {
+        id: 7,
+        fullName: 'Mario Rossi',
+        phone: '3331234567',
+        user: { email: 'mario@example.it' },
+      },
+    };
+
+    it('returns the booking with the slot in hut time, requirements, tables and hiker', async () => {
+      client.booking.findUnique.mockResolvedValue(row);
+      await expect(repository.findStaffReservation(9)).resolves.toEqual({
+        id: 9,
+        slotId: 4,
+        date: '2026-12-10',
+        startTime: '12:00',
+        endTime: '14:30',
+        partySize: 3,
+        status: 'PENDING',
+        requirements: row.requirements,
+        tables: row.tables,
+        hiker: { id: 7, fullName: 'Mario Rossi', email: 'mario@example.it', phone: '3331234567' },
+      });
+    });
+
+    it('reads the requirements in the order they were entered and the tables by number', async () => {
+      client.booking.findUnique.mockResolvedValue(row);
+      await repository.findStaffReservation(9);
+      const query = client.booking.findUnique.mock.calls[0]![0];
+      expect(query.where).toEqual({ id: 9 });
+      expect(query.select.requirements.orderBy).toEqual({ id: 'asc' });
+      expect(query.select.tables.orderBy).toEqual({ tableNumber: 'asc' });
+    });
+
+    it('gives no email for a temporary hiker', async () => {
+      client.booking.findUnique.mockResolvedValue({
+        ...row,
+        hiker: { ...row.hiker, phone: null, user: null },
+      });
+      const found = await repository.findStaffReservation(9);
+      expect(found?.hiker).toEqual({ id: 7, fullName: 'Mario Rossi', email: null, phone: null });
+    });
+
+    it('returns null for a booking that does not exist', async () => {
+      client.booking.findUnique.mockResolvedValue(null);
+      await expect(repository.findStaffReservation(9)).resolves.toBeNull();
+    });
+
+    it.each([0, -1, 1.5, 2_147_483_648])(
+      'returns null for the id %s without a query',
+      async (id) => {
+        await expect(repository.findStaffReservation(id)).resolves.toBeNull();
+        expect(client.booking.findUnique).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   describe('replaceRequirements', () => {
     it('deletes the old requirements, then stores the new list in one insert', async () => {
       const needs = [
