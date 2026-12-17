@@ -2,7 +2,7 @@
 
 |                |                                                                                                                        |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Status**     | API complete; web app on this API; E2E tests done; unit and integration tests to be written                            |
+| **Status**     | API complete; web app on this API; unit, integration and E2E tests done                                                |
 | **Depends on** | MH-20 (registered hikes, hiker profile), MH-21 (check-in), MH-22 (`completed_at`), MH-23 (party), MH-24 (overdue rule) |
 
 ## User story
@@ -15,7 +15,7 @@ so that I can provide useful information to rescue services.
 
 ### Clarifications
 
-Answers of the PO:
+Answers of the PO (issue #74):
 
 - _Who:_ the warden only.
 - _Which hikes:_ the overdue ones, as in MH-24.
@@ -140,12 +140,37 @@ No change. Tables read: `hikes`, `hike_party_members` (MH-23), `hikers` (`full_n
 
 ## Testing
 
-Unit and integration tests are to be written in the testing tasks of the story. What to cover:
+Run the unit tests:
 
-| Area        | What to check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit        | `decideEmergencyAccess`: cancelled first, completed, 2 h − 1 ms / 2 h, days later; `GetHikeEmergency`: `404`, each refusal, the mapping (party always sent, notes, `expectedReturnAt` in winter and summer); the controller: `WARDEN` `200`, `EMPLOYEE`/`HIKER` `403`, `401`, `400`                                                                                                                                                                                                                                               |
-| Integration | `apps/api/test/hike-emergency.int-spec.ts`, real PostgreSQL (R2–R7): route, check-in, party members in the order given, hiker with email, emergency contact and notes; `expectedReturnAt` from the stored hut time (winter offset); hiker without account (no email, phone, contact, notes) and no party (`null`, `[]`); `404` for a missing hike and an id out of the INTEGER range; `422` until 2 hours after the return, then open even days later; `409` after `CompleteHike` (completed, and cancelled before the departure) |
+```bash
+npm run test -w @mountain-hut/api
+npm run test -w @mountain-hut/web
+```
+
+`packages/shared` has only types for this story, so it has no tests of its own.
+
+| Spec                                                                | Covers                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/hikes/domain/hike-emergency-policy.spec.ts`           | `decideEmergencyAccess` (R2, R3): not overdue until 2 h − 1 ms, open from 2 h on with no upper limit (past the 6 and 24 hours of MH-24, weeks later); completed and cancelled before and after the 2 hours, cancelled first                                                                                   |
+| `apps/api/src/hikes/application/get-hike-emergency.spec.ts`         | `GetHikeEmergency` (R2–R7): the whole answer; no check-in and no party (`null`, `[]`); a temporary hiker with no contacts; 2 real hours after the return in winter, in summer and across both DST switches, in the configured time zone; each refusal with its code and message; a database error let through |
+| `apps/api/src/hikes/presentation/warden-hikes.controller.spec.ts`   | `GET /staff/hikes/:id/emergency` (R1): guards, `200` for the warden with the id and the current time, `403` for an employee and a hiker, `401`, `400` for an id that is not a whole number, the domain errors as `404`, `409` and `422`                                                                       |
+| `apps/api/src/hikes/infrastructure/prisma-hikes.repository.spec.ts` | `findWithEmergencyContact` (R5, R6): the query (party by position, hiker with notes and email), the mapping, a hiker without account, a missing hike, ids out of the INTEGER range not queried                                                                                                                |
+| `apps/web/src/lib/hikeEmergency.test.ts`                            | The id of the address, the time overdue (whole minutes, never negative), the whole rescue summary, what it says when data is missing, the unnamed members                                                                                                                                                     |
+| `apps/web/src/api/useHikes.test.tsx`                                | `useHikeEmergency`: a refusal is not retried even when the client retries, the details are read again every minute, each hike has its own                                                                                                                                                                     |
+| `apps/web/src/components/HikeCard.test.tsx`                         | The **Emergency details** link: only on an overdue hike and only when the list allows it; the emergency contact without a number, or with a number only                                                                                                                                                       |
+| `apps/web/src/pages/StaffHikesPage.test.tsx`                        | The link for the warden from exactly 2 hours late, not one minute before; none for an employee                                                                                                                                                                                                                |
+| `apps/web/src/pages/HikeEmergencyPage.test.tsx`                     | The page: visitor, employee and hiker, invalid ids, loading, the refusals of the API, `401` and other failures; route, schedule, contacts and party with their missing data; copy and print; the time overdue that goes on and the hike closed while the page is open (R3)                                    |
+
+Run the integration tests against PostgreSQL:
+
+```bash
+docker compose up -d db
+npm run test:int
+```
+
+| Spec                                       | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/test/hike-emergency.int-spec.ts` | Real PostgreSQL (R2–R7): route, check-in, party members in the order given, hiker with email, emergency contact and notes; `expectedReturnAt` from the stored hut time (winter offset); hiker without account (no email, phone, contact, notes) and no party (`null`, `[]`); `404` for a missing hike and an id out of the INTEGER range; `422` until 2 hours after the return, then open even days later; `409` after `CompleteHike` (completed, and cancelled before the departure) |
 
 Run the E2E tests on the Docker Compose stack:
 

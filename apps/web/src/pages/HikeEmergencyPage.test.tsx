@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HikeEmergency } from '@mountain-hut/shared';
 import { json, renderAt, stubApi, user } from '../test/app.tsx';
@@ -15,6 +15,8 @@ const TEXT = {
   copied: 'Rescue summary copied to clipboard.',
   copyFailed: 'Could not copy the summary.',
   noCheckIn: 'No departure check-in recorded',
+  print: 'Print summary',
+  completed: 'The hiker has marked this hike as completed: it is not an emergency any more',
 } as const;
 
 const URL = '/api/staff/hikes/42/emergency';
@@ -272,5 +274,81 @@ describe('HikeEmergencyPage (MH-25)', () => {
     renderAt('/staff/hikes/42/emergency');
     fireEvent.click(await screen.findByRole('button', { name: TEXT.copy }));
     expect(await screen.findByText(TEXT.copyFailed)).toBeVisible();
+  });
+
+  it('opens the print dialog of the browser', async () => {
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    asWarden();
+    renderAt('/staff/hikes/42/emergency');
+    fireEvent.click(await screen.findByRole('button', { name: TEXT.print }));
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the departure, the expected return and the check-in with their day', async () => {
+    const checkedInAt = new Date(2026, 11, 15, 8, 5).toISOString();
+    // Leaves the day before, so the two days cannot be mixed up.
+    asWarden(() => json({ ...emergency, departureDate: '2026-12-15', checkedInAt }));
+    renderAt('/staff/hikes/42/emergency');
+    const route = within(await screen.findByRole('region', { name: 'Route and schedule' }));
+    const value = (term: string) => route.getByText(term).nextElementSibling?.textContent;
+    expect(value('Departure')).toBe('Tuesday 15 December 2026, 08:00');
+    expect(value('Expected return')).toBe('Wednesday 16 December 2026, 15:00');
+    expect(value('Check-in')).toBe('Tuesday 15 December 2026, 08:05');
+  });
+
+  it('says when the hiker gave no passage points', async () => {
+    asWarden(() => json({ ...emergency, passagePoints: [] }));
+    renderAt('/staff/hikes/42/emergency');
+    const route = within(await screen.findByRole('region', { name: 'Route and schedule' }));
+    expect(route.getByText('None specified')).toBeVisible();
+    expect(route.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['one unnamed member', 4, 'Declared party size: 4 people (1 additional unnamed member)'],
+    ['the size not given', null, 'Registered party members: 3 people listed'],
+  ])('sums up a party with %s', async (_case, partySize, text) => {
+    asWarden(() => json({ ...emergency, partySize }));
+    renderAt('/staff/hikes/42/emergency');
+    const party = within(await screen.findByRole('region', { name: 'Party members' }));
+    expect(party.getByText(text)).toBeVisible();
+  });
+
+  it('sums up a hiker alone as one person', async () => {
+    asWarden(() => json({ ...emergency, partySize: 1, partyMembers: [] }));
+    renderAt('/staff/hikes/42/emergency');
+    const party = within(await screen.findByRole('region', { name: 'Party members' }));
+    expect(party.getByText('Declared party size: 1 person')).toBeVisible();
+  });
+
+  describe('while the page stays open', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(new Date('2026-12-16T19:30:00.000Z'));
+    });
+
+    it('keeps counting the time overdue', async () => {
+      asWarden();
+      renderAt('/staff/hikes/42/emergency');
+      expect(await screen.findByText(TEXT.overdue)).toBeVisible();
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(screen.getByText(TEXT.overdue)).toBeVisible();
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(await screen.findByText('5h 31m overdue')).toBeVisible();
+    });
+
+    // R3: once the hiker marks the hike as completed it is not an emergency any more.
+    it('replaces the details with the message of the API once the hiker closes the hike', async () => {
+      let answer = () => json(emergency);
+      asWarden(() => answer());
+      renderAt('/staff/hikes/42/emergency');
+      await screen.findByText(TEXT.overdue);
+
+      answer = () => json({ message: TEXT.completed }, 409);
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(await screen.findByRole('alert')).toHaveTextContent(TEXT.completed);
+      expect(screen.queryByText('Lucia Rossi, +39 347 7654321')).not.toBeInTheDocument();
+    });
   });
 });
