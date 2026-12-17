@@ -28,19 +28,20 @@ interface AlertsMenuProps {
 }
 
 // A bell beside the account menu that opens a panel: the alerts of the staff (MH-24) and the
-// booking updates of the hikers (MH-14). Escape, a click outside and a new page close it. The
-// parent keeps the open state, because a toast can open the panel too.
+// booking updates of the hikers (MH-14). Escape, a click outside and any navigation close it, also a
+// link to the page already open (MH-24 "See hike"). The parent keeps the open state, because a toast
+// can open the panel too.
 export function AlertsMenu({ title, count, dot, open, onOpenChange, children }: AlertsMenuProps) {
-  const { pathname } = useLocation();
+  const { key } = useLocation();
   const rootRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
-  const shownFor = useRef(pathname);
+  const shownFor = useRef(key);
   useEffect(() => {
-    if (shownFor.current === pathname) return;
-    shownFor.current = pathname;
+    if (shownFor.current === key) return;
+    shownFor.current = key;
     onOpenChange(false);
-  }, [pathname, onOpenChange]);
+  }, [key, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;

@@ -67,9 +67,9 @@ test.describe('MH-24 UI: Overdue hikers for the staff', () => {
       'href',
       `tel:${hiker.user.phone}`,
     );
-    await expect(card.getByRole('link', { name: 'See hikes' })).toHaveAttribute(
+    await expect(card.getByRole('link', { name: 'See hike' })).toHaveAttribute(
       'href',
-      '/staff/hikes',
+      `/staff/hikes?hike=${id}`,
     );
 
     await card.getByRole('button', { name: 'Close' }).click();

@@ -42,10 +42,10 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-/* Each value wraps as a whole: "19:00–21:00" is not split over two lines. */
-.booking-update__before,
-.booking-update__after {
-  display: inline-block;
+/* Each part of a value stays on one line ("19:00–21:00", "Table 5 (6 people)"): a long value
+   wraps between its parts. */
+.booking-update__part {
+  white-space: nowrap;
 }
 .booking-update__before {
   color: var(--muted);
@@ -53,14 +53,29 @@
 .booking-update__after {
   font-weight: 700;
 }
+/* The dietary requirements as they are now, under the changes. */
 .booking-update__needs {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.booking-update__needs-title {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.booking-update__needs-none {
+  margin: 0;
+  color: var(--ink);
+}
+.booking-update__needs-list {
   display: grid;
   gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.booking-update__needs li {
+.booking-update__needs-list li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

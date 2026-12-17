@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AuthUser, BookingUpdate } from '@mountain-hut/shared';
 import { ApiError } from '../api/client.ts';
@@ -98,16 +98,26 @@ function useUpdateToast(
   }, [updates, userId, toast, queryClient, openPanel, drop]);
 }
 
+// The parts of a value, e.g. one per table: each on one line, wrapping only between them.
+function Parts({ parts }: { parts: string[] }) {
+  return parts.map((part, i) => (
+    <span key={part}>
+      {i > 0 && ', '}
+      <span className="booking-update__part">{part}</span>
+    </span>
+  ));
+}
+
 interface UpdateCardProps {
   update: BookingUpdate;
-  showLink: boolean;
   onClose: (id: number) => void;
 }
 
-function UpdateCard({ update, showLink, onClose }: UpdateCardProps) {
+function UpdateCard({ update, onClose }: UpdateCardProps) {
   const { booking, changes } = update;
   const titleId = `booking-update-${update.id}-title`;
   const fromHut = isFromHut(update);
+  const details = changedDetails(update);
 
   return (
     <article
@@ -123,48 +133,56 @@ function UpdateCard({ update, showLink, onClose }: UpdateCardProps) {
       <h3 className="alerts-menu__title" id={titleId}>
         {dateLong(fromIsoDate(booking.date))}, {booking.startTime}
       </h3>
-      <dl className="booking-update__details">
-        {changedDetails(update).map(({ label, before, after }) => (
-          <div key={label} className="booking-update__detail">
-            <dt>{label}</dt>
-            <dd>
-              <span className="booking-update__before">
-                <span className="visually-hidden">from </span>
-                {before}
-              </span>
-              <span aria-hidden="true"> → </span>
-              <span className="booking-update__after">
-                <span className="visually-hidden"> to </span>
-                {after}
-              </span>
-            </dd>
-          </div>
-        ))}
-        {changes.requirements && (
-          <div className="booking-update__detail">
-            <dt>Dietary requirements</dt>
-            <dd>
-              {changes.requirements.after.length === 0 ? (
-                'All removed'
-              ) : (
-                <ul className="booking-update__needs">
-                  {changes.requirements.after.map((requirement, i) => (
-                    <li key={i}>
-                      <RequirementLine requirement={requirement} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </dd>
-          </div>
-        )}
-      </dl>
+      {details.length > 0 && (
+        <dl className="booking-update__details">
+          {details.map(({ label, before, after }) => (
+            <div key={label} className="booking-update__detail">
+              <dt>{label}</dt>
+              <dd>
+                <span className="booking-update__before">
+                  <span className="visually-hidden">from </span>
+                  <Parts parts={before} />
+                </span>
+                {/* The arrow stays on the line of the value before it. */}
+                <span aria-hidden="true">{'\u00a0→ '}</span>
+                <span className="booking-update__after">
+                  <span className="visually-hidden"> to </span>
+                  <Parts parts={after} />
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {/* The dietary requirements as they are now, as the booking shows them elsewhere: a list
+          before and after would be hard to compare. */}
+      {changes.requirements && (
+        <section className="booking-update__needs" aria-labelledby={`${titleId}-needs`}>
+          <h4 className="booking-update__needs-title" id={`${titleId}-needs`}>
+            Dietary requirements now
+          </h4>
+          {changes.requirements.after.length === 0 ? (
+            <p className="booking-update__needs-none">None</p>
+          ) : (
+            <ul className="booking-update__needs-list">
+              {changes.requirements.after.map((requirement, i) => (
+                <li key={i}>
+                  <RequirementLine requirement={requirement} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <div className="alerts-menu__actions">
-        {showLink && (
-          <Link className="alerts-menu__action" to={MY_BOOKINGS_PATH} aria-describedby={titleId}>
-            See booking
-          </Link>
-        )}
+        {/* The card of this booking in My bookings, also from that page. */}
+        <Link
+          className="alerts-menu__action"
+          to={`${MY_BOOKINGS_PATH}?booking=${booking.id}`}
+          aria-describedby={titleId}
+        >
+          See booking
+        </Link>
         <button
           type="button"
           className="alerts-menu__action"
@@ -187,7 +205,6 @@ export function BookingUpdatesBell({ user }: { user: AuthUser }) {
   const updatesQuery = useBookingUpdates(enabled);
   const dismiss = useDismissBookingUpdate();
   const toast = useToast();
-  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
 
   const show = useCallback(() => setOpen(true), []);
@@ -232,12 +249,7 @@ export function BookingUpdatesBell({ user }: { user: AuthUser }) {
     content = (
       <div className="alerts-menu__list">
         {updates.map((update) => (
-          <UpdateCard
-            key={update.id}
-            update={update}
-            showLink={pathname !== MY_BOOKINGS_PATH}
-            onClose={close}
-          />
+          <UpdateCard key={update.id} update={update} onClose={close} />
         ))}
       </div>
     );
