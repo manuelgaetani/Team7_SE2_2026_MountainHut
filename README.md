@@ -191,6 +191,7 @@ They are not part of `npm test`, which runs without a database.
 - [MH-23 — Register party members](docs/stories/MH-23-register-party-members.md)
 - [MH-24 — Identify overdue hikers](docs/stories/MH-24-identify-overdue-hikers.md)
 - [MH-25 — Access emergency details](docs/stories/MH-25-access-emergency-details.md)
+- [MH-14 — Receive updates](docs/stories/MH-14-receive-updates.md)
 
 ## Release notes
 

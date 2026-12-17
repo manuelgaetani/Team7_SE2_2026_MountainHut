@@ -11,7 +11,7 @@ const TEXT = {
   returnedEyebrow: 'Hiker back',
   close: 'Close',
   show: 'Show',
-  seeHikes: 'See hikes',
+  seeHike: 'See hike',
   noPhone: 'No phone number',
   closeFailed: 'The alert could not be closed. Please try again.',
   lucaToast: 'Missing hiker: Luca Verdi is 3 hours late.',
@@ -155,9 +155,9 @@ describe('HikeAlertsBell (MH-24)', () => {
         'href',
         'tel:+39 333 111 2222',
       );
-      expect(card.getByRole('link', { name: TEXT.seeHikes })).toHaveAttribute(
+      expect(card.getByRole('link', { name: TEXT.seeHike })).toHaveAttribute(
         'href',
-        '/staff/hikes',
+        '/staff/hikes?hike=11',
       );
       expect(card.getByRole('button', { name: TEXT.close })).toBeEnabled();
     });
@@ -195,11 +195,13 @@ describe('HikeAlertsBell (MH-24)', () => {
       expect(panel.queryByRole('article', { name: /2 hours late/ })).toBeNull();
     });
 
-    it('leaves out the link to the hikes on the hikes page', async () => {
+    it('links to the hike on the hikes page too, and closes the panel when followed', async () => {
       asStaff(() => json([overdue()]), { '/api/staff/hikes': () => json([]) });
-      renderAt('/staff/hikes');
+      const router = renderAt('/staff/hikes');
       const card = lucaCard(await openPanel());
-      expect(card.queryByRole('link', { name: TEXT.seeHikes })).toBeNull();
+      fireEvent.click(card.getByRole('link', { name: TEXT.seeHike }));
+      expect(router.state.location.search).toBe('?hike=11');
+      expect(screen.queryByRole('region', { name: TEXT.panel })).toBeNull();
     });
 
     it('closes the panel with Escape', async () => {
@@ -319,7 +321,7 @@ describe('HikeAlertsBell (MH-24)', () => {
       vi.useFakeTimers({
         toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
       });
-      // The list is read again every 30 seconds: answer the same alert each time.
+      // The list is read again every 10 seconds: answer the same alert each time.
       asStaff(() => json([returned]));
       renderAt('/forbidden');
       await vi.advanceTimersByTimeAsync(1_000);
@@ -379,7 +381,7 @@ describe('HikeAlertsBell (MH-24)', () => {
       await vi.advanceTimersByTimeAsync(1_000);
       expect(screen.getByText(TEXT.lucaToast)).toBeVisible();
 
-      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
       expect(screen.queryByText(TEXT.lucaToast)).toBeNull();
       expect(screen.getByText('Hiker back: Luca Verdi has completed the hike.')).toBeVisible();
     });
@@ -393,7 +395,7 @@ describe('HikeAlertsBell (MH-24)', () => {
       await vi.waitFor(() => expect(screen.queryByText(TEXT.lucaToast)).toBeNull());
     });
 
-    it('asks every 30 seconds and announces only the alerts that are new', async () => {
+    it('asks every 10 seconds and announces only the alerts that are new', async () => {
       vi.useFakeTimers({
         toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
       });
@@ -404,7 +406,7 @@ describe('HikeAlertsBell (MH-24)', () => {
       expect(alertsRequested(fetchMock)).toBe(1);
       fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
 
-      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
       expect(alertsRequested(fetchMock)).toBe(2);
       expect(screen.getByText('Missing hiker: Sara Conti is 5 hours late.')).toBeVisible();
       expect(screen.getByText('2 hiker alerts need attention.')).toBeVisible();
@@ -436,7 +438,7 @@ describe('HikeAlertsBell (MH-24)', () => {
         renderAt('/forbidden');
         await vi.advanceTimersByTimeAsync(1_000);
       };
-      const nextPoll = () => act(() => vi.advanceTimersByTimeAsync(30_000));
+      const nextPoll = () => act(() => vi.advanceTimersByTimeAsync(10_000));
       // From the top of the screen to the bottom.
       const toasts = () =>
         [...document.querySelectorAll('.toast__message')].map((el) => el.textContent);

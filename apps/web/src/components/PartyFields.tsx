@@ -16,9 +16,9 @@ interface PartyFieldsProps {
 }
 
 // MH-23: who comes on a hike, when it is registered (R1, R2) and when its party is changed (R5).
-// The size is optional: "Add the party size" shows the stepper, "Clear" hides it again. With a
-// size, the members are at most the size without the hiker, and the size at least the members
-// plus the hiker.
+// The size is optional: "Add the party size" shows the stepper (the number can also be typed) and
+// "Clear" hides it again. With a size, the size is at least the members plus the hiker: the stepper
+// cannot go below it, and a member added beyond it raises the size by one.
 export function PartyFields({
   size,
   onSizeChange,
@@ -40,6 +40,14 @@ export function PartyFields({
     }
     focusNext.current = null;
   });
+
+  // A member added to a party that has a size makes the size grow with it (the hiker included).
+  function changeMembers(rows: PartyMemberDraft[]) {
+    if (size !== null && rows.length + 1 > size) {
+      onSizeChange(Math.min(rows.length + 1, MAX_HIKE_PARTY_SIZE));
+    }
+    onMembersChange(rows);
+  }
 
   return (
     <>
@@ -68,6 +76,7 @@ export function PartyFields({
             min={Math.max(MIN_GUESTS, members.length + 1)}
             max={MAX_HIKE_PARTY_SIZE}
             onChange={onSizeChange}
+            editable
           />
           {/* Red like every other removal of the form: it is not a control of the counter. */}
           <button
@@ -86,9 +95,9 @@ export function PartyFields({
       )}
       <PartyMembersEditor
         value={members}
-        onChange={onMembersChange}
+        onChange={changeMembers}
         errors={memberErrors}
-        max={size === null ? MAX_HIKE_PARTY_MEMBERS : size - 1}
+        max={MAX_HIKE_PARTY_MEMBERS}
       />
     </>
   );

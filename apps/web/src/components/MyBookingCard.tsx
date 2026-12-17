@@ -43,9 +43,11 @@ interface MyBookingCardProps {
   booking: MyBooking;
   // Opens the cancellation dialog, kept by the page: the card leaves the list once cancelled.
   onCancel: () => void;
+  // MH-14: the booking a "See booking" link of the booking updates asks for, briefly highlighted.
+  targeted?: boolean;
 }
 
-export function MyBookingCard({ booking, onCancel }: MyBookingCardProps) {
+export function MyBookingCard({ booking, onCancel, targeted = false }: MyBookingCardProps) {
   const day = fromIsoDate(booking.date);
   const title = dateFull(day);
   const titleId = `booking-${booking.id}-title`;
@@ -57,7 +59,13 @@ export function MyBookingCard({ booking, onCancel }: MyBookingCardProps) {
   useFocusOnClose(modifying, modifyRef);
 
   return (
-    <article className="booking-card" aria-labelledby={titleId}>
+    <article
+      id={`booking-${booking.id}`}
+      className={targeted ? 'booking-card booking-card--targeted' : 'booking-card'}
+      aria-labelledby={titleId}
+      // The link of an update moves the focus here, so the keyboard goes on from this booking.
+      tabIndex={targeted ? -1 : undefined}
+    >
       <div className="booking-card__main">
         <p className="booking-card__date" aria-hidden="true">
           <span className="booking-card__month">{monthShort(day)}</span>

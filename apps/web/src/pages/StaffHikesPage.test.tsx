@@ -628,3 +628,92 @@ describe('StaffHikesPage (MH-25)', () => {
     expect(screen.queryByRole('link', { name: EMERGENCY })).not.toBeInTheDocument();
   });
 });
+
+// MH-24: "See hike" in the alerts opens /staff/hikes?hike=<id> at the card of that hike.
+describe('StaffHikesPage (MH-24, See hike)', () => {
+  const corvo = hike({
+    id: 11,
+    destination: 'Monte Corvo',
+    departureTime: '05:00',
+    returnTime: '07:30',
+    hiker: luca,
+  });
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 26, 10, 0));
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    scrollIntoView.mockReset();
+    // jsdom has no scrollIntoView of its own.
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it('scrolls to the overdue hike in Active, highlights it and moves the focus there', async () => {
+    asStaff(() => json([out, corvo, later]));
+    renderAt('/staff/hikes?hike=11');
+    const card = await screen.findByRole('article', { name: 'Monte Corvo' });
+    expect(tab(TEXT.active)).toHaveAttribute('aria-selected', 'true');
+    expect(card).toHaveClass('booking-card--targeted');
+    expect(card).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(card);
+    expect(screen.getByRole('article', { name: 'Monte Vettore' })).not.toHaveClass(
+      'booking-card--targeted',
+    );
+  });
+
+  it('opens the Past tab for a hike the hiker has completed', async () => {
+    asStaff(() => json([out, past]));
+    renderAt('/staff/hikes?hike=1');
+    const card = await screen.findByRole('article', { name: 'Pizzo del Diavolo' });
+    expect(tab(TEXT.past)).toHaveAttribute('aria-selected', 'true');
+    expect(card).toHaveFocus();
+  });
+
+  it('opens the Planned tab for a hike not started yet', async () => {
+    asStaff(() => json([later, out]));
+    renderAt('/staff/hikes?hike=4');
+    await screen.findByRole('article', { name: 'Monte Sibilla' });
+    expect(tab(TEXT.planned)).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('clears a search that hides the hike', async () => {
+    asStaff(() => json([out, corvo]));
+    const router = renderAt('/staff/hikes');
+    await screen.findByRole('article', { name: 'Monte Corvo' });
+    fireEvent.change(screen.getByRole('searchbox', { name: TEXT.search }), {
+      target: { value: 'Vettore' },
+    });
+    expect(screen.queryByRole('article', { name: 'Monte Corvo' })).toBeNull();
+
+    await act(() => router.navigate('/staff/hikes?hike=11'));
+    expect(screen.getByRole('searchbox', { name: TEXT.search })).toHaveValue('');
+    expect(screen.getByRole('article', { name: 'Monte Corvo' })).toHaveFocus();
+  });
+
+  it('scrolls again when the same link is followed again', async () => {
+    asStaff(() => json([out, corvo]));
+    const router = renderAt('/staff/hikes?hike=11');
+    await screen.findByRole('article', { name: 'Monte Corvo' });
+    fireEvent.click(tab(TEXT.past));
+
+    await act(() => router.navigate('/staff/hikes?hike=11'));
+    expect(tab(TEXT.active)).toHaveAttribute('aria-selected', 'true');
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the page as usual for a hike that is not in the list', async () => {
+    asStaff(() => json([out]));
+    renderAt('/staff/hikes?hike=99');
+    const card = await screen.findByRole('article', { name: 'Monte Vettore' });
+    expect(tab(TEXT.active)).toHaveAttribute('aria-selected', 'true');
+    expect(card).not.toHaveClass('booking-card--targeted');
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});

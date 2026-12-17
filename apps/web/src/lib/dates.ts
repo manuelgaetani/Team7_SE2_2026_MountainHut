@@ -58,3 +58,15 @@ export const monthOf = (iso: string): string => `${iso.slice(0, 7)}-01`;
 /** "Nov" */
 export const monthShort = (d: Date): string =>
   new Intl.DateTimeFormat(LOCALE, { month: 'short' }).format(d).replace('.', '');
+
+/** When something happened, from its ISO timestamp: "Today, 10:42", "Yesterday, 18:05", "Wed 4 Nov, 09:30". */
+export function momentLabel(timestamp: string, now: Date = new Date()): string {
+  const at = new Date(timestamp);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  const day = toIsoDate(at);
+  const today = toIsoDate(now);
+  let label = dateShort(at);
+  if (day === today) label = 'Today';
+  else if (day === addDays(today, -1)) label = 'Yesterday';
+  return `${label}, ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}

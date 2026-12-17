@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { BookingResult, ChangeStaffBookingInput } from '@mountain-hut/shared';
 import { AppConfig } from '../../config/app-config.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import { UnitOfWork } from '../../shared-kernel/unit-of-work.js';
 import { decideStaffChange } from '../domain/staff-change-policy.js';
 import type { StaffChangeDecision } from '../domain/staff-change-policy.js';
+import { BookingUpdatesRecorder } from './booking-updates-recorder.js';
 import { BookingsRepository } from './bookings.repository.port.js';
 import { ConfirmationSender } from './confirmation-sender.js';
 
@@ -17,6 +18,8 @@ export class ChangeStaffBooking {
     private readonly bookings: BookingsRepository,
     private readonly confirmationSender: ConfirmationSender,
     private readonly config: AppConfig,
+    // MH-14: optional, so the tests that build the use case by hand need no change.
+    @Optional() private readonly updates?: BookingUpdatesRecorder,
   ) {}
 
   async execute(
@@ -52,6 +55,9 @@ export class ChangeStaffBooking {
       });
       if (!decision.ok) throw refusal(decision);
 
+      // MH-14: the booking before the change, to tell the hiker what changed.
+      const before = await this.updates?.snapshot(booking.id);
+
       await this.bookings.deleteBookingTables(booking.id);
       const stored = await this.bookings.updateBooking(booking.id, {
         slotId: booking.slotId,
@@ -67,6 +73,7 @@ export class ChangeStaffBooking {
         await this.bookings.replaceRequirements(booking.id, requirements);
       }
 
+      if (before) await this.updates?.record(booking.id, 'STAFF', before);
       return { ...stored, requirements, tables: decision.tables };
     });
 
