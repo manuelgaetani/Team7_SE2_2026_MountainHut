@@ -1,0 +1,189 @@
+/* Today's figures for the staff, on the photo of the home hero. */
+.glance {
+  display: grid;
+  gap: 16px;
+}
+
+.glance__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.glance__date {
+  margin: 0;
+  color: white;
+  font-family: var(--font-display);
+  font-size: 24px;
+}
+
+.glance__title {
+  margin: 0;
+  color: white;
+  font-size: 22px;
+  letter-spacing: 0;
+}
+
+.glance__status {
+  margin: 0;
+  color: rgb(255 255 255 / 80%);
+}
+
+.glance__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.glance-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  margin: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--surface);
+  text-decoration: none;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+a.glance-card:hover,
+a.glance-card:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgb(8 32 25 / 25%);
+}
+
+.glance-card__label {
+  padding-right: 24px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.glance-card__arrow {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  font-size: 16px;
+}
+
+.glance-card__value {
+  font-size: 36px;
+  line-height: 1.1;
+}
+
+.glance-card__hint {
+  color: #34493f;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* Late hikers: red only when there is at least one. */
+.glance-card--alert {
+  border-color: #e7b9b4;
+  color: var(--error);
+  background: #f6e1de;
+}
+
+.glance-card--alert .glance-card__hint {
+  color: #7a2a24;
+}
+
+/* The next slot spans the row, with its seats on the right and a bar below. */
+.glance-card--wide {
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr auto;
+  background: #e3efe2;
+}
+
+.glance-card--wide .glance-card__label,
+.glance-card--wide .glance-card__value,
+.glance-card--wide .glance-card__hint {
+  grid-column: 1;
+}
+
+.glance-card--wide .glance-card__label {
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.glance-card__seats {
+  display: grid;
+  grid-column: 2;
+  grid-row: 2;
+  align-self: end;
+  justify-items: end;
+  padding-right: 24px;
+  color: #34493f;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.glance-card__seats strong {
+  color: var(--ink);
+  font-size: 19px;
+}
+
+.glance-card__bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(23 61 51 / 15%);
+}
+
+.glance-card__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+}
+
+.glance-card--empty {
+  display: block;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* A slot of today still without its menu: honey, so it reads as a to-do and not as a figure. */
+.glance-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 20px;
+  border: 1px solid #e3c27a;
+  border-radius: 10px;
+  color: #5a3d0a;
+  background: #f6e2b3;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.glance-reminder:hover,
+.glance-reminder:focus-visible {
+  background: #f1d593;
+}
+
+.glance-reminder__label {
+  font-weight: 700;
+}
+
+@media (max-width: 700px) {
+  .glance__date {
+    font-size: 18px;
+  }
+
+  .glance__grid {
+    grid-template-columns: 1fr;
+  }
+}

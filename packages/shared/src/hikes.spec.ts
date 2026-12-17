@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_HIKE_DESTINATION_LENGTH,
+  MAX_HIKE_MEMBER_NAME_LENGTH,
+  MAX_HIKE_PARTY_MEMBERS,
+  MAX_HIKE_PARTY_SIZE,
   MAX_HIKE_PASSAGE_POINT_LENGTH,
   MAX_HIKE_PASSAGE_POINTS,
   MAX_HIKE_ROUTE_LENGTH,
   hikeMoment,
   registerHikeSchema,
+  updateHikePartySchema,
 } from './hikes.js';
 
 // MH-20 black box: the cases come from the contract of the registration (R2, R3, R4, R8 and the
 // Decisions of the story), with equivalence classes and boundary values.
+// MH-23 black box: the party size (1-20, the hiker included) and the other members of the party
+// (at most 19, each with a first and a last name and an optional phone, fewer than the party size
+// when it is given); the same rules for updateHikePartySchema, which changes the party.
 
 const MAX_DB_INT = 2_147_483_647;
 
@@ -248,4 +255,202 @@ describe('registerHikeSchema', () => {
       expect(parse({ predefinedHikeId }).success).toBe(false);
     });
   });
+
+  describe('party (MH-23)', () => {
+    partyRules((patch) => registerHikeSchema.safeParse({ ...valid, ...patch }));
+  });
 });
+
+describe('updateHikePartySchema (MH-23)', () => {
+  partyRules((patch) => updateHikePartySchema.safeParse(patch));
+
+  it('accepts an empty body: no size and no members', () => {
+    expect(updateHikePartySchema.parse({})).toEqual({});
+  });
+
+  it('drops the fields of the hike: only the party can change', () => {
+    const res = updateHikePartySchema.parse({ partySize: 2, destination: 'Elsewhere' });
+    expect(res).toEqual({ partySize: 2 });
+  });
+});
+
+type Parse = (patch: object) => {
+  success: boolean;
+  data?: { partySize?: number; partyMembers?: unknown[] };
+  error?: { issues: { path: PropertyKey[]; message: string }[] };
+};
+
+// The rules of the party, the same when a hike is registered and when its party changes.
+function partyRules(parse: Parse) {
+  const firstIssue = (patch: object, field: string) =>
+    parse(patch).error?.issues.find((i) => i.path[0] === field);
+  const marco = { firstName: 'Marco', lastName: 'Bianchi', phone: '+39 333 999 8888' };
+  const members = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      firstName: `Member${String(i + 1)}`,
+      lastName: 'Rossi',
+    }));
+
+  describe('optional fields', () => {
+    it('accepts no party size and no members', () => {
+      const res = parse({});
+      expect(res.success).toBe(true);
+      expect(res.data?.partySize).toBeUndefined();
+      expect(res.data?.partyMembers).toBeUndefined();
+    });
+
+    it('accepts members without the party size, and the size without members', () => {
+      expect(parse({ partyMembers: [marco] }).success).toBe(true);
+      expect(parse({ partySize: 5 }).success).toBe(true);
+    });
+
+    it('accepts an empty list of members', () => {
+      expect(parse({ partySize: 2, partyMembers: [] }).data?.partyMembers).toEqual([]);
+    });
+  });
+
+  describe('party size', () => {
+    it.each([1, 2, MAX_HIKE_PARTY_SIZE - 1, MAX_HIKE_PARTY_SIZE])('accepts %i', (partySize) => {
+      expect(parse({ partySize }).data?.partySize).toBe(partySize);
+    });
+
+    it('allows at most 20 people, the hiker included', () => {
+      expect(MAX_HIKE_PARTY_SIZE).toBe(20);
+      expect(MAX_HIKE_PARTY_MEMBERS).toBe(19);
+    });
+
+    it.each([0, -1, MAX_HIKE_PARTY_SIZE + 1, 1.5, Number.NaN, '3', null])(
+      'rejects %s',
+      (partySize) => {
+        expect(firstIssue({ partySize }, 'partySize')).toBeDefined();
+      },
+    );
+  });
+
+  describe('members', () => {
+    it('keeps the members in their order, the phone only when given', () => {
+      const partyMembers = [marco, { firstName: 'Luca', lastName: 'Verdi' }];
+      expect(parse({ partyMembers }).data?.partyMembers).toEqual(partyMembers);
+    });
+
+    it('trims the names and the phone', () => {
+      const res = parse({
+        partyMembers: [{ firstName: '  Luca ', lastName: ' Verdi ', phone: ' 3470001111 ' }],
+      });
+      expect(res.data?.partyMembers).toEqual([
+        { firstName: 'Luca', lastName: 'Verdi', phone: '3470001111' },
+      ]);
+    });
+
+    it('accepts as many members as the maximum, and rejects one more', () => {
+      expect(parse({ partyMembers: members(MAX_HIKE_PARTY_MEMBERS) }).success).toBe(true);
+      expect(
+        firstIssue({ partyMembers: members(MAX_HIKE_PARTY_MEMBERS + 1) }, 'partyMembers'),
+      ).toBeDefined();
+    });
+
+    it('rejects a list of members that is not an array', () => {
+      expect(firstIssue({ partyMembers: marco }, 'partyMembers')).toBeDefined();
+    });
+
+    describe.each([
+      ['firstName', 'First name'],
+      ['lastName', 'Last name'],
+    ])('%s', (field, label) => {
+      const issue = (value: unknown) => {
+        const res = parse({ partyMembers: [{ ...marco, [field]: value }] });
+        return res.error?.issues.find((i) => i.path[2] === field);
+      };
+
+      it('is required', () => {
+        const member: Record<string, unknown> = { ...marco };
+        delete member[field];
+        const res = parse({ partyMembers: [member] });
+        expect(res.error?.issues[0].path).toEqual(['partyMembers', 0, field]);
+      });
+
+      it('accepts a name as long as the maximum, and rejects one more character', () => {
+        expect(issue('a'.repeat(MAX_HIKE_MEMBER_NAME_LENGTH))).toBeUndefined();
+        expect(issue('a'.repeat(MAX_HIKE_MEMBER_NAME_LENGTH + 1))?.message).toBe(
+          `${label} must be at most ${MAX_HIKE_MEMBER_NAME_LENGTH} characters`,
+        );
+      });
+
+      it('accepts names with accents, apostrophes and spaces', () => {
+        expect(issue("D'Annunzio")).toBeUndefined();
+        expect(issue('Àlex Maria')).toBeUndefined();
+      });
+
+      it.each([
+        ['empty', '', `${label} is required`],
+        ['only spaces', '   ', `${label} is required`],
+        ['without letters', '1234', `${label} must contain a letter`],
+        ['with a NUL byte', 'Luca\u0000', `${label} contains an invalid character`],
+      ])('rejects a name that is %s', (_c, value, message) => {
+        expect(issue(value)?.message).toBe(message);
+      });
+
+      it.each([
+        ['null', null],
+        ['a number', 42],
+      ])('rejects a name that is %s', (_c, value) => {
+        expect(issue(value)).toBeDefined();
+      });
+    });
+
+    describe('phone', () => {
+      const issue = (phone: unknown) =>
+        parse({ partyMembers: [{ ...marco, phone }] }).error?.issues.find(
+          (i) => i.path[2] === 'phone',
+        );
+
+      it('is optional', () => {
+        expect(parse({ partyMembers: [{ firstName: 'Luca', lastName: 'Verdi' }] }).success).toBe(
+          true,
+        );
+      });
+
+      it.each(['1234567', '+39 333 999 8888', '333-999-8888', '123456789012345'])(
+        'accepts %s',
+        (phone) => {
+          expect(issue(phone)).toBeUndefined();
+        },
+      );
+
+      it.each([
+        ['with too few digits', '123456'],
+        ['with too many digits', '1234567890123456'],
+        ['with letters', '333 abc 8888'],
+        ['empty', ''],
+        ['null', null],
+      ])('rejects a phone %s', (_c, phone) => {
+        expect(issue(phone)).toBeDefined();
+      });
+    });
+  });
+
+  describe('members fewer than the party size', () => {
+    it('accepts one member less than the party size', () => {
+      expect(parse({ partySize: 3, partyMembers: members(2) }).success).toBe(true);
+      expect(
+        parse({ partySize: MAX_HIKE_PARTY_SIZE, partyMembers: members(MAX_HIKE_PARTY_MEMBERS) })
+          .success,
+      ).toBe(true);
+    });
+
+    it.each([
+      ['as many members as the size', 3, 3],
+      ['more members than the size', 2, 3],
+      ['a member with a party of one', 1, 1],
+    ])('rejects %s', (_c, partySize, count) => {
+      const issue = firstIssue({ partySize, partyMembers: members(count) }, 'partyMembers');
+      expect(issue?.message).toBe('There are more members than the party size allows');
+      expect(issue?.path).toEqual(['partyMembers']);
+    });
+
+    it('accepts a party of one without members', () => {
+      expect(parse({ partySize: 1 }).success).toBe(true);
+      expect(parse({ partySize: 1, partyMembers: [] }).success).toBe(true);
+    });
+  });
+}

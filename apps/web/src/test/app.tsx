@@ -21,12 +21,14 @@ export const json = (body: unknown, status = 200) => new Response(JSON.stringify
 
 type Routes = Record<string, () => Response>;
 
-// Answers each API path with its handler. Without a session unless the test gives one.
+// Answers each API path with its handler. Without a session unless the test gives one, and with no
+// alert about overdue hikers for the staff (MH-24) unless the test gives some.
 export function stubApi(handlers: Routes = {}) {
   const all: Routes = {
     '/api/auth/me': () => json({}, 401),
     '/api/auth/refresh': () => json({}, 401),
     '/api/hikers/me': () => json(hikerProfile),
+    '/api/staff/hike-alerts': () => json([]),
     ...handlers,
   };
   const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>((url) => {
