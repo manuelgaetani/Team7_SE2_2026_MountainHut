@@ -9,6 +9,7 @@ Detailed notes for each release are in [docs/release-notes](docs/release-notes/)
 
 ### Added
 
+- Booking updates for the hiker (MH-14): a bell beside the account menu lists what changed in the hiker's bookings, with a toast for the changes made by the hut. `GET /api/bookings/updates` and `POST /api/bookings/updates/:id/dismiss`; new table `booking_updates` (migration `booking_updates`).
 - Change a reservation (MH-13), in the web app: from the floor plan the staff change the number of people, the tables and the dietary requirements of a reservation.
 - Emergency details of an overdue hike (MH-25): `GET /api/staff/hikes/:id/emergency` (warden only) returns the route (destination, route, passage points, departure, expected return, check-in), the party (`partySize` and every member with first name, last name and phone) and the hiker who registered it with phone, email, emergency contact and the notes of the profile, plus `expectedReturnAt` as a real instant. Only while the hike is overdue (still open 2 hours after its expected return, as in MH-24): `409` once the hiker completed it or for a cancelled hike, `422` before the 2 hours, `404` for an unknown hike, `403` for employees and hikers.
 - Party members of a hike (MH-23), in the web app: "Who is coming" section when registering a hike, and the party on the hike cards of the hiker and the staff.

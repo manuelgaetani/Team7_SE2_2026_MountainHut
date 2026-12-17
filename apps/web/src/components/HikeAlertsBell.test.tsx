@@ -11,7 +11,7 @@ const TEXT = {
   returnedEyebrow: 'Hiker back',
   close: 'Close',
   show: 'Show',
-  seeHikes: 'See hikes',
+  seeHike: 'See hike',
   noPhone: 'No phone number',
   closeFailed: 'The alert could not be closed. Please try again.',
   lucaToast: 'Missing hiker: Luca Verdi is 3 hours late.',
@@ -155,9 +155,9 @@ describe('HikeAlertsBell (MH-24)', () => {
         'href',
         'tel:+39 333 111 2222',
       );
-      expect(card.getByRole('link', { name: TEXT.seeHikes })).toHaveAttribute(
+      expect(card.getByRole('link', { name: TEXT.seeHike })).toHaveAttribute(
         'href',
-        '/staff/hikes',
+        '/staff/hikes?hike=11',
       );
       expect(card.getByRole('button', { name: TEXT.close })).toBeEnabled();
     });
@@ -195,11 +195,13 @@ describe('HikeAlertsBell (MH-24)', () => {
       expect(panel.queryByRole('article', { name: /2 hours late/ })).toBeNull();
     });
 
-    it('leaves out the link to the hikes on the hikes page', async () => {
+    it('links to the hike on the hikes page too, and closes the panel when followed', async () => {
       asStaff(() => json([overdue()]), { '/api/staff/hikes': () => json([]) });
-      renderAt('/staff/hikes');
+      const router = renderAt('/staff/hikes');
       const card = lucaCard(await openPanel());
-      expect(card.queryByRole('link', { name: TEXT.seeHikes })).toBeNull();
+      fireEvent.click(card.getByRole('link', { name: TEXT.seeHike }));
+      expect(router.state.location.search).toBe('?hike=11');
+      expect(screen.queryByRole('region', { name: TEXT.panel })).toBeNull();
     });
 
     it('closes the panel with Escape', async () => {

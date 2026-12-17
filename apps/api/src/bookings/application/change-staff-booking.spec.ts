@@ -5,6 +5,7 @@ import type { ChangeStaffBookingInput } from '@mountain-hut/shared';
 import { AppConfig } from '../../config/app-config.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import { UnitOfWork } from '../../shared-kernel/unit-of-work.js';
+import { BookingUpdatesRecorder } from './booking-updates-recorder.js';
 import { BookingsRepository } from './bookings.repository.port.js';
 import { ChangeStaffBooking } from './change-staff-booking.js';
 import { ConfirmationSender } from './confirmation-sender.js';
@@ -285,5 +286,25 @@ describe('ChangeStaffBooking', () => {
         vi.useRealTimers();
       }
     });
+  });
+
+  // MH-14: the change is stored for the hiker, read before the writes and after them.
+  it('stores the change for the hiker inside the unit of work (MH-14)', async () => {
+    const before = { partySize: 4 };
+    const recorder = { snapshot: vi.fn().mockResolvedValue(before), record: vi.fn() };
+    const withUpdates = new ChangeStaffBooking(
+      uow as unknown as UnitOfWork,
+      bookings as unknown as BookingsRepository,
+      confirmationSender as unknown as ConfirmationSender,
+      config as AppConfig,
+      recorder as unknown as BookingUpdatesRecorder,
+    );
+
+    await withUpdates.execute(42, { partySize: 3 }, NOW);
+
+    expect(recorder.snapshot).toHaveBeenCalledWith(42);
+    expect(order(recorder.snapshot)).toBeLessThan(order(bookings.deleteBookingTables));
+    expect(recorder.record).toHaveBeenCalledWith(42, 'STAFF', before);
+    expect(calledInRun(recorder.record)).toBe(true);
   });
 });

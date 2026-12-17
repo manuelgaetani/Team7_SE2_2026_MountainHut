@@ -175,6 +175,7 @@ They are not part of `npm test`, which runs without a database.
 - [MH-07 — Reserve for a hiker](docs/stories/MH-07-reserve-for-a-hiker.md)
 - [MH-08 — Cancel a booking](docs/stories/MH-08-cancel-a-booking.md)
 - [MH-09 — Repeat a weekly schedule](docs/stories/MH-09-repeat-a-weekly-schedule.md)
+- [MH-14 — Receive updates](docs/stories/MH-14-receive-updates.md)
 
 ## Release notes
 

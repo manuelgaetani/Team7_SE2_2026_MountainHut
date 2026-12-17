@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { BookingChanges } from '../domain/booking-changes.js';
 import { BookingConfirmationNotifier } from './booking-confirmation.port.js';
 import { BookingsRepository } from './bookings.repository.port.js';
 
@@ -50,9 +51,9 @@ export class ConfirmationSender {
 
   // Tells the hiker about a change. A single attempt: the booking is already changed, and a
   // failure is recorded in the notifications table. Never rejects.
-  async sendChange(bookingId: number): Promise<void> {
+  async sendChange(bookingId: number, changes?: BookingChanges): Promise<void> {
     try {
-      await this.notifier.notifyChange(bookingId);
+      await this.notifier.notifyChange(bookingId, changes);
     } catch (err) {
       this.logger.error(`Change email of booking ${bookingId} not sent`, err);
     }

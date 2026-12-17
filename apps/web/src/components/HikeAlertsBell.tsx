@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import {
   HIKE_OVERDUE_FIRST_HOUR,
   HIKE_OVERDUE_LAST_HOUR,
@@ -11,6 +11,7 @@ import { useCurrentUser } from '../api/useAuth.ts';
 import { useDismissHikeAlerts, useHikeAlerts } from '../api/useHikeAlerts.ts';
 import { dateShort, fromIsoDate } from '../lib/dates.ts';
 import { apiErrorMessage } from '../lib/errors.ts';
+import { AlertsMenu } from './AlertsMenu.tsx';
 import { useToast } from './useToast.ts';
 import './HikeAlertsBell.css';
 
@@ -237,11 +238,10 @@ function OverdueDial({ hours }: { hours: number }) {
 
 interface AlertCardProps {
   card: Card;
-  showLink: boolean;
   onClose: (ids: number[]) => void;
 }
 
-function AlertCard({ card, showLink, onClose }: AlertCardProps) {
+function AlertCard({ card, onClose }: AlertCardProps) {
   const { alert, ids } = card;
   const overdue = alert.kind === 'OVERDUE';
   const titleId = `hike-alert-${alert.hike.id}-title`;
@@ -249,7 +249,7 @@ function AlertCard({ card, showLink, onClose }: AlertCardProps) {
 
   return (
     <article
-      className={`hike-alert hike-alert--${overdue ? 'overdue' : 'returned'}`}
+      className={`alerts-menu__card hike-alert--${overdue ? 'overdue' : 'returned'}`}
       aria-labelledby={titleId}
     >
       <div className="hike-alert__head">
@@ -261,33 +261,36 @@ function AlertCard({ card, showLink, onClose }: AlertCardProps) {
           </span>
         )}
         <div className="hike-alert__text">
-          <p className="hike-alert__eyebrow">{overdue ? 'Missing hiker' : 'Hiker back'}</p>
-          <h3 className="hike-alert__title" id={titleId}>
+          <p className="alerts-menu__eyebrow">{overdue ? 'Missing hiker' : 'Hiker back'}</p>
+          <h3 className="alerts-menu__title" id={titleId}>
             {titleOf(alert)}
           </h3>
-          <p className="hike-alert__meta">
+          <p className="alerts-menu__meta">
             {hike.destination} ·{' '}
             {overdue || hike.completedAt === null
               ? `expected back ${dateShort(fromIsoDate(hike.returnDate))}, ${hike.returnTime}`
               : `completed at ${clockTime(hike.completedAt)}`}
           </p>
-          {overdue && !hiker.phone && <p className="hike-alert__meta">No phone number</p>}
+          {overdue && !hiker.phone && <p className="alerts-menu__meta">No phone number</p>}
         </div>
       </div>
-      <div className="hike-alert__actions">
+      <div className="alerts-menu__actions">
         {overdue && hiker.phone && (
           <a className="hike-alert__call" href={`tel:${hiker.phone}`}>
             Call {hiker.phone}
           </a>
         )}
-        {showLink && (
-          <Link className="hike-alert__action" to={STAFF_HIKES_PATH}>
-            See hikes
-          </Link>
-        )}
+        {/* MH-24: the card of this hike on the hikes page, also from that page. */}
+        <Link
+          className="alerts-menu__action"
+          to={`${STAFF_HIKES_PATH}?hike=${hike.id}`}
+          aria-describedby={titleId}
+        >
+          See hike
+        </Link>
         <button
           type="button"
-          className="hike-alert__action"
+          className="alerts-menu__action"
           aria-describedby={titleId}
           onClick={() => onClose(ids)}
         >
@@ -295,20 +298,6 @@ function AlertCard({ card, showLink, onClose }: AlertCardProps) {
         </button>
       </div>
     </article>
-  );
-}
-
-function BellIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
 
@@ -322,36 +311,10 @@ export function HikeAlertsBell() {
   const alertsQuery = useHikeAlerts(enabled);
   const dismiss = useDismissHikeAlerts();
   const toast = useToast();
-  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const panelId = useId();
 
   const show = useCallback(() => setOpen(true), []);
   useAlertToasts(enabled ? alertsQuery.data : undefined, user?.id, show);
-
-  // A new page closes the panel.
-  const [shownFor, setShownFor] = useState(pathname);
-  if (shownFor !== pathname) {
-    setShownFor(pathname);
-    setOpen(false);
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
 
   if (!enabled) return null;
 
@@ -371,45 +334,22 @@ export function HikeAlertsBell() {
   const urgent = cards.some(({ alert }) => alert.kind === 'OVERDUE');
 
   return (
-    <div className="alerts-menu" ref={rootRef}>
-      <button
-        type="button"
-        className="alerts-menu__toggle"
-        aria-label={cards.length > 0 ? `Hiker alerts, ${cards.length} open` : 'Hiker alerts'}
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <BellIcon />
-        {cards.length > 0 && (
-          <span
-            className={urgent ? 'alerts-menu__dot alerts-menu__dot--urgent' : 'alerts-menu__dot'}
-            aria-hidden="true"
-          />
-        )}
-      </button>
-      {open && (
-        <section id={panelId} className="alerts-menu__panel" aria-label="Hiker alerts">
-          <header className="alerts-menu__head">
-            <h2 className="alerts-menu__heading">Hiker alerts</h2>
-            {cards.length > 0 && <span className="alerts-menu__count">{cards.length} open</span>}
-          </header>
-          {cards.length === 0 ? (
-            <p className="alerts-menu__empty">No alerts. Every hiker is accounted for.</p>
-          ) : (
-            <div className="alerts-menu__list">
-              {cards.map((card) => (
-                <AlertCard
-                  key={card.alert.hike.id}
-                  card={card}
-                  showLink={pathname !== STAFF_HIKES_PATH}
-                  onClose={close}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+    <AlertsMenu
+      title="Hiker alerts"
+      count={cards.length > 0 ? `${cards.length} open` : null}
+      dot={urgent ? 'urgent' : cards.length > 0 ? 'on' : 'off'}
+      open={open}
+      onOpenChange={setOpen}
+    >
+      {cards.length === 0 ? (
+        <p className="alerts-menu__empty">No alerts. Every hiker is accounted for.</p>
+      ) : (
+        <div className="alerts-menu__list">
+          {cards.map((card) => (
+            <AlertCard key={card.alert.hike.id} card={card} onClose={close} />
+          ))}
+        </div>
       )}
-    </div>
+    </AlertsMenu>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateLong, fromIsoDate, isIsoDate, toIsoDate } from './dates.ts';
+import { dateLong, fromIsoDate, isIsoDate, momentLabel, toIsoDate } from './dates.ts';
 
 describe('isIsoDate', () => {
   it('accepts a real calendar date', () => {
@@ -29,5 +29,18 @@ describe('dateLong', () => {
   it('writes the weekday and the month in full', () => {
     expect(dateLong(fromIsoDate('2026-11-15'))).toBe('Sunday 15 November');
     expect(dateLong(fromIsoDate('2026-01-01'))).toBe('Thursday 1 January');
+  });
+});
+
+describe('momentLabel (MH-14)', () => {
+  // Local times, as the hiker reads them: Thursday 17 December 2026, 15:00.
+  const now = new Date(2026, 11, 17, 15, 0);
+  const at = (day: number, hours: number, minutes: number) =>
+    new Date(2026, 11, day, hours, minutes).toISOString();
+
+  it('says today, yesterday or the day, with the time', () => {
+    expect(momentLabel(at(17, 10, 42), now)).toBe('Today, 10:42');
+    expect(momentLabel(at(16, 18, 5), now)).toBe('Yesterday, 18:05');
+    expect(momentLabel(at(14, 9, 30), now)).toBe('Mon 14 Dec, 09:30');
   });
 });
