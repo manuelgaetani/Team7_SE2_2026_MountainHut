@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RegisteredHike } from '@mountain-hut/shared';
+import type { HikeHiker, RegisteredHike } from '@mountain-hut/shared';
 import type { HikeState } from '../lib/hikeState.ts';
 import { HikeCard } from './HikeCard.tsx';
 import { ToastProvider } from './Toast.tsx';
@@ -346,6 +347,61 @@ describe('HikeCard (MH-21)', () => {
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(modify()).toHaveFocus();
+    });
+  });
+
+  describe('emergency details (MH-25)', () => {
+    const link = () => card().queryByRole('link', { name: 'Emergency details' });
+    const renderCard = (children: ReactNode) =>
+      renderCards(<MemoryRouter>{children}</MemoryRouter>);
+
+    it('links an overdue hike to its emergency page, when the list allows it', () => {
+      renderCard(<HikeCard hike={hike()} state="OVERDUE" canAccessEmergency />);
+      expect(link()).toHaveAttribute('href', '/staff/hikes/12/emergency');
+    });
+
+    it('is not offered when the list does not allow it', () => {
+      renderCard(<HikeCard hike={hike()} state="OVERDUE" />);
+      expect(link()).not.toBeInTheDocument();
+    });
+
+    it.each([
+      'PLANNED',
+      'UNDER_WAY',
+      'NO_CHECK_IN',
+      'LATE',
+      'PAST',
+      'COMPLETED',
+      'CANCELLED',
+    ] as const)('is not offered on a %s hike', (state) => {
+      renderCard(<HikeCard hike={hike()} state={state} canAccessEmergency canCheckIn />);
+      expect(link()).not.toBeInTheDocument();
+    });
+  });
+
+  describe('emergency contact of the hiker', () => {
+    const hiker = (emergencyContact: string): HikeHiker => ({
+      id: 7,
+      fullName: 'Anna Bianchi',
+      email: null,
+      phone: null,
+      emergencyContact,
+    });
+    const contact = () => card().getByText('Emergency contact').nextElementSibling as HTMLElement;
+
+    it('shows a contact without a number as it was written, with nothing to call', () => {
+      renderCards(<HikeCard hike={hike()} state="OVERDUE" hiker={hiker('Marco, my brother')} />);
+      expect(contact()).toHaveTextContent('Marco, my brother');
+      expect(within(contact()).queryByRole('link')).not.toBeInTheDocument();
+    });
+
+    it('shows a number alone as a link to call, without an empty name', () => {
+      renderCards(<HikeCard hike={hike()} state="OVERDUE" hiker={hiker('+39 333 999 8888')} />);
+      expect(within(contact()).getByRole('link', { name: '+39 333 999 8888' })).toHaveAttribute(
+        'href',
+        'tel:+393339998888',
+      );
+      expect(contact().querySelector('.hike-card__contact-name')).toBeNull();
     });
   });
 });

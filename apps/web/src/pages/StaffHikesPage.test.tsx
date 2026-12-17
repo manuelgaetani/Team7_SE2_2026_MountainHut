@@ -595,3 +595,42 @@ describe('StaffHikesPage (MH-24)', () => {
     expect(card.getByText('2h late')).toBeVisible();
   });
 });
+
+// MH-25 R1, R2: the warden opens the emergency details from an overdue hike. "Now" is Thursday
+// 26 November 2026, 10:00.
+describe('StaffHikesPage (MH-25)', () => {
+  const EMERGENCY = 'Emergency details';
+  const warden = { id: 3, email: 'warden@hut.test', role: 'WARDEN' };
+  // Back at 08:00: exactly 2 hours late, overdue. Back at 08:01: still only late.
+  const overdue = hike({ id: 21, destination: 'Monte Corvo', returnTime: '08:00' });
+  const late = hike({ id: 22, destination: 'Pizzo Berro', returnTime: '08:01' });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 26, 10, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('links the warden to the emergency details of the overdue hikes only', async () => {
+    asStaff(() => json([overdue, late, out]), warden);
+    renderAt('/staff/hikes');
+    const card = within(await screen.findByRole('article', { name: 'Monte Corvo' }));
+    expect(card.getByRole('link', { name: EMERGENCY })).toHaveAttribute(
+      'href',
+      '/staff/hikes/21/emergency',
+    );
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.getAllByRole('link', { name: EMERGENCY })).toHaveLength(1);
+  });
+
+  it('offers no emergency details to an employee', async () => {
+    asStaff(() => json([overdue]), employee);
+    renderAt('/staff/hikes');
+    await screen.findByRole('article', { name: 'Monte Corvo' });
+    expect(screen.queryByRole('link', { name: EMERGENCY })).not.toBeInTheDocument();
+  });
+});

@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RegisteredHike } from '@mountain-hut/shared';
-import { useCheckInHike, useUpdateHikeParty } from './useHikes.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HikeEmergency, RegisteredHike } from '@mountain-hut/shared';
+import { useCheckInHike, useHikeEmergency, useUpdateHikeParty } from './useHikes.ts';
 
 const hike: RegisteredHike = {
   id: 12,
@@ -133,5 +133,80 @@ describe('useUpdateHikeParty', () => {
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['hikes', 'mine'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['hikes', 'staff'] });
+  });
+});
+
+// MH-25: the emergency details of one hike, for the warden.
+describe('useHikeEmergency', () => {
+  const details: HikeEmergency = {
+    ...hike,
+    partySize: null,
+    partyMembers: [],
+    hiker: {
+      id: 15,
+      fullName: 'Mario Rossi',
+      email: null,
+      phone: null,
+      emergencyContact: null,
+      notes: null,
+    },
+    expectedReturnAt: '2026-11-26T16:00:00.000Z',
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  // The client retries failed queries, as in the real app: the hook has to opt out.
+  function setupEmergency(answer: (url: string) => Response, id = 12) {
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>((url) =>
+      Promise.resolve(answer(url)),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: 3, retryDelay: 1 } },
+    });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const hook = renderHook((hikeId: number) => useHikeEmergency(hikeId), {
+      wrapper,
+      initialProps: id,
+    });
+    return { ...hook, fetchMock };
+  }
+
+  it.each([404, 409, 422])('takes a %i as the answer, without asking again', async (status) => {
+    const { result, fetchMock } = setupEmergency(() => json({ message: 'No' }, status));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(result.current.error).toMatchObject({ status, message: 'No' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the details again every minute', async () => {
+    const { result, fetchMock } = setupEmergency(() => json(details));
+    await waitFor(() => expect(result.current.data).toEqual(details));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the details of each hike apart', async () => {
+    const { result, rerender } = setupEmergency((url) =>
+      json({ ...details, id: url === '/api/staff/hikes/12/emergency' ? 12 : 13 }),
+    );
+    await waitFor(() => expect(result.current.data?.id).toBe(12));
+
+    rerender(13);
+    // Never the details of the other hike while the new ones are read.
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() => expect(result.current.data?.id).toBe(13));
   });
 });

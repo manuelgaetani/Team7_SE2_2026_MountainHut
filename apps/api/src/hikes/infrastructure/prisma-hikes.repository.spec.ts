@@ -11,6 +11,7 @@ import { PrismaHikesRepository } from './prisma-hikes.repository.js';
 // overlap check (R5, R6, R8).
 // MH-23 white box: the party size and the party members stored with the hike, in the order
 // given, and read back (ordered by position) wherever the hike is returned.
+// MH-25 white box: the hike read with its party and its hiker, notes included.
 
 const MAX_DB_INT = 2_147_483_647;
 
@@ -450,6 +451,87 @@ describe('PrismaHikesRepository', () => {
         where: { id: MAX_DB_INT },
         include: WITH_PARTY,
       });
+    });
+  });
+
+  describe('findWithEmergencyContact (MH-25)', () => {
+    const hiker = {
+      id: 7,
+      fullName: 'Anna Bianchi',
+      phone: '+39 333 111 2222',
+      emergencyContact: 'Marco Bianchi',
+      notes: 'Asthma, carries an inhaler',
+      user: { email: 'anna@example.test' },
+    };
+    // The party in the order given, and the hiker with the notes the staff list leaves out.
+    const WITH_EMERGENCY_CONTACT = {
+      ...WITH_PARTY,
+      hiker: {
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          emergencyContact: true,
+          notes: true,
+          user: { select: { email: true } },
+        },
+      },
+    };
+
+    it('reads the hike by id with its party and its hiker, notes included', async () => {
+      const partyMembers = [{ firstName: 'Luca', lastName: 'Verdi', phone: null }];
+      const checkedInAt = new Date('2026-11-28T07:05:30.000Z');
+      client.hike.findUnique.mockResolvedValue({
+        ...row,
+        checkedInAt,
+        partySize: 2,
+        partyMembers,
+        hiker,
+      });
+      await expect(repository.findWithEmergencyContact(12)).resolves.toEqual({
+        ...hike,
+        checkedInAt,
+        partySize: 2,
+        partyMembers,
+        hiker: {
+          id: 7,
+          fullName: 'Anna Bianchi',
+          email: 'anna@example.test',
+          phone: '+39 333 111 2222',
+          emergencyContact: 'Marco Bianchi',
+          notes: 'Asthma, carries an inhaler',
+        },
+      });
+      expect(client.hike.findUnique).toHaveBeenCalledExactlyOnceWith({
+        where: { id: 12 },
+        include: WITH_EMERGENCY_CONTACT,
+      });
+    });
+
+    it('gives null for what a temporary hiker without an account does not have', async () => {
+      client.hike.findUnique.mockResolvedValue({
+        ...row,
+        hiker: { ...hiker, phone: null, emergencyContact: null, notes: null, user: null },
+      });
+      const found = await repository.findWithEmergencyContact(12);
+      expect(found?.hiker).toEqual({
+        id: 7,
+        fullName: 'Anna Bianchi',
+        email: null,
+        phone: null,
+        emergencyContact: null,
+        notes: null,
+      });
+    });
+
+    it('returns null when the hike does not exist', async () => {
+      client.hike.findUnique.mockResolvedValue(null);
+      await expect(repository.findWithEmergencyContact(999)).resolves.toBeNull();
+    });
+
+    it.each(invalidIds)('returns null for the id %s without querying', async (id) => {
+      await expect(repository.findWithEmergencyContact(id)).resolves.toBeNull();
+      expect(client.hike.findUnique).not.toHaveBeenCalled();
     });
   });
 
