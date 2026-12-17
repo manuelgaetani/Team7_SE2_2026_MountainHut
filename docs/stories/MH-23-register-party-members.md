@@ -36,7 +36,7 @@ From the story in the course repository:
 
 - **Member details.** First name and last name, required, each with a letter at least and at most 100 characters; mobile phone optional, with the same rules as the account registration.
 - **Party size.** 1 to 20, the registering hiker included. It is never required.
-- **Members and size.** Members can be given without the size. With a size, there are at most `partySize - 1` members.
+- **Members and size.** Members can be given without the size. With a size, there are at most `partySize - 1` members: in the web app a member added beyond it raises the size by one, so the form never stops the hiker.
 - **Nothing given.** Neither field is sent, so the request is the same as before this story.
 - **Until the hike starts.** A hike starts at its planned departure (course issue #53): from that minute the party can no longer change. A completed or cancelled hike (MH-22) cannot change either.
 - **Changing the party.** The hiker sends the whole party again: it replaces the stored one, so a field left out is no longer given. Only the hiker who registered the hike can change it.
