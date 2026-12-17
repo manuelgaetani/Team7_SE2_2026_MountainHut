@@ -16,7 +16,7 @@ interface PartyFieldsProps {
 }
 
 // MH-23: who comes on a hike, when it is registered (R1, R2) and when its party is changed (R5).
-// The size is optional: "Add the party size" shows the stepper, "Clear" hides it again. With a
+// The size is optional: "Add the party size" shows the stepper (the number can also be typed), "Clear" hides it again. With a
 // size, the members are at most the size without the hiker, and the size at least the members
 // plus the hiker.
 export function PartyFields({
@@ -68,6 +68,7 @@ export function PartyFields({
             min={Math.max(MIN_GUESTS, members.length + 1)}
             max={MAX_HIKE_PARTY_SIZE}
             onChange={onSizeChange}
+            editable
           />
           {/* Red like every other removal of the form: it is not a control of the counter. */}
           <button

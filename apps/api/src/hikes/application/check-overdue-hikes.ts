@@ -46,6 +46,16 @@ export class CheckOverdueHikes {
     return { overdueAlerts, returnedAlerts };
   }
 
+  // Only the RETURNED alerts, at once: MH-22 calls it after a completion so the staff do not wait
+  // for the next minute. The minute check stays, and raises what this missed (a stop, an error).
+  async executeReturned(now: Date): Promise<number[]> {
+    const returnedAlerts = await this.raiseReturnedAlerts(now);
+    for (const alertId of returnedAlerts) {
+      await this.notifier.notify(alertId);
+    }
+    return returnedAlerts;
+  }
+
   private async raiseOverdueAlerts(now: Date): Promise<number[]> {
     const timeZone = this.config.bookingTimeZone;
     const from = new Date(now.getTime() - HIKE_OVERDUE_CATCH_UP_HOURS * HOUR_MS - WINDOW_MARGIN_MS);
