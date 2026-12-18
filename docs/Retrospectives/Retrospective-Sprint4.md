@@ -85,7 +85,7 @@ Most tasks stayed close to their estimates. The overruns came from clarification
 
 - What lessons did you learn (both positive and negative) in this sprint?
 
-Positive: building shared UI components (the HutHero header, the editable guest stepper) and doing a dedicated UI refinement task made the pages consistent and made later stories faster. Splitting the testing work also worked well: each on their own test/ branch, in parallel with development. 
+Positive: building shared UI components (the HutHero header, the editable guest stepper) and doing a dedicated UI refinement task made the pages consistent and made later stories faster. Splitting the testing work also worked well: each on their own test/ branch, in parallel with development.
 
 Negative: most of the merges happened in the last three days of the sprint, due to the shorter duration compared to previous sprints.
 
