@@ -26,7 +26,7 @@ docs/
 
 ## Run a release without the repository
 
-Each release is published as a Docker image on GitHub Container Registry, e.g. `ghcr.io/manuelgaetani/team7_se2_2026_mountainhut:release-2`. To run it you need only Docker with Docker Compose: no repository, no Node.js and no seed command. From `release-2` the image is built for `linux/amd64` and `linux/arm64`, so Docker pulls the one of the computer, Apple Silicon Macs included. `release-1` exists only for `linux/amd64`: on an arm64 computer, run it with `DOCKER_DEFAULT_PLATFORM=linux/amd64`, under the emulation of Docker Desktop.
+Each release is published as a Docker image on GitHub Container Registry, e.g. `ghcr.io/manuelgaetani/team7_se2_2026_mountainhut:release-3`. To run it you need only Docker with Docker Compose: no repository, no Node.js and no seed command. From `release-2` the image is built for `linux/amd64` and `linux/arm64`, so Docker pulls the one of the computer, Apple Silicon Macs included. `release-1` exists only for `linux/amd64`: on an arm64 computer, run it with `DOCKER_DEFAULT_PLATFORM=linux/amd64`, under the emulation of Docker Desktop.
 
 1. Put these two files in one empty folder:
    - [`docker-compose.release.yml`](docker-compose.release.yml), also attached to the GitHub Release;
@@ -39,7 +39,7 @@ Each release is published as a Docker image on GitHub Container Registry, e.g. `
 
 3. Open the web app at http://localhost:3000 and sign in with one of the [demo accounts](#demo-accounts).
 
-The first start applies the database migrations and creates the demo data: the demo accounts, and slots, menus, bookings and hikes around Monday 7 December 2026 (slots from 6 to 20 December 2026). Later starts keep the data. To delete all data and start again:
+The first start applies the database migrations and creates the demo data: the demo accounts, and slots, menus, bookings and hikes around the day of the first start (slots from the day before to 13 days ahead), with hikes late and overdue at the time of the start (MH-24). To build them around another day, set `DEMO_ANCHOR_DATE=YYYY-MM-DD` in the `.env`. Later starts keep the data. To delete all data and start again:
 
 ```bash
 docker compose -f docker-compose.release.yml down -v
@@ -56,7 +56,7 @@ docker compose -f docker-compose.release.yml down -v
 | `WARDEN`   | `warden@mountainhut.com`    | `Password123!` | Hut Warden       |
 | `HIKER`    | `hiker@mountainhut.com`     | `Password123!` | Giulia Verdi     |
 
-The seed also creates five more hikers with bookings and hikes, with the same password: `marco.rossi@mountainhut.com`, `elena.bianchi@mountainhut.com`, `luca.ferrari@mountainhut.com`, `sara.conti@mountainhut.com` and `chiara.moretti@mountainhut.com`.
+The seed also creates five more hikers with bookings and hikes, with the same password: `marco.rossi@mountainhut.com`, `elena.bianchi@mountainhut.com`, `luca.ferrari@mountainhut.com`, `sara.conti@mountainhut.com` and `chiara.moretti@mountainhut.com`. For MH-24 the hikes of Marco Rossi (about 1 hour late), Sara Conti (2 hours), Elena Bianchi (almost 3 hours) and Luca Ferrari (7 hours) are still open, and Chiara Moretti came back after an alert: sign in as `sara.conti@mountainhut.com` and confirm the safe arrival to see the "Hiker back" alert of the staff.
 
 They are for demos only, and their addresses are made up, so they do not receive emails. To try the emails, register a hiker with a real mailbox.
 
@@ -77,6 +77,8 @@ To deliver real emails, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` a
 
 The `.env` of a release, in the team's secrets file, sets these variables, so a release sends real emails: the confirmation of a booking, the change of a booking, the password recovery link, and the alerts to the staff about an overdue hiker and the same hiker back (MH-24). `WEB_URL` (default `http://localhost:3000`) is the address of the web app in the links of the emails. With the `SMTP_*` variables empty, the emails of a release also go to Mailpit at http://localhost:8025.
 
+The check of overdue hikes (MH-24) runs every minute; `OVERDUE_HIKES_JOB=off` turns it off, e.g. in tests that do not cover MH-24.
+
 ## API documentation
 
 The API is documented with Swagger (OpenAPI), available whenever the API is running:
@@ -88,7 +90,7 @@ The session is kept in `httpOnly` cookies. To call protected endpoints, first ca
 
 ### Seeded development accounts
 
-In development the database starts empty. The seed script creates the [demo data](#demo-accounts): the demo accounts, and slots, menus, bookings and hikes around Monday 7 December 2026:
+In development the database starts empty. The seed script creates the [demo data](#demo-accounts): the demo accounts, and slots, menus, bookings and hikes around the day it runs (or `DEMO_ANCHOR_DATE=YYYY-MM-DD`):
 
 ```bash
 npm run prisma:seed -w @mountain-hut/api
@@ -185,13 +187,13 @@ They are not part of `npm test`, which runs without a database.
 - [MH-11 — View meal details](docs/stories/MH-11-view-meal-details.md)
 - [MH-12 — Monitor occupancy](docs/stories/MH-12-monitor-occupancy.md)
 - [MH-13 — Change a reservation](docs/stories/MH-13-change-a-reservation.md)
+- [MH-14 — Receive updates](docs/stories/MH-14-receive-updates.md)
 - [MH-20 — Register a hike](docs/stories/MH-20-register-a-hike.md)
 - [MH-21 — View active hikes](docs/stories/MH-21-view-active-hikes.md)
 - [MH-22 — Confirm safe arrival](docs/stories/MH-22-confirm-safe-arrival.md)
 - [MH-23 — Register party members](docs/stories/MH-23-register-party-members.md)
 - [MH-24 — Identify overdue hikers](docs/stories/MH-24-identify-overdue-hikers.md)
 - [MH-25 — Access emergency details](docs/stories/MH-25-access-emergency-details.md)
-- [MH-14 — Receive updates](docs/stories/MH-14-receive-updates.md)
 
 ## Release notes
 

@@ -7,13 +7,32 @@ Detailed notes for each release are in [docs/release-notes](docs/release-notes/)
 
 ## [Unreleased]
 
+## [release-3] - 2026-12-18
+
+Details in [docs/release-notes/release-3.md](docs/release-notes/release-3.md).
+
 ### Added
 
+- Overdue hikers (MH-24): a check runs every minute (`OVERDUE_HIKES_JOB=off` turns it off) and raises an alert for every hike still open 2 hours after its expected return, then one every hour until 6 hours. Each alert is a pop-up and an email to every employee and warden. When a hiker already alerted completes the hike, the staff get a "Hiker back" pop-up and email, and the late pop-ups of that hike disappear. After a stop of the server only the current hour is sent (course issue #52), and hikes expected back 24 hours ago or more get no alert. `GET /api/staff/hike-alerts` lists the pop-ups of the staff member, `POST /api/staff/hike-alerts/:id/dismiss` closes one for that member only. New tables `hike_alerts` and `hike_alert_dismissals`, enum `hike_alert_kind` and column `notifications.hike_alert_id` (migration `identify_overdue_hikers`).
+- Web app (MH-24): the staff read the alerts every 10 seconds, in a bell with a toast for each new one. On `/staff/hikes` an open hike past its expected return is flagged **Late**, and **Missing** from 2 hours later, with how long it is late.
+- Web app: the home page of the staff shows the day at a glance: hikers out, hikes leaving today, missing hikers, the next slot with its booked seats and a reminder of the menus still to write.
 - Booking updates for the hiker (MH-14): a bell beside the account menu lists what changed in the hiker's bookings, with a toast for the changes made by the hut. `GET /api/bookings/updates` and `POST /api/bookings/updates/:id/dismiss`; new table `booking_updates` (migration `booking_updates`).
-- Change a reservation (MH-13), in the web app: from the floor plan the staff change the number of people, the tables and the dietary requirements of a reservation.
+- Change a reservation (MH-13): `GET /api/staff/bookings/:id` (employees and warden) reads a reservation and `PATCH /api/staff/bookings/:id` changes its party size, its party requirements (the MH-05 list, replaced as a whole) or both, until the slot starts. The staff never choose the tables (clarification): when people are added or removed, the party is seated again with the MH-01 algorithm, its own seats counted as free. `409` for a cancelled or rejected booking or when the seats are not enough (nothing changes), `422` once the slot has started. The hiker receives the change by email, with the new tables.
+- Web app (MH-13): from the floor plan of a slot the staff change the number of people and the dietary requirements of a reservation.
 - Emergency details of an overdue hike (MH-25): `GET /api/staff/hikes/:id/emergency` (warden only) returns the route (destination, route, passage points, departure, expected return, check-in), the party (`partySize` and every member with first name, last name and phone) and the hiker who registered it with phone, email, emergency contact and the notes of the profile, plus `expectedReturnAt` as a real instant. Only while the hike is overdue (still open 2 hours after its expected return, as in MH-24): `409` once the hiker completed it or for a cancelled hike, `422` before the 2 hours, `404` for an unknown hike, `403` for employees and hikers.
-- Party members of a hike (MH-23), in the web app: "Who is coming" section when registering a hike, and the party on the hike cards of the hiker and the staff.
-- Party members of a hike (MH-23): `POST /api/hikes` takes an optional `partySize` (1 to 20, the hiker included) and optional `partyMembers` (at most 19, each with a name, a phone or both, fewer than the party size when it is given). Every hike returned by the hike endpoints carries `partySize` (`null` when not given) and `partyMembers` (empty when none), in the order given. New column `hikes.party_size` and table `hike_party_members` (migration `hike_party_members`), with CHECKs on the size and on a member having at least one detail.
+- Party members of a hike (MH-23), in the web app: "Who is coming" section when registering a hike, **Modify party** on a planned hike in My hikes, and the party on the hike cards of the hiker and the staff.
+- Party members of a hike (MH-23): `POST /api/hikes` takes an optional `partySize` (1 to 20, the hiker included) and optional `partyMembers` (at most 19, fewer than the party size when it is given), each with first name and last name (required) and phone (optional). `PUT /api/hikes/:id/party` (the hiker who registered it) replaces the party until the planned departure: `422` from the departure, `409` for a completed or cancelled hike, `404` for an unknown or another hiker's hike. Every hike returned by the hike endpoints carries `partySize` (`null` when not given) and `partyMembers` (empty when none), in the order given. New column `hikes.party_size` and table `hike_party_members` (migrations `hike_party_members` and `party_member_names`; members stored before with one name only, or only a phone, are deleted).
+
+### Changed
+
+- The demo data is built around the day of the first start, or the day in `DEMO_ANCHOR_DATE` (`YYYY-MM-DD`), instead of the fixed 7 December 2026: slots from the day before to 13 days ahead, and for MH-24 hikes late, missing and back at the time of the start. The past demo hikes are completed, so they raise no alert.
+- `docker-compose.release.yml` runs `release-3` by default and passes `DEMO_ANCHOR_DATE` from the `.env` to the container.
+- Party members (MH-23): adding a member beyond the party size raises the party size; the party size and the number of guests can also be typed.
+- Web app: the booking, hike and staff pages share the same header (`HutHero`) and layout.
+
+### Fixed
+
+- Web app: the emergency contact of a hiker is split into name and phone also when written in other common forms.
 
 ## [release-2] - 2026-12-07
 

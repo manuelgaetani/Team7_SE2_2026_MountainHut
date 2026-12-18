@@ -1,6 +1,6 @@
 services:
   app:
-    image: ghcr.io/manuelgaetani/team7_se2_2026_mountainhut:${RELEASE_TAG:-release-2}
+    image: ghcr.io/manuelgaetani/team7_se2_2026_mountainhut:${RELEASE_TAG:-release-3}
     ports:
       - '3000:3000'
     environment:
@@ -14,8 +14,10 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-Mountain Hut <no-reply@mountain-hut.test>}
       WEB_URL: ${WEB_URL:-http://localhost:3000}
-      # On the first start (no users yet) the database gets the demo accounts and 14 days of slots.
+      # On the first start (no users yet) the database gets the demo data, built around today.
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      # Optional: build the demo data around another day (YYYY-MM-DD) instead of today.
+      DEMO_ANCHOR_DATE: ${DEMO_ANCHOR_DATE:-}
     depends_on:
       db:
         condition: service_healthy

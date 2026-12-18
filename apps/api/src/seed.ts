@@ -889,6 +889,8 @@ async function seedHikes(
       departureAt: momentAt(-2, '08:00'),
       returnAt: momentAt(-2, '13:30'),
       checkedInAt: localInstantAt(-2, '08:05'),
+      // Completed: an open hike past its return would be flagged as missing (MH-24).
+      completedAt: localInstantAt(-2, '13:20'),
     },
     // Past — Chiara Moretti
     {
@@ -900,6 +902,8 @@ async function seedHikes(
       departureAt: momentAt(-1, '07:00'),
       returnAt: momentAt(-1, '15:00'),
       checkedInAt: localInstantAt(-1, '07:10'),
+      // Completed: an open hike past its return would raise MH-24 alerts for a day.
+      completedAt: localInstantAt(-1, '14:50'),
     },
   ];
 
